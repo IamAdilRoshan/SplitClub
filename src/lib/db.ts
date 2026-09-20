@@ -60,21 +60,24 @@ export async function saveBillToSupabase(bill: Bill, hostUserId?: string): Promi
  * Fetches complete bill details including items and existing portion claims from Supabase.
  */
 export async function fetchBillFromSupabase(code: string): Promise<Bill | null> {
+  const cleanCode = code.trim().toUpperCase();
   try {
-    // 1. Query bills header
+    // 1. Query bills header case-insensitively
     const { data: billData, error: billError } = await supabase
       .from("bills")
       .select("*")
-      .eq("code", code)
-      .single();
+      .ilike("code", cleanCode)
+      .maybeSingle();
 
     if (billError || !billData) return null;
+
+    const matchedCode = billData.code;
 
     // 2. Query bill items
     const { data: itemsData, error: itemsError } = await supabase
       .from("bill_items")
       .select("*")
-      .eq("bill_code", code);
+      .ilike("bill_code", matchedCode);
 
     if (itemsError || !itemsData) return null;
 

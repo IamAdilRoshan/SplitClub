@@ -108,23 +108,52 @@ function BillView() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const cleanCode = code.trim().toUpperCase();
+  const [retrying, setRetrying] = useState(false);
+
+  const retrySync = async () => {
+    setRetrying(true);
+    toast.info(`Retrying sync for room ${cleanCode}…`);
+    const remoteBill = await fetchBillFromSupabase(cleanCode);
+    setRetrying(false);
+    if (remoteBill) {
+      setBill(remoteBill);
+      toast.success("Room synced successfully!");
+    } else {
+      toast.error("Could not find room in cloud. Ensure host has room open.");
+    }
+  };
+
   if (!ready) return <div className="min-h-screen bg-background" />;
 
   if (!bill) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
-        <p className="text-5xl font-bold text-danger">404</p>
-        <h1 className="text-xl font-semibold">Connecting to room {code}…</h1>
-        <p className="text-sm text-muted-foreground">
-          Waiting for room host or state sync. If this room code was just created on another phone,
-          sync is in progress.
-        </p>
-        <Link
-          to="/"
-          className="rounded-xl bg-neon px-5 py-3 font-semibold text-neon-foreground shadow-neon"
-        >
-          Back home
-        </Link>
+      <main className="flex min-h-screen flex-col items-center justify-center gap-5 px-6 text-center max-w-md mx-auto">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl border border-neon/40 bg-neon/10 text-neon shadow-neon">
+          <RotateCw className={`h-8 w-8 ${retrying ? "animate-spin text-neon" : "animate-pulse"}`} />
+        </div>
+        <div className="space-y-2">
+          <h1 className="text-2xl font-bold">Connecting to Room <span className="font-mono text-neon tracking-widest">{cleanCode}</span></h1>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Waiting for real-time table sync. If the room was created on another phone, make sure the Host has their room open.
+          </p>
+        </div>
+
+        <div className="flex flex-col w-full gap-3">
+          <button
+            onClick={retrySync}
+            disabled={retrying}
+            className="flex items-center justify-center gap-2 rounded-xl bg-neon py-3.5 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110 disabled:opacity-60"
+          >
+            <RotateCw className={`h-4 w-4 ${retrying ? "animate-spin" : ""}`} /> {retrying ? "Syncing with Cloud…" : "Retry Syncing Room"}
+          </button>
+          <Link
+            to="/"
+            className="rounded-xl border border-border bg-card py-3 text-xs font-semibold transition hover:border-neon/50"
+          >
+            Back Home
+          </Link>
+        </div>
       </main>
     );
   }

@@ -77,11 +77,20 @@ export function usePartySync(
       setPresenceUsers(users);
     });
 
+    let requestInterval: ReturnType<typeof setInterval> | null = null;
     if (!billRef.current) {
       manager.broadcast({ type: "REQUEST_STATE", guestName: userName });
+      requestInterval = setInterval(() => {
+        if (!billRef.current) {
+          manager.broadcast({ type: "REQUEST_STATE", guestName: userName });
+        } else if (requestInterval) {
+          clearInterval(requestInterval);
+        }
+      }, 2000);
     }
 
     return () => {
+      if (requestInterval) clearInterval(requestInterval);
       unsubscribe();
       unsubscribePresence();
       manager.disconnect();

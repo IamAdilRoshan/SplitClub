@@ -113,7 +113,7 @@ function CreateBill() {
       return;
     }
     setSaving(true);
-    const code = makeRoomCode();
+    const code = makeRoomCode().toUpperCase();
     const newBill: Bill = {
       code,
       restaurant: restaurant.trim(),
