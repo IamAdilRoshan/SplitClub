@@ -20,7 +20,7 @@ type GeminiReceipt = {
 const MAX_WIDTH = 1200;
 const JPEG_QUALITY = 0.8;
 const API_KEY_STORAGE = "splitclub_gemini_key";
-const MODEL = "gemini-3.6-flash";
+const MODELS = ["gemini-2.5-flash-lite", "gemini-3.6-flash", "gemini-2.5-flash"];
 
 const SYSTEM_PROMPT = `You are a receipt parsing engine. Analyze this image and extract the bill line items into raw JSON with NO markdown formatting:
 {
