@@ -4,6 +4,7 @@ export type Dish = {
   price: number;
   portions: number;
   claims: (string | null)[];
+  wholeTable?: boolean | undefined;
 };
 
 export type Bill = {
@@ -13,12 +14,20 @@ export type Bill = {
   hostName?: string | undefined;
   items: Dish[];
   createdAt: number;
+  locked?: boolean | undefined;
+};
+
+export type Profile = {
+  name: string;
+  monthlyCap: number;
+  upi?: string | undefined;
 };
 
 export const GST_RATE = 0.05;
 
 const billKey = (code: string) => `splitclub:bill:${code}`;
 const nameKey = (code: string) => `splitclub:name:${code}`;
+const PROFILE_KEY = "splitclub:profile";
 
 export function makeRoomCode() {
   return String(Math.floor(100000 + Math.random() * 900000));
@@ -40,6 +49,21 @@ export function loadBill(code: string): Bill | null {
   }
 }
 
+export function listBills(): Bill[] {
+  if (typeof window === "undefined") return [];
+  return Object.keys(localStorage)
+    .filter((k) => k.startsWith("splitclub:bill:"))
+    .map((k) => {
+      try {
+        return JSON.parse(localStorage.getItem(k) as string) as Bill;
+      } catch {
+        return null;
+      }
+    })
+    .filter((b): b is Bill => !!b)
+    .sort((a, b) => b.createdAt - a.createdAt);
+}
+
 export function getGuestName(code: string) {
   if (typeof window === "undefined") return null;
   return localStorage.getItem(nameKey(code));
@@ -50,15 +74,85 @@ export function setGuestName(code: string, name: string) {
   localStorage.setItem(nameKey(code), name);
 }
 
+export function getProfile(): Profile {
+  if (typeof window === "undefined") return { name: "", monthlyCap: 6000 };
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    if (raw) return { monthlyCap: 6000, name: "", ...(JSON.parse(raw) as Partial<Profile>) } as Profile;
+  } catch {
+    /* ignore */
+  }
+  return { name: "", monthlyCap: 6000 };
+}
+
+export function saveProfile(profile: Profile) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+}
+
+/** Everyone seen on a bill: the host plus anyone who claimed a portion. */
+export function participants(bill: Bill): string[] {
+  const set = new Set<string>();
+  if (bill.hostName) set.add(bill.hostName);
+  for (const item of bill.items) {
+    for (const claim of item.claims) if (claim) set.add(claim);
+  }
+  return [...set];
+}
+
 export function guestTotals(bill: Bill, name: string) {
+  const people = participants(bill);
+  const headCount = Math.max(people.length, 1);
   let subtotal = 0;
   for (const item of bill.items) {
+    if (item.wholeTable) {
+      if (people.includes(name)) subtotal += item.price / headCount;
+      continue;
+    }
     const slots = item.claims.length || 1;
     const mine = item.claims.filter((c) => c === name).length;
     subtotal += (item.price / slots) * mine;
   }
   const gst = subtotal * GST_RATE;
   return { subtotal, gst, total: subtotal + gst };
+}
+
+export type LedgerEntry = { person: string; amount: number; restaurant: string; code: string };
+
+export function buildLedger(me: string) {
+  const owedToMe: LedgerEntry[] = [];
+  const iOwe: LedgerEntry[] = [];
+  let monthSpend = 0;
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+
+  if (!me) return { owedToMe, iOwe, monthSpend };
+
+  for (const bill of listBills()) {
+    const people = participants(bill);
+    if (!people.includes(me)) continue;
+    const mine = guestTotals(bill, me).total;
+    if (bill.createdAt >= monthStart.getTime()) monthSpend += mine;
+
+    if (bill.hostName === me) {
+      for (const person of people) {
+        if (person === me) continue;
+        const amount = guestTotals(bill, person).total;
+        if (amount > 0)
+          owedToMe.push({ person, amount, restaurant: bill.restaurant, code: bill.code });
+      }
+    } else if (mine > 0) {
+      iOwe.push({
+        person: bill.hostName || "Host",
+        amount: mine,
+        restaurant: bill.restaurant,
+        code: bill.code,
+      });
+    }
+  }
+
+  return { owedToMe, iOwe, monthSpend };
 }
 
 export const inr = (n: number) =>
