@@ -1,7 +1,10 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Minus, Plus, Trash2, Rocket, Users, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, Check, Copy, Minus, Plus, QrCode, Rocket, Share2, Sparkles, Trash2, Users, UtensilsCrossed, X } from "lucide-react";
+import { toast } from "sonner";
 import { ReceiptScanner } from "@/components/receipt-scanner";
+import { PartyChannelManager } from "@/lib/realtime";
+import { saveBillToSupabase } from "@/lib/db";
 import {
   getProfile,
   makeRoomCode,
@@ -9,8 +12,11 @@ import {
   saveProfile,
   setGuestName,
   inr,
+  type Bill,
   type Dish,
 } from "@/lib/splitclub";
+
+import { useAuth } from "@/context/AuthContext";
 
 export const Route = createFileRoute("/create")({
   head: () => ({
@@ -31,6 +37,7 @@ export const Route = createFileRoute("/create")({
 
 function CreateBill() {
   const navigate = useNavigate();
+  const { user, profile: authProfile } = useAuth();
   const [restaurant, setRestaurant] = useState("");
   const [upi, setUpi] = useState("");
   const [hostName, setHostName] = useState("");
@@ -43,9 +50,11 @@ function CreateBill() {
 
   useEffect(() => {
     const p = getProfile();
-    if (p.name) setHostName(p.name);
-    if (p.upi) setUpi(p.upi);
-  }, []);
+    const nameToUse = authProfile?.displayName || p.name;
+    const upiToUse = authProfile?.upiId || p.upi;
+    if (nameToUse) setHostName(nameToUse);
+    if (upiToUse) setUpi(upiToUse);
+  }, [authProfile]);
 
   const addDish = () => {
     const value = Number(price);
@@ -72,7 +81,11 @@ function CreateBill() {
     setError("");
   };
 
-  const launch = () => {
+  const [launchedBill, setLaunchedBill] = useState<Bill | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const launch = async () => {
     if (!restaurant.trim() || !upi.trim()) {
       setError("Restaurant name and host UPI ID are required.");
       return;
@@ -81,21 +94,45 @@ function CreateBill() {
       setError("Add at least one dish before launching.");
       return;
     }
+    setSaving(true);
     const code = makeRoomCode();
-    saveBill({
+    const newBill: Bill = {
       code,
       restaurant: restaurant.trim(),
       upi: upi.trim(),
       hostName: hostName.trim() || undefined,
       items,
       createdAt: Date.now(),
-    });
+    };
+
+    saveBill(newBill);
     if (hostName.trim()) {
       setGuestName(code, hostName.trim());
       const profile = getProfile();
       saveProfile({ ...profile, name: hostName.trim(), upi: upi.trim() });
     }
-    navigate({ to: "/bill/$code", params: { code }, search: { host: 1 } });
+
+    // Persist to Supabase Database
+    await saveBillToSupabase(newBill, user?.id);
+
+    try {
+      const pcm = new PartyChannelManager(code);
+      pcm.connect({ name: hostName.trim() || "Host" });
+      pcm.broadcast({ type: "BILL_UPDATED", bill: newBill });
+      setTimeout(() => pcm.disconnect(), 1000);
+    } catch {
+      /* ignore */
+    }
+
+    setSaving(false);
+    setLaunchedBill(newBill);
+  };
+
+  const copyCode = (codeText: string) => {
+    navigator.clipboard?.writeText(codeText);
+    setCopied(true);
+    toast.success("Room code copied to clipboard!");
+    setTimeout(() => setCopied(false), 2000);
   };
 
   const total = items.reduce((sum, i) => sum + i.price, 0);
@@ -273,12 +310,69 @@ function CreateBill() {
         <div className="mx-auto max-w-xl">
           <button
             onClick={launch}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-neon py-4 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110"
+            disabled={saving}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-neon py-4 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110 disabled:opacity-60"
           >
-            <Rocket className="h-5 w-5" /> Launch Bill &amp; Generate QR
+            <Rocket className="h-5 w-5" /> {saving ? "Saving to Supabase…" : "Launch Bill & Generate QR"}
           </button>
         </div>
       </div>
+
+      {launchedBill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/85 p-4 backdrop-blur-md">
+          <div className="glass-card relative w-full max-w-sm space-y-5 rounded-2xl border border-neon/40 p-6 text-center shadow-2xl animate-in zoom-in-95 duration-200">
+            <button
+              onClick={() => navigate({ to: "/bill/$code", params: { code: launchedBill.code }, search: { host: 1 } })}
+              className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-neon/40 bg-neon/10 text-neon shadow-neon">
+              <Sparkles className="h-6 w-6" />
+            </div>
+
+            <div className="space-y-1">
+              <span className="inline-block rounded-full bg-neon/15 px-3 py-1 text-xs font-semibold text-neon">
+                Table Live &amp; Saved to Cloud
+              </span>
+              <h2 className="text-2xl font-bold">{launchedBill.restaurant}</h2>
+              <p className="text-xs text-muted-foreground">Share this QR code or 6-character room code with your table guests.</p>
+            </div>
+
+            <div className="glass-card flex flex-col items-center gap-3 p-4 bg-background/60">
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&bgcolor=12161F&color=00F5D4&data=${encodeURIComponent(
+                  typeof window !== "undefined" ? `${window.location.origin}/bill/${launchedBill.code}` : `/bill/${launchedBill.code}`
+                )}`}
+                alt={`QR Code for room ${launchedBill.code}`}
+                className="h-40 w-40 rounded-xl border border-border"
+              />
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">ROOM CODE:</span>
+                <span className="font-mono text-2xl font-bold tracking-[0.3em] text-neon">{launchedBill.code}</span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <button
+                onClick={() => copyCode(launchedBill.code)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card py-2.5 text-xs font-semibold transition hover:border-neon/50"
+              >
+                {copied ? <Check className="h-4 w-4 text-neon" /> : <Copy className="h-4 w-4 text-neon" />}
+                {copied ? "Room Code Copied!" : "Copy Room Code"}
+              </button>
+
+              <button
+                onClick={() => navigate({ to: "/bill/$code", params: { code: launchedBill.code }, search: { host: 1 } })}
+                className="w-full rounded-xl bg-neon py-3.5 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110"
+              >
+                Enter Live Table Room
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

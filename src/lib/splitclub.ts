@@ -30,7 +30,15 @@ const nameKey = (code: string) => `splitclub:name:${code}`;
 const PROFILE_KEY = "splitclub:profile";
 
 export function makeRoomCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const numbers = "23456789";
+  let prefix = "";
+  let suffix = "";
+  for (let i = 0; i < 3; i++) {
+    prefix += letters.charAt(Math.floor(Math.random() * letters.length));
+    suffix += numbers.charAt(Math.floor(Math.random() * numbers.length));
+  }
+  return `${prefix}${suffix}`;
 }
 
 export function saveBill(bill: Bill) {

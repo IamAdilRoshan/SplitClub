@@ -1,0 +1,205 @@
+import React, { createContext, useContext, useEffect, useState } from "react";
+import type { User, Session } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabase";
+import { getProfile, saveProfile as saveLocalProfile } from "@/lib/splitclub";
+
+export type UserProfile = {
+  id: string;
+  email: string;
+  displayName: string;
+  avatarUrl?: string;
+  upiId?: string;
+  monthlyCap?: number;
+};
+
+type AuthContextType = {
+  user: User | null;
+  session: Session | null;
+  profile: UserProfile | null;
+  loading: boolean;
+  signInWithGoogle: () => Promise<void>;
+  signInWithApple: () => Promise<void>;
+  sendMagicLink: (email: string) => Promise<{ error: Error | null }>;
+  signOut: () => Promise<void>;
+  updateProfile: (data: Partial<UserProfile>) => Promise<void>;
+};
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // Initial session fetch
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setUser(session?.user ?? null);
+      if (session?.user) {
+        syncProfile(session.user);
+      } else {
+        setLoading(false);
+      }
+    });
+
+    // Subscribe to Auth State Changes
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+      setUser(session?.user ?? null);
+      if (session?.user) {
+        syncProfile(session.user);
+      } else {
+        setProfile(null);
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const syncProfile = async (currentUser: User) => {
+    try {
+      const local = getProfile();
+      const metaName = currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || currentUser.email?.split("@")[0] || "";
+      const metaAvatar = currentUser.user_metadata?.avatar_url || "";
+
+      let fetchedProfile: UserProfile = {
+        id: currentUser.id,
+        email: currentUser.email || "",
+        displayName: local.name || metaName,
+        avatarUrl: metaAvatar,
+        upiId: local.upi || "",
+        monthlyCap: local.monthlyCap || 6000,
+      };
+
+      // Try fetching from database if Supabase is connected
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", currentUser.id)
+        .single();
+
+      if (data && !error) {
+        fetchedProfile = {
+          id: currentUser.id,
+          email: currentUser.email || "",
+          displayName: data.display_name || metaName,
+          avatarUrl: data.avatar_url || metaAvatar,
+          upiId: data.upi_id || local.upi || "",
+          monthlyCap: data.monthly_cap ? Number(data.monthly_cap) : local.monthlyCap || 6000,
+        };
+      }
+
+      setProfile(fetchedProfile);
+      saveLocalProfile({
+        name: fetchedProfile.displayName,
+        monthlyCap: fetchedProfile.monthlyCap || 6000,
+        upi: fetchedProfile.upiId,
+      });
+    } catch {
+      /* fallback to local storage */
+      const local = getProfile();
+      setProfile({
+        id: currentUser.id,
+        email: currentUser.email || "",
+        displayName: local.name || currentUser.email?.split("@")[0] || "User",
+        upiId: local.upi,
+        monthlyCap: local.monthlyCap || 6000,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const signInWithGoogle = async () => {
+    await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
+      },
+    });
+  };
+
+  const signInWithApple = async () => {
+    await supabase.auth.signInWithOAuth({
+      provider: "apple",
+      options: {
+        redirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
+      },
+    });
+  };
+
+  const sendMagicLink = async (email: string) => {
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: {
+        emailRedirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
+      },
+    });
+    return { error: error as Error | null };
+  };
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    setUser(null);
+    setSession(null);
+    setProfile(null);
+  };
+
+  const updateProfile = async (data: Partial<UserProfile>) => {
+    if (!profile) return;
+    const updated: UserProfile = { ...profile, ...data };
+    setProfile(updated);
+
+    saveLocalProfile({
+      name: updated.displayName,
+      monthlyCap: updated.monthlyCap || 6000,
+      upi: updated.upiId,
+    });
+
+    if (user) {
+      await supabase
+        .from("profiles")
+        .upsert({
+          id: user.id,
+          display_name: updated.displayName,
+          upi_id: updated.upiId,
+          monthly_cap: updated.monthlyCap,
+          avatar_url: updated.avatarUrl,
+          updated_at: new Date().toISOString(),
+        });
+    }
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        session,
+        profile,
+        loading,
+        signInWithGoogle,
+        signInWithApple,
+        sendMagicLink,
+        signOut,
+        updateProfile,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
+}

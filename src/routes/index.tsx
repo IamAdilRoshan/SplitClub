@@ -4,11 +4,14 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Camera,
+  LogIn,
+  LogOut,
   MessageCircle,
   Plus,
   QrCode,
   Receipt,
   Settings2,
+  User as UserIcon,
   Utensils,
   X,
 } from "lucide-react";
@@ -21,6 +24,8 @@ import {
   type LedgerEntry,
   type Profile,
 } from "@/lib/splitclub";
+import { useAuth } from "@/context/AuthContext";
+import { AuthModal } from "@/components/auth-modal";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -45,6 +50,7 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const navigate = useNavigate();
+  const { user, profile: authProfile, signOut } = useAuth();
   const [profile, setProfile] = useState<Profile>({ name: "", monthlyCap: 6000 });
   const [ready, setReady] = useState(false);
   const [ledger, setLedger] = useState<{
@@ -56,15 +62,19 @@ function Home() {
   const [dockOpen, setDockOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   useEffect(() => {
     const p = getProfile();
-    setProfile(p);
-    setLedger(buildLedger(p.name));
+    const effectiveName = authProfile?.displayName || p.name;
+    const effectiveCap = authProfile?.monthlyCap || p.monthlyCap || 6000;
+    const effectiveUpi = authProfile?.upiId || p.upi;
+
+    setProfile({ name: effectiveName, monthlyCap: effectiveCap, upi: effectiveUpi });
+    setLedger(buildLedger(effectiveName));
     setTableCount(listBills().length);
     setReady(true);
-    if (!p.name) setSettingsOpen(true);
-  }, []);
+  }, [authProfile]);
 
   const persist = (next: Profile) => {
     saveProfile(next);
@@ -98,13 +108,29 @@ function Home() {
             Split<span className="text-neon">Club</span>
           </h1>
         </div>
-        <button
-          onClick={() => setSettingsOpen(true)}
-          className="flex h-12 w-12 items-center justify-center rounded-full border border-neon/40 bg-neon/10 text-sm font-semibold text-neon"
-          aria-label="Profile settings"
-        >
-          {initials}
-        </button>
+
+        {user ? (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setSettingsOpen(true)}
+              className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-neon/40 bg-neon/10 text-sm font-semibold text-neon shadow-neon"
+              aria-label="Profile settings"
+            >
+              {authProfile?.avatarUrl ? (
+                <img src={authProfile.avatarUrl} alt={profile.name} className="h-full w-full object-cover" />
+              ) : (
+                initials
+              )}
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => setAuthModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-neon/15 border border-neon/40 px-4 py-2 text-xs font-semibold text-neon shadow-neon hover:bg-neon/25 transition"
+          >
+            <LogIn className="h-4 w-4" /> Sign In
+          </button>
+        )}
       </header>
 
       <section className="glass-card mt-6 space-y-3 p-5">
@@ -198,6 +224,62 @@ function Home() {
         </div>
       </section>
 
+      {/* Recent & Active Tables */}
+      <section className="glass-card mt-5 space-y-3 p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <Receipt className="h-4 w-4 text-neon" /> Recent &amp; Active Tables
+          </h2>
+          <span className="text-xs text-muted-foreground">{listBills().length} tables</span>
+        </div>
+
+        {listBills().length === 0 ? (
+          <p className="text-sm text-muted-foreground">No active or past tables yet. Host a table or scan a QR code to begin.</p>
+        ) : (
+          <div className="space-y-2.5">
+            {listBills().slice(0, 5).map((b) => {
+              const isHost = b.hostName === profile.name;
+              return (
+                <button
+                  key={b.code}
+                  onClick={() =>
+                    navigate({ to: "/bill/$code", params: { code: b.code }, search: { host: isHost ? 1 : undefined } })
+                  }
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-border p-3 text-left transition hover:border-neon/50 hover:bg-neon/5"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-foreground">{b.restaurant}</span>
+                      <span className="font-mono text-xs text-neon tracking-wider">#{b.code}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {b.items.length} item{b.items.length === 1 ? "" : "s"} · {new Date(b.createdAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {b.locked ? (
+                      <span className="rounded-full bg-danger/10 border border-danger/30 px-2.5 py-0.5 text-[10px] font-semibold text-danger">
+                        Locked
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-neon/10 border border-neon/30 px-2.5 py-0.5 text-[10px] font-semibold text-neon">
+                        Active
+                      </span>
+                    )}
+                    {isHost && (
+                      <span className="rounded-full bg-card border border-border px-2 py-0.5 text-[10px] text-muted-foreground">
+                        Host
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
       {/* Floating action dock */}
       <div className="fixed bottom-6 right-1/2 z-40 flex translate-x-1/2 flex-col items-end gap-3 sm:right-[calc(50%-14rem)]">
         {dockOpen && (
@@ -237,6 +319,7 @@ function Home() {
           onClose={() => setSettingsOpen(false)}
         />
       )}
+      <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
     </main>
   );
 }
@@ -352,9 +435,23 @@ function ProfileSheet({
   onSave: (p: Profile) => void;
   onClose: () => void;
 }) {
+  const { user, updateProfile, signOut } = useAuth();
   const [name, setName] = useState(profile.name);
   const [cap, setCap] = useState(String(profile.monthlyCap));
   const [upi, setUpi] = useState(profile.upi ?? "");
+
+  const handleSave = () => {
+    if (!name.trim()) return;
+    const nextCap = Number(cap) || 6000;
+    onSave({ name: name.trim(), monthlyCap: nextCap, upi: upi.trim() });
+    if (user) {
+      updateProfile({
+        displayName: name.trim(),
+        upiId: upi.trim(),
+        monthlyCap: nextCap,
+      });
+    }
+  };
 
   return (
     <Sheet onClose={onClose}>
@@ -373,7 +470,7 @@ function ProfileSheet({
       <input
         value={upi}
         onChange={(e) => setUpi(e.target.value)}
-        placeholder="Your UPI ID (optional)"
+        placeholder="Your default UPI ID (e.g. name@upi)"
         className="input-base"
       />
       <input
@@ -384,11 +481,23 @@ function ProfileSheet({
         className="input-base"
       />
       <button
-        onClick={() => name.trim() && onSave({ name: name.trim(), monthlyCap: Number(cap) || 6000, upi })}
+        onClick={handleSave}
         className="w-full rounded-xl bg-neon py-3 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110"
       >
         Save profile
       </button>
+
+      {user && (
+        <button
+          onClick={() => {
+            signOut();
+            onClose();
+          }}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-danger/40 bg-danger/10 py-2.5 text-xs font-semibold text-danger transition hover:bg-danger/20"
+        >
+          <LogOut className="h-4 w-4" /> Sign out of account
+        </button>
+      )}
     </Sheet>
   );
 }

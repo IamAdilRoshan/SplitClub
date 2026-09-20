@@ -1,0 +1,157 @@
+import { useEffect, useRef, useState, useCallback } from "react";
+import { PartyChannelManager, type PresenceUser, type RealtimeEvent } from "@/lib/realtime";
+import { saveBill, type Bill } from "@/lib/splitclub";
+import { syncClaimToSupabase, updateBillLockInSupabase } from "@/lib/db";
+
+export function usePartySync(
+  code: string,
+  bill: Bill | null,
+  setBill: React.Dispatch<React.SetStateAction<Bill | null>>,
+  userName: string,
+  onRemoteNotification?: (message: string) => void
+) {
+  const [presenceUsers, setPresenceUsers] = useState<PresenceUser[]>([]);
+  const managerRef = useRef<PartyChannelManager | null>(null);
+  const billRef = useRef<Bill | null>(bill);
+
+  useEffect(() => {
+    billRef.current = bill;
+  }, [bill]);
+
+  useEffect(() => {
+    if (!code) return;
+
+    const manager = new PartyChannelManager(code);
+    managerRef.current = manager;
+    manager.connect({ name: userName });
+
+    // Handle incoming events from other clients
+    const unsubscribe = manager.subscribe((event: RealtimeEvent) => {
+      if (event.type === "BILL_UPDATED") {
+        setBill(event.bill);
+        saveBill(event.bill);
+      } else if (event.type === "CLAIM_SLOT") {
+        setBill((prev) => {
+          if (!prev) return prev;
+          const updatedItems = prev.items.map((item) => {
+            if (item.id !== event.itemId) return item;
+            const claims = [...item.claims];
+            claims[event.slot] = event.name;
+            return { ...item, claims };
+          });
+          const next = { ...prev, items: updatedItems };
+          saveBill(next);
+          return next;
+        });
+
+        if (event.name && event.name !== userName && onRemoteNotification) {
+          onRemoteNotification(`${event.name} claimed a portion!`);
+        }
+      } else if (event.type === "TOGGLE_LOCK") {
+        setBill((prev) => {
+          if (!prev) return prev;
+          const next = { ...prev, locked: event.locked };
+          saveBill(next);
+          return next;
+        });
+        if (onRemoteNotification) {
+          onRemoteNotification(event.locked ? "Host locked claims." : "Host unlocked table.");
+        }
+      } else if (event.type === "REQUEST_STATE") {
+        if (billRef.current) {
+          manager.broadcast({ type: "SYNC_STATE", bill: billRef.current });
+        }
+      } else if (event.type === "SYNC_STATE") {
+        if (!billRef.current) {
+          setBill(event.bill);
+          saveBill(event.bill);
+        }
+      }
+    });
+
+    const unsubscribePresence = manager.subscribePresence((users) => {
+      setPresenceUsers(users);
+    });
+
+    if (!billRef.current) {
+      manager.broadcast({ type: "REQUEST_STATE", guestName: userName });
+    }
+
+    return () => {
+      unsubscribe();
+      unsubscribePresence();
+      manager.disconnect();
+    };
+  }, [code, userName]);
+
+  const claimSlot = useCallback(
+    (itemId: string, slot: number, name: string | null) => {
+      if (!billRef.current || billRef.current.locked) return;
+
+      const updatedItems = billRef.current.items.map((item) => {
+        if (item.id !== itemId) return item;
+        const claims = [...item.claims];
+        claims[slot] = name;
+        return { ...item, claims };
+      });
+
+      const nextBill: Bill = { ...billRef.current, items: updatedItems };
+      setBill(nextBill);
+      saveBill(nextBill);
+
+      // Sync to Supabase Postgres DB & Broadcast channel
+      syncClaimToSupabase(itemId, slot, name);
+
+      managerRef.current?.broadcast({
+        type: "CLAIM_SLOT",
+        itemId,
+        slot,
+        name,
+      });
+      managerRef.current?.broadcast({
+        type: "BILL_UPDATED",
+        bill: nextBill,
+      });
+    },
+    [setBill]
+  );
+
+  const toggleLock = useCallback(() => {
+    if (!billRef.current) return;
+    const nextLocked = !billRef.current.locked;
+    const nextBill: Bill = { ...billRef.current, locked: nextLocked };
+    setBill(nextBill);
+    saveBill(nextBill);
+
+    // Sync to Supabase Postgres DB
+    updateBillLockInSupabase(code, nextLocked);
+
+    managerRef.current?.broadcast({
+      type: "TOGGLE_LOCK",
+      locked: nextLocked,
+    });
+    managerRef.current?.broadcast({
+      type: "BILL_UPDATED",
+      bill: nextBill,
+    });
+  }, [code, setBill]);
+
+  const broadcastFullBill = useCallback(
+    (newBill: Bill) => {
+      setBill(newBill);
+      saveBill(newBill);
+      managerRef.current?.broadcast({
+        type: "BILL_UPDATED",
+        bill: newBill,
+      });
+    },
+    [setBill]
+  );
+
+  return {
+    presenceUsers,
+    claimSlot,
+    toggleLock,
+    broadcastFullBill,
+  };
+}
