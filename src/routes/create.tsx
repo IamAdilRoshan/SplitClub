@@ -226,8 +226,10 @@ function CreateBill() {
             setItems((prev) => [...prev, ...dishes]);
             setError("");
           }}
-          onDetectTax={(gstPct) => {
-            if (typeof gstPct === "number") setTaxRateInput(String(gstPct));
+          onDetectTax={(extracted) => {
+            if (extracted.restaurantName && !restaurant) setRestaurant(extracted.restaurantName);
+            if (typeof extracted.gstPercent === "number") setTaxRateInput(String(extracted.gstPercent));
+            if (extracted.serviceCharge > 0) setServiceChargeInput(String(extracted.serviceCharge));
           }}
         />
       </section>
@@ -346,9 +348,29 @@ function CreateBill() {
               </div>
             </div>
           ))}
-          <div className="flex justify-between px-3 py-3 text-sm">
-            <span className="text-muted-foreground">Food subtotal</span>
-            <span className="font-semibold">{inr(total)}</span>
+
+          {/* Explicit Verification Chips */}
+          <div className="p-3 space-y-2 bg-background/50">
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="glass-card p-2">
+                <span className="text-muted-foreground block text-[10px]">FOOD SUBTOTAL</span>
+                <span className="font-semibold text-foreground">{inr(total)}</span>
+              </div>
+              <div className="glass-card p-2 border-neon/30">
+                <span className="text-muted-foreground block text-[10px]">GST / TAX ({taxRateInput || "5"}%)</span>
+                <span className="font-semibold text-neon">{inr(total * ((Number(taxRateInput) || 5) / 100))}</span>
+              </div>
+              <div className="glass-card p-2">
+                <span className="text-muted-foreground block text-[10px]">SERVICE CHARGE</span>
+                <span className="font-semibold text-foreground">{inr(Number(serviceChargeInput) || 0)}</span>
+              </div>
+              <div className="glass-card p-2 border-neon/50 bg-neon/10">
+                <span className="text-muted-foreground block text-[10px]">ESTIMATED GRAND TOTAL</span>
+                <span className="font-bold text-neon text-sm">
+                  {inr(total + total * ((Number(taxRateInput) || 5) / 100) + (Number(serviceChargeInput) || 0))}
+                </span>
+              </div>
+            </div>
           </div>
         </section>
       )}

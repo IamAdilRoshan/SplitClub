@@ -12,8 +12,13 @@ type ParsedItem = {
 
 type GeminiReceipt = {
   restaurant_name: string | null;
-  items: { name: string; price: number }[];
-  gst_percent: number | null;
+  items: { title?: string; name?: string; price: number }[];
+  subtotal: number | null;
+  cgst: number | null;
+  sgst: number | null;
+  gst_total: number | null;
+  service_charge: number | null;
+  discount: number | null;
   grand_total: number | null;
 };
 
@@ -22,19 +27,26 @@ const JPEG_QUALITY = 0.8;
 const API_KEY_STORAGE = "splitclub_gemini_key";
 const MODEL = "gemini-3.5-flash-lite";
 
-const SYSTEM_PROMPT = `You are a receipt parsing engine. Analyze this image and extract the bill line items into raw JSON with NO markdown formatting:
+const SYSTEM_PROMPT = `You are a receipt parsing engine. Analyze this image and extract the bill line items and tax breakdown into raw JSON with NO markdown formatting:
 {
   "restaurant_name": "string or null",
   "items": [
-    { "name": "Item name", "price": 0.00 }
+    { "title": "Item name", "price": 0.00 }
   ],
-  "gst_percent": 5.0,
+  "subtotal": 0.00,
+  "cgst": 0.00,
+  "sgst": 0.00,
+  "gst_total": 0.00,
+  "service_charge": 0.00,
+  "discount": 0.00,
   "grand_total": 0.00
 }
 Rules:
-- Only include actual dishes, drinks, or retail items.
-- Strictly ignore store names, addresses, phone numbers, invoice numbers, dates, and payment metadata.
-- For items with multiple rate/qty columns, extract the final line total.`;
+- Only include actual dishes, drinks, or retail items in items array with "title" and "price".
+- Look for CGST, SGST, GST, VAT, Service Charge, and Discounts.
+- If CGST and SGST are listed as percentages or currency amounts, compute the total GST amount in currency as gst_total.
+- Ensure grand_total equals subtotal + gst_total + service_charge - discount.
+- Strictly ignore store names, addresses, phone numbers, invoice numbers, dates, and payment metadata.`;
 
 const ENV_API_KEY =
   (import.meta.env["VITE_GEMINI_API_KEY"] as string | undefined)?.trim() ||
@@ -81,7 +93,6 @@ function compressImage(file: File): Promise<{ base64: string; mimeType: string }
 /** Extract the first JSON object from a possibly noisy model response. */
 function extractJson(text: string): GeminiReceipt {
   let cleaned = text.trim();
-  // Strip markdown fences if the model added them despite instructions.
   cleaned = cleaned
     .replace(/^```(?:json)?/i, "")
     .replace(/```$/, "")
@@ -142,12 +153,22 @@ async function callGemini(
   return extractJson(text);
 }
 
+export type ExtractedTaxDetails = {
+  gstTotal: number;
+  serviceCharge: number;
+  discount: number;
+  subtotal: number;
+  grandTotal: number;
+  gstPercent: number;
+  restaurantName?: string | null;
+};
+
 export function ReceiptScanner({
   onAddItems,
   onDetectTax,
 }: {
   onAddItems: (dishes: Dish[]) => void;
-  onDetectTax?: (gstPercent: number | null, extraCharges?: number | null) => void;
+  onDetectTax?: (extracted: ExtractedTaxDetails) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const pendingFileRef = useRef<File | null>(null);
@@ -156,8 +177,10 @@ export function ReceiptScanner({
   const [error, setError] = useState("");
   const [review, setReview] = useState<ParsedItem[] | null>(null);
   const [restaurant, setRestaurant] = useState<string | null>(null);
-  const [gstPercent, setGstPercent] = useState<number | null>(null);
-  const [grandTotal, setGrandTotal] = useState<number | null>(null);
+
+  const [gstAmount, setGstAmount] = useState<number>(0);
+  const [serviceChargeAmount, setServiceChargeAmount] = useState<number>(0);
+  const [discountAmount, setDiscountAmount] = useState<number>(0);
 
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [keyInput, setKeyInput] = useState("");
@@ -174,11 +197,12 @@ export function ReceiptScanner({
       const data = await callGemini(apiKey, base64, mimeType);
 
       setStatus("Extracting items…");
-      const items: ParsedItem[] = (data.items ?? [])
-        .filter((it) => it && it.name && String(it.name).trim())
+      const rawItems = data.items ?? [];
+      const items: ParsedItem[] = rawItems
+        .filter((it) => it && (it.title || it.name) && String(it.title || it.name).trim())
         .map((it) => ({
           id: crypto.randomUUID(),
-          name: String(it.name).trim(),
+          name: String(it.title || it.name).trim(),
           price: Number(it.price) || 0,
           portions: 1,
           wholeTable: false,
@@ -189,8 +213,14 @@ export function ReceiptScanner({
       }
 
       setRestaurant(data.restaurant_name?.trim() || null);
-      setGstPercent(typeof data.gst_percent === "number" ? data.gst_percent : null);
-      setGrandTotal(typeof data.grand_total === "number" ? data.grand_total : null);
+      const computedGst =
+        typeof data.gst_total === "number"
+          ? data.gst_total
+          : (data.cgst || 0) + (data.sgst || 0);
+
+      setGstAmount(computedGst);
+      setServiceChargeAmount(typeof data.service_charge === "number" ? data.service_charge : 0);
+      setDiscountAmount(typeof data.discount === "number" ? data.discount : 0);
       setReview(items);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong scanning the receipt.");
@@ -249,8 +279,9 @@ export function ReceiptScanner({
   const closeReview = () => {
     setReview(null);
     setRestaurant(null);
-    setGstPercent(null);
-    setGrandTotal(null);
+    setGstAmount(0);
+    setServiceChargeAmount(0);
+    setDiscountAmount(0);
   };
 
   const confirm = () => {
@@ -268,17 +299,30 @@ export function ReceiptScanner({
           wholeTable: it.wholeTable || undefined,
         };
       });
+
     onAddItems(dishes);
+
     if (onDetectTax) {
-      const foodBase = dishes.reduce((sum, d) => sum + d.price, 0);
-      const taxAmt = gstPercent && gstPercent > 0 ? Math.round(foodBase * (gstPercent / 100)) : undefined;
-      onDetectTax(gstPercent ?? 5, taxAmt);
+      const foodSubtotal = dishes.reduce((sum, d) => sum + d.price, 0);
+      const computedGrand = foodSubtotal + gstAmount + serviceChargeAmount - discountAmount;
+      const pct = foodSubtotal > 0 ? Math.round((gstAmount / foodSubtotal) * 100) : 5;
+      onDetectTax({
+        gstTotal: gstAmount,
+        serviceCharge: serviceChargeAmount,
+        discount: discountAmount,
+        subtotal: foodSubtotal,
+        grandTotal: computedGrand,
+        gstPercent: pct,
+        restaurantName: restaurant,
+      });
     }
+
     closeReview();
   };
 
   const reviewTotal = review?.reduce((sum, it) => sum + it.price, 0) ?? 0;
   const readyCount = review?.filter((it) => it.name.trim() && it.price > 0).length ?? 0;
+  const computedGrandTotal = reviewTotal + gstAmount + serviceChargeAmount - discountAmount;
 
   return (
     <>
@@ -500,15 +544,62 @@ export function ReceiptScanner({
               </button>
             </div>
 
-            <footer className="space-y-3 border-t border-border p-5">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">
-                  {readyCount} item{readyCount === 1 ? "" : "s"} ready
-                  {gstPercent ? ` · GST ${gstPercent}%` : ""}
-                  {grandTotal ? ` · bill total ${inr(grandTotal)}` : ""}
+            {/* Verification Input Chips Section */}
+            <footer className="space-y-4 border-t border-border p-5 bg-background/90">
+              <div className="space-y-2">
+                <span className="text-xs uppercase tracking-wider text-muted-foreground font-medium block">
+                  Verify Bill Extra Charges &amp; GST
                 </span>
-                <span className="font-semibold">{inr(reviewTotal)}</span>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="glass-card p-2.5 space-y-1">
+                    <span className="text-muted-foreground block text-[10px]">SUBTOTAL (FOOD)</span>
+                    <span className="font-bold text-foreground text-sm">{inr(reviewTotal)}</span>
+                  </div>
+
+                  <div className="glass-card p-2.5 space-y-1 border-neon/30">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground block text-[10px]">GST / TAX (₹)</span>
+                      <div className="flex gap-1">
+                        {[5, 12, 18].map((pct) => (
+                          <button
+                            key={pct}
+                            type="button"
+                            onClick={() => setGstAmount(Math.round(reviewTotal * (pct / 100)))}
+                            className="rounded px-1.5 py-0.5 text-[9px] font-semibold border border-neon/40 bg-neon/10 text-neon hover:brightness-110"
+                          >
+                            {pct}%
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <input
+                      type="number"
+                      value={gstAmount || ""}
+                      onChange={(e) => setGstAmount(Number(e.target.value) || 0)}
+                      placeholder="0"
+                      className="input-base text-xs py-1 h-7 font-bold text-neon"
+                    />
+                  </div>
+
+                  <div className="glass-card p-2.5 space-y-1">
+                    <span className="text-muted-foreground block text-[10px]">SERVICE CHARGE / TIP (₹)</span>
+                    <input
+                      type="number"
+                      value={serviceChargeAmount || ""}
+                      onChange={(e) => setServiceChargeAmount(Number(e.target.value) || 0)}
+                      placeholder="0"
+                      className="input-base text-xs py-1 h-7 font-semibold"
+                    />
+                  </div>
+
+                  <div className="glass-card p-2.5 space-y-1 border-neon/40 bg-neon/10">
+                    <span className="text-muted-foreground block text-[10px]">GRAND TOTAL</span>
+                    <span className="font-bold text-neon text-sm">{inr(computedGrandTotal)}</span>
+                  </div>
+                </div>
               </div>
+
               <button
                 type="button"
                 onClick={confirm}
