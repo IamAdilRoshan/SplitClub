@@ -25,6 +25,7 @@ type AuthContextType = {
   signOut: () => Promise<void>;
   updateProfile: (data: Partial<UserProfile>) => Promise<void>;
   uploadAvatar: (file: File) => Promise<string>;
+  uploadAvatarBlob: (blob: Blob) => Promise<string>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -229,6 +230,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return publicUrl;
   };
 
+  const uploadAvatarBlob = async (blob: Blob): Promise<string> => {
+    if (!user) throw new Error("You must be signed in to upload a profile picture.");
+    const path = `${user.id}/avatar.webp`;
+
+    const { error: uploadErr } = await supabase.storage
+      .from("avatars")
+      .upload(path, blob, { contentType: "image/webp", upsert: true });
+
+    if (uploadErr) {
+      throw new Error(uploadErr.message || "Failed to upload avatar to Supabase storage.");
+    }
+
+    const { data: publicUrlData } = supabase.storage.from("avatars").getPublicUrl(`${path}?t=${Date.now()}`);
+    const publicUrl = publicUrlData.publicUrl;
+
+    await updateProfile({ avatarUrl: publicUrl });
+    return publicUrl;
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -241,6 +261,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signOut,
         updateProfile,
         uploadAvatar,
+        uploadAvatarBlob,
       }}
     >
       {children}

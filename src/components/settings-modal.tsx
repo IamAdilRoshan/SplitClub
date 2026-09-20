@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { useAuth, type UserProfile } from "@/context/AuthContext";
 import { getProfile, saveProfile as saveLocalProfile } from "@/lib/splitclub";
+import { AvatarCropModal } from "./avatar-crop-modal";
 
 const PRESET_AVATARS = [
   { emoji: "⚡", label: "Lightning" },
@@ -29,7 +30,7 @@ const PRESET_AVATARS = [
 ];
 
 export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
-  const { user, profile: authProfile, updateProfile, uploadAvatar, signOut } = useAuth();
+  const { user, profile: authProfile, updateProfile, uploadAvatarBlob, signOut } = useAuth();
   const local = getProfile();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -50,6 +51,7 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
   );
 
   const [uploading, setUploading] = useState(false);
+  const [selectedCropImage, setSelectedCropImage] = useState<string | null>(null);
 
   useEffect(() => {
     if (authProfile) {
@@ -63,23 +65,34 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
     }
   }, [authProfile]);
 
-  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     if (!user) {
-      toast.error("Please sign in to upload custom avatar photos.");
+      toast.error("Please sign in to upload custom profile photos.");
       return;
     }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setSelectedCropImage(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCropSave = async (blob: Blob) => {
     setUploading(true);
     try {
-      const publicUrl = await uploadAvatar(file);
+      const publicUrl = await uploadAvatarBlob(blob);
       setAvatarUrl(publicUrl);
-      toast.success("Avatar photo uploaded successfully!");
+      setSelectedCropImage(null);
+      toast.success("Profile photo updated & saved!");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Avatar upload failed.");
     } finally {
       setUploading(false);
-      e.target.value = "";
     }
   };
 
@@ -384,6 +397,14 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
         >
           <LogOut className="h-4 w-4" /> Sign Out of Account
         </button>
+      )}
+
+      {selectedCropImage && (
+        <AvatarCropModal
+          imageSrc={selectedCropImage}
+          onCropSave={handleCropSave}
+          onClose={() => setSelectedCropImage(null)}
+        />
       )}
     </div>
   );
