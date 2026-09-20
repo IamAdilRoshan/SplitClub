@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Camera, Loader2, ScanLine, Check, X, Pencil, Users } from "lucide-react";
+import Tesseract from "tesseract.js";
+import { Camera, Loader2, ScanLine, Check, X, Pencil, Users, Plus, FileText } from "lucide-react";
 import { inr, type Dish } from "@/lib/splitclub";
 
 type ParsedItem = {
@@ -10,9 +11,8 @@ type ParsedItem = {
   wholeTable: boolean;
 };
 
-const OCR_ENDPOINT = "https://api.ocr.space/parse/image";
-const OCR_API_KEY =
-  (import.meta.env["VITE_OCR_SPACE_API_KEY"] as string | undefined)?.trim() || "helloworld";
+const MAX_WIDTH = 1200;
+const JPEG_QUALITY = 0.7;
 
 const SKIP_KEYWORDS = [
   "gst",
@@ -73,12 +73,20 @@ function parseLine(raw: string): { name: string; price: number } | null {
   return { name, price };
 }
 
-function extractItems(text: string): { items: ParsedItem[]; taxTotal: number } {
+function extractItems(text: string): {
+  items: ParsedItem[];
+  taxTotal: number;
+  leftover: string[];
+} {
   const lines = text.split(/\r?\n/);
   const items: ParsedItem[] = [];
+  const leftover: string[] = [];
   let taxTotal = 0;
 
-  for (const line of lines) {
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/\s+/g, " ").trim();
+    if (!line) continue;
+
     const lower = line.toLowerCase();
     const parsed = parseLine(line);
 
@@ -87,7 +95,12 @@ function extractItems(text: string): { items: ParsedItem[]; taxTotal: number } {
       continue;
     }
     if (SKIP_KEYWORDS.some((k) => lower.includes(k))) continue;
-    if (!parsed) continue;
+
+    if (!parsed) {
+      // Keep lines with letters around so the user can add them manually.
+      if (/[a-zA-Z]{2,}/.test(line)) leftover.push(line);
+      continue;
+    }
 
     items.push({
       id: crypto.randomUUID(),
@@ -98,15 +111,37 @@ function extractItems(text: string): { items: ParsedItem[]; taxTotal: number } {
     });
   }
 
-  return { items, taxTotal };
+  return { items, taxTotal, leftover };
 }
 
-function toDataUrl(file: File): Promise<string> {
+/** Downscale + compress on a hidden canvas to avoid mobile memory crashes. */
+function compressImage(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(new Error("Could not read the image."));
-    reader.readAsDataURL(file);
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, MAX_WIDTH / img.width);
+      const width = Math.round(img.width * scale);
+      const height = Math.round(img.height * scale);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        reject(new Error("Could not process the image."));
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL("image/jpeg", JPEG_QUALITY));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not read the image."));
+    };
+    img.src = url;
   });
 }
 
@@ -119,8 +154,12 @@ export function ReceiptScanner({
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [scanning, setScanning] = useState(false);
+  const [status, setStatus] = useState("");
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
   const [review, setReview] = useState<ParsedItem[] | null>(null);
+  const [leftover, setLeftover] = useState<string[]>([]);
+  const [partial, setPartial] = useState(false);
   const [taxTotal, setTaxTotal] = useState(0);
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -129,36 +168,38 @@ export function ReceiptScanner({
     if (!file) return;
 
     setError("");
+    setProgress(0);
     setScanning(true);
     try {
-      const dataUrl = await toDataUrl(file);
-      const body = new FormData();
-      body.append("base64Image", dataUrl);
-      body.append("language", "eng");
-      body.append("isTable", "true");
-      body.append("OCREngine", "2");
-      body.append("apikey", OCR_API_KEY);
+      setStatus("Compressing image…");
+      const dataUrl = await compressImage(file);
 
-      const res = await fetch(OCR_ENDPOINT, { method: "POST", body });
-      const data = await res.json();
+      setStatus("Reading receipt text…");
+      const { data } = await Tesseract.recognize(dataUrl, "eng", {
+        logger: (m) => {
+          if (m.status === "recognizing text") setProgress(m.progress);
+        },
+      });
 
-      if (data.IsErroredOnProcessing) {
-        const msg = Array.isArray(data.ErrorMessage) ? data.ErrorMessage.join(" ") : data.ErrorMessage;
-        throw new Error(msg || "OCR could not read this image.");
+      setStatus("Extracting items…");
+      const text = data.text ?? "";
+      const { items, taxTotal: tax, leftover: extra } = extractItems(text);
+
+      // Resilient: never hard-fail if we got any text at all.
+      if (items.length === 0 && extra.length === 0) {
+        throw new Error("No text found. Try a clearer, well-lit photo.");
       }
 
-      const parsedText: string = data.ParsedResults?.[0]?.ParsedText ?? "";
-      if (!parsedText.trim()) throw new Error("No text found. Try a clearer, well-lit photo.");
-
-      const { items, taxTotal: tax } = extractItems(parsedText);
-      if (items.length === 0) throw new Error("Couldn't spot any dish lines. Add them manually or retry.");
-
       setTaxTotal(tax);
+      setLeftover(extra);
+      setPartial(items.length === 0 || extra.length > 0);
       setReview(items);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong scanning the receipt.");
     } finally {
       setScanning(false);
+      setStatus("");
+      setProgress(0);
     }
   };
 
@@ -166,6 +207,28 @@ export function ReceiptScanner({
     setReview((prev) => prev?.map((it) => (it.id === id ? { ...it, ...patch } : it)) ?? prev);
 
   const removeItem = (id: string) => setReview((prev) => prev?.filter((it) => it.id !== id) ?? prev);
+
+  const addFromRaw = (line: string) => {
+    const parsedName = line.replace(/\s+/g, " ").trim();
+    setReview((prev) => [
+      ...(prev ?? []),
+      {
+        id: crypto.randomUUID(),
+        name: parsedName,
+        price: 0,
+        portions: 1,
+        wholeTable: false,
+      },
+    ]);
+    setLeftover((prev) => prev.filter((l) => l !== line));
+  };
+
+  const closeReview = () => {
+    setReview(null);
+    setLeftover([]);
+    setPartial(false);
+    setTaxTotal(0);
+  };
 
   const confirm = () => {
     if (!review) return;
@@ -184,11 +247,11 @@ export function ReceiptScanner({
       });
     onAddItems(dishes);
     if (taxTotal > 0) onDetectTax?.(taxTotal);
-    setReview(null);
-    setTaxTotal(0);
+    closeReview();
   };
 
   const reviewTotal = review?.reduce((sum, it) => sum + it.price, 0) ?? 0;
+  const readyCount = review?.filter((it) => it.name.trim() && it.price > 0).length ?? 0;
 
   return (
     <>
@@ -209,7 +272,12 @@ export function ReceiptScanner({
           <div className="relative flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-neon" />
             <div className="flex-1 space-y-2">
-              <p className="text-sm font-medium text-foreground">Scanning receipt lines…</p>
+              <p className="text-sm font-medium text-foreground">
+                {status || "Scanning receipt…"}
+                {status === "Reading receipt text…" && progress > 0
+                  ? ` ${Math.round(progress * 100)}%`
+                  : ""}
+              </p>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-3/4 animate-pulse rounded bg-muted" />
                 <div className="h-2.5 w-1/2 animate-pulse rounded bg-muted" />
@@ -247,7 +315,7 @@ export function ReceiptScanner({
               </div>
               <button
                 type="button"
-                onClick={() => setReview(null)}
+                onClick={closeReview}
                 className="text-muted-foreground transition hover:text-foreground"
                 aria-label="Close review"
               >
@@ -256,11 +324,18 @@ export function ReceiptScanner({
             </header>
 
             <div className="flex-1 space-y-3 overflow-y-auto p-5">
-              {review.length === 0 && (
+              {partial && (
+                <p className="rounded-xl border border-neon/30 bg-neon/10 px-4 py-3 text-xs text-foreground">
+                  Couldn&apos;t detect all lines cleanly. Here is the raw text — tap to add manually.
+                </p>
+              )}
+
+              {review.length === 0 && leftover.length === 0 && (
                 <p className="py-6 text-center text-sm text-muted-foreground">
                   No items left. Close and try another photo.
                 </p>
               )}
+
               {review.map((it) => (
                 <div key={it.id} className="space-y-3 rounded-xl border border-border p-3">
                   <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2">
@@ -321,12 +396,33 @@ export function ReceiptScanner({
                   </div>
                 </div>
               ))}
+
+              {leftover.length > 0 && (
+                <div className="space-y-2 rounded-xl border border-dashed border-border p-3">
+                  <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                    <FileText className="h-3.5 w-3.5 text-neon" /> Raw text — tap a line to add
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    {leftover.map((line, i) => (
+                      <button
+                        key={`${line}-${i}`}
+                        type="button"
+                        onClick={() => addFromRaw(line)}
+                        className="group flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-left text-sm text-muted-foreground transition hover:border-neon/50 hover:text-foreground"
+                      >
+                        <span className="truncate">{line}</span>
+                        <Plus className="h-4 w-4 shrink-0 text-neon opacity-60 transition group-hover:opacity-100" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <footer className="space-y-3 border-t border-border p-5">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">
-                  {review.length} item{review.length === 1 ? "" : "s"}
+                  {readyCount} item{readyCount === 1 ? "" : "s"} ready
                   {taxTotal > 0 ? ` · tax detected ${inr(taxTotal)}` : ""}
                 </span>
                 <span className="font-semibold">{inr(reviewTotal)}</span>
@@ -334,10 +430,10 @@ export function ReceiptScanner({
               <button
                 type="button"
                 onClick={confirm}
-                disabled={review.length === 0}
+                disabled={readyCount === 0}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-neon py-3 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110 disabled:opacity-40"
               >
-                <Check className="h-4 w-4" /> Add {review.length} to bill
+                <Check className="h-4 w-4" /> Add {readyCount} to bill
               </button>
             </footer>
           </div>
