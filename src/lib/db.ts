@@ -268,12 +268,11 @@ export async function fetchBillFromSupabase(code: string): Promise<Bill | null> 
 }
 
 /**
- * Syncs a portion claim or release to Supabase `item_claims` table.
+ * Syncs a claim join or release to Supabase `item_claims` table.
  */
 export async function syncClaimToSupabase(
   code: string,
   itemId: string,
-  _slotIndex: number,
   claimedByName: string | null,
   releasingName?: string,
 ): Promise<boolean> {
@@ -289,27 +288,34 @@ export async function syncClaimToSupabase(
     const billId = billData.id;
 
     if (claimedByName) {
-      // Add claim record
-      const { error } = await supabase.from("item_claims").insert({
-        bill_id: billId,
-        item_id: itemId,
-        claimant_name: claimedByName,
-        shares: 1,
-      });
-      if (error) console.warn("Supabase insert claim error:", error.message);
-    } else if (releasingName) {
-      // Delete 1 claim for this guest on this item
-      const { data: existingClaims } = await supabase
+      // Check if user already claimed this item in DB
+      const { data: existing } = await supabase
         .from("item_claims")
         .select("id")
         .eq("bill_id", billId)
         .eq("item_id", itemId)
-        .eq("claimant_name", releasingName)
-        .limit(1);
+        .eq("claimant_name", claimedByName)
+        .maybeSingle();
 
-      if (existingClaims && existingClaims.length > 0) {
-        await supabase.from("item_claims").delete().eq("id", existingClaims[0]!.id);
+      if (!existing) {
+        const { error } = await supabase.from("item_claims").insert({
+          bill_id: billId,
+          item_id: itemId,
+          claimant_name: claimedByName,
+          shares: 1,
+        });
+        if (error) console.warn("Supabase insert claim error:", error.message);
       }
+    } else if (releasingName) {
+      // Delete claim record for this user on this item
+      const { error } = await supabase
+        .from("item_claims")
+        .delete()
+        .eq("bill_id", billId)
+        .eq("item_id", itemId)
+        .eq("claimant_name", releasingName);
+
+      if (error) console.warn("Supabase delete claim error:", error.message);
     }
     return true;
   } catch (err) {

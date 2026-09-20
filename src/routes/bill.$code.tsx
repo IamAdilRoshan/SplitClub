@@ -15,6 +15,8 @@ import {
   Sparkles,
   Trash2,
   Unlock,
+  UserMinus,
+  UserPlus,
   UserRound,
   Users,
   Wallet,
@@ -23,6 +25,7 @@ import {
 import { toast } from "sonner";
 import {
   calculateTableBreakdown,
+  fractionSymbol,
   getGuestName,
   guestTotals,
   inr,
@@ -93,7 +96,7 @@ function BillView() {
   const {
     presenceUsers,
     isDeleted,
-    claimSlot,
+    toggleClaimItem,
     toggleLock: syncToggleLock,
     broadcastFullBill,
   } = usePartySync(code, bill, setBill, me, (msg) => toast.info(msg, { duration: 3000 }));
@@ -153,13 +156,6 @@ function BillView() {
   const handleToggleLock = () => {
     if (!bill) return;
     syncToggleLock();
-  };
-
-  const handleToggleSlot = (itemId: string, slot: number, currentClaim: string | null) => {
-    if (!bill || bill.locked) return;
-    if (currentClaim && currentClaim !== me) return;
-    const nextClaim = currentClaim === me ? null : me;
-    claimSlot(itemId, slot, nextClaim);
   };
 
   const handleTogglePaid = async (guestName: string, currentPaid: boolean) => {
@@ -490,61 +486,93 @@ function BillView() {
             );
           }
 
+          const claimants = item.claims.filter((c): c is string => Boolean(c));
+          const claimCount = claimants.length;
+          const isMine = me ? claimants.includes(me) : false;
+          const costPerPerson = claimCount > 0 ? item.price / claimCount : item.price;
+          const fractionText = fractionSymbol(claimCount);
+
           return (
-            <article key={item.id} className="glass-card space-y-4 p-5 transition-all">
+            <article key={item.id} className="glass-card space-y-3.5 p-5 transition-all">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold">{item.name}</h2>
-                  <p className="text-xs text-muted-foreground">
-                    {inr(item.price)} · {item.claims.length} portion
-                    {item.claims.length > 1 ? "s" : ""}
+                <div className="space-y-1">
+                  <h2 className="text-lg font-bold text-foreground">{item.name}</h2>
+                  <p className="text-xs text-muted-foreground font-medium">
+                    {inr(item.price)} total
+                    {claimCount > 0 ? (
+                      <span className="text-neon font-semibold">
+                        {" "}• {inr(costPerPerson)}/person ({fractionText} split)
+                      </span>
+                    ) : (
+                      " • unclaimed"
+                    )}
                   </p>
                 </div>
-                {mine > 0 && (
-                  <span className="flex items-center gap-1 rounded-full bg-neon/15 px-3 py-1 text-xs font-semibold text-neon shadow-neon">
+
+                {isMine && (
+                  <span className="flex items-center gap-1 rounded-full bg-neon/15 border border-neon/40 px-3 py-1 text-xs font-semibold text-neon shadow-neon">
                     <Sparkles className="h-3 w-3" />
-                    {mine}/{item.claims.length} yours
+                    Your Share: {inr(costPerPerson)} ({fractionText})
                   </span>
                 )}
               </div>
 
-              <div
-                className="grid gap-2"
-                style={{
-                  gridTemplateColumns: `repeat(${Math.min(item.claims.length, 4)}, minmax(0, 1fr))`,
-                }}
-              >
-                {item.claims.map((claim, slot) => {
-                  const isMine = claim === me && !!me;
-                  const takenByOther = !!claim && !isMine;
-                  const slotLocked = takenByOther || tableLocked;
-                  return (
-                    <button
-                      key={slot}
-                      disabled={!me || slotLocked}
-                      onClick={() => handleToggleSlot(item.id, slot, claim)}
-                      className={`flex h-20 flex-col items-center justify-center gap-1 rounded-xl border text-xs transition-all duration-200 active:scale-95 ${
-                        isMine
-                          ? "border-neon bg-neon/20 text-neon shadow-neon ring-1 ring-neon/40"
-                          : takenByOther
-                            ? "border-danger/50 bg-danger/10 text-danger"
-                            : tableLocked
-                              ? "border-border/60 text-muted-foreground/60"
-                              : "border-dashed border-border text-muted-foreground hover:border-neon/60 hover:text-foreground hover:bg-neon/5"
-                      }`}
-                    >
-                      {slotLocked ? (
-                        <Lock className="h-4 w-4" />
-                      ) : (
-                        <UserRound className="h-4 w-4" />
-                      )}
-                      <span className="max-w-full truncate px-1 font-medium">
-                        {claim ?? "Free"}
+              {/* Claimants Badge Chips Row */}
+              {claimCount > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mr-1">
+                    Claimed by:
+                  </span>
+                  {claimants.map((person) => {
+                    const isPersonMe = person === me;
+                    return (
+                      <span
+                        key={person}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${
+                          isPersonMe
+                            ? "border-neon/60 bg-neon/20 text-neon shadow-neon"
+                            : "border-border bg-card/80 text-foreground"
+                        }`}
+                      >
+                        {isPersonMe ? (
+                          <Check className="h-3 w-3 text-neon" />
+                        ) : (
+                          <UserRound className="h-3 w-3 text-muted-foreground" />
+                        )}
+                        {person} ({fractionText})
                       </span>
-                      <span className="opacity-75">{inr(item.price / item.claims.length)}</span>
-                    </button>
-                  );
-                })}
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Action Button: Join Split vs Leave Split */}
+              <div className="pt-2 border-t border-border/60 flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">
+                  {claimCount === 0
+                    ? "Nobody has claimed this dish yet"
+                    : `${claimCount} ${claimCount === 1 ? "person" : "people"} sharing this dish`}
+                </span>
+
+                {isMine ? (
+                  <button
+                    type="button"
+                    disabled={tableLocked}
+                    onClick={() => toggleClaimItem(item.id, me)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-danger/40 bg-danger/10 px-4 py-2 text-xs font-semibold text-danger hover:bg-danger/20 disabled:opacity-50 transition"
+                  >
+                    <UserMinus className="h-3.5 w-3.5" /> Leave Split ({fractionText})
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={tableLocked || !me}
+                    onClick={() => toggleClaimItem(item.id, me)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-neon/40 bg-neon/15 px-4 py-2 text-xs font-semibold text-neon shadow-neon hover:bg-neon/25 disabled:opacity-50 transition"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" /> + Join Split
+                  </button>
+                )}
               </div>
             </article>
           );

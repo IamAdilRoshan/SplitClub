@@ -110,6 +110,15 @@ export function saveProfile(profile: Profile) {
   localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
 }
 
+export function fractionSymbol(count: number): string {
+  if (count <= 1) return "1/1";
+  if (count === 2) return "½";
+  if (count === 3) return "⅓";
+  if (count === 4) return "¼";
+  if (count === 5) return "⅕";
+  return `1/${count}`;
+}
+
 /** Everyone seen on a bill: the host plus anyone who claimed a portion. */
 export function participants(bill: Bill): string[] {
   const set = new Set<string>();
@@ -162,11 +171,11 @@ export function calculateTableBreakdown(bill: Bill): TableBreakdown {
       });
       continue;
     }
-    const slots = item.claims.length || 1;
-    const pricePerSlot = item.price / slots;
-    for (const claim of item.claims) {
-      if (claim) {
-        subtotals[claim] = (subtotals[claim] || 0) + pricePerSlot;
+    const claimants = item.claims.filter((c): c is string => Boolean(c));
+    if (claimants.length > 0) {
+      const pricePerClaimant = item.price / claimants.length;
+      for (const claim of claimants) {
+        subtotals[claim] = (subtotals[claim] || 0) + pricePerClaimant;
       }
     }
   }

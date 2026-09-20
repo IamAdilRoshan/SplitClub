@@ -101,18 +101,23 @@ export function usePartySync(
     };
   }, [code, userName]);
 
-  const claimSlot = useCallback(
-    (itemId: string, slot: number, name: string | null) => {
-      if (!billRef.current || billRef.current.locked) return;
+  const toggleClaimItem = useCallback(
+    (itemId: string, name: string) => {
+      if (!billRef.current || billRef.current.locked || !name.trim()) return;
 
       const targetItem = billRef.current.items.find((item) => item.id === itemId);
-      const previousClaim = targetItem?.claims[slot];
+      if (!targetItem) return;
+
+      const currentClaims = targetItem.claims.filter((c): c is string => Boolean(c));
+      const isCurrentlyClaimed = currentClaims.includes(name);
+
+      const nextClaims = isCurrentlyClaimed
+        ? currentClaims.filter((c) => c !== name)
+        : [...currentClaims, name];
 
       const updatedItems = billRef.current.items.map((item) => {
         if (item.id !== itemId) return item;
-        const claims = [...item.claims];
-        claims[slot] = name;
-        return { ...item, claims };
+        return { ...item, claims: nextClaims };
       });
 
       const nextBill: Bill = { ...billRef.current, items: updatedItems };
@@ -123,23 +128,16 @@ export function usePartySync(
       syncClaimToSupabase(
         code,
         itemId,
-        slot,
-        name,
-        !name && previousClaim ? previousClaim : undefined,
+        isCurrentlyClaimed ? null : name,
+        isCurrentlyClaimed ? name : undefined,
       );
 
-      managerRef.current?.broadcast({
-        type: "CLAIM_SLOT",
-        itemId,
-        slot,
-        name,
-      });
       managerRef.current?.broadcast({
         type: "BILL_UPDATED",
         bill: nextBill,
       });
     },
-    [setBill],
+    [code, setBill],
   );
 
   const toggleLock = useCallback(() => {
@@ -177,7 +175,7 @@ export function usePartySync(
   return {
     presenceUsers,
     isDeleted,
-    claimSlot,
+    toggleClaimItem,
     toggleLock,
     broadcastFullBill,
   };
