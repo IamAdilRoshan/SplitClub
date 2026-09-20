@@ -1,0 +1,224 @@
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { ArrowLeft, Camera, Plus, Trash2, Rocket, UtensilsCrossed } from "lucide-react";
+import { makeRoomCode, saveBill, setGuestName, inr, type Dish } from "@/lib/splitclub";
+
+export const Route = createFileRoute("/create")({
+  head: () => ({
+    meta: [
+      { title: "Create a bill — SplitClub" },
+      {
+        name: "description",
+        content: "Set up your restaurant bill, add dishes with quarter-plate portions, and launch a room QR.",
+      },
+      { property: "og:title", content: "Create a bill — SplitClub" },
+      { property: "og:description", content: "Host a table, add dishes, and generate a 6-digit room code." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: CreateBill,
+});
+
+function CreateBill() {
+  const navigate = useNavigate();
+  const [restaurant, setRestaurant] = useState("");
+  const [upi, setUpi] = useState("");
+  const [hostName, setHostName] = useState("");
+  const [items, setItems] = useState<Dish[]>([]);
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [portions, setPortions] = useState(1);
+  const [error, setError] = useState("");
+
+  const addDish = () => {
+    const value = Number(price);
+    if (!name.trim() || !value || value <= 0) {
+      setError("Add a dish name and a price above zero.");
+      return;
+    }
+    setItems((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID(),
+        name: name.trim(),
+        price: value,
+        portions,
+        claims: Array.from({ length: portions }, () => null),
+      },
+    ]);
+    setName("");
+    setPrice("");
+    setPortions(1);
+    setError("");
+  };
+
+  const launch = () => {
+    if (!restaurant.trim() || !upi.trim()) {
+      setError("Restaurant name and host UPI ID are required.");
+      return;
+    }
+    if (items.length === 0) {
+      setError("Add at least one dish before launching.");
+      return;
+    }
+    const code = makeRoomCode();
+    saveBill({
+      code,
+      restaurant: restaurant.trim(),
+      upi: upi.trim(),
+      hostName: hostName.trim() || undefined,
+      items,
+      createdAt: Date.now(),
+    });
+    if (hostName.trim()) setGuestName(code, hostName.trim());
+    navigate({ to: "/bill/$code", params: { code }, search: { host: 1 } });
+  };
+
+  const total = items.reduce((sum, i) => sum + i.price, 0);
+
+  return (
+    <main className="mx-auto w-full max-w-xl space-y-6 px-5 py-10 pb-32">
+      <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-neon">
+        <ArrowLeft className="h-4 w-4" /> Back
+      </Link>
+
+      <header className="space-y-1">
+        <h1 className="text-3xl font-bold">Host a new bill</h1>
+        <p className="text-sm text-muted-foreground">Nothing is pre-filled — this table is yours.</p>
+      </header>
+
+      <section className="glass-card space-y-4 p-5">
+        <Field label="Restaurant Name">
+          <input
+            value={restaurant}
+            onChange={(e) => setRestaurant(e.target.value)}
+            placeholder="Empire Restaurant"
+            className="input-base"
+          />
+        </Field>
+        <Field label="Host UPI ID">
+          <input
+            value={upi}
+            onChange={(e) => setUpi(e.target.value)}
+            placeholder="name@okhdfcbank"
+            className="input-base"
+          />
+        </Field>
+        <Field label="Your name (host)">
+          <input
+            value={hostName}
+            onChange={(e) => setHostName(e.target.value)}
+            placeholder="Who's hosting?"
+            className="input-base"
+          />
+        </Field>
+        <button
+          type="button"
+          onClick={() => setError("Receipt scanning is coming soon — add dishes manually for now.")}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border py-3 text-sm text-muted-foreground transition hover:border-neon/50 hover:text-foreground"
+        >
+          <Camera className="h-4 w-4 text-neon" /> Snap Receipt
+        </button>
+      </section>
+
+      <section className="glass-card space-y-4 p-5">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <UtensilsCrossed className="h-4 w-4 text-neon" /> Add dish line
+        </h2>
+        <div className="grid grid-cols-[1fr_auto] gap-3">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Item name"
+            className="input-base"
+          />
+          <input
+            value={price}
+            onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ""))}
+            inputMode="decimal"
+            placeholder="Price"
+            className="input-base w-28"
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground">Portions</span>
+          {[1, 2, 4].map((p) => (
+            <button
+              key={p}
+              onClick={() => setPortions(p)}
+              className={`rounded-lg border px-3 py-1.5 text-sm transition ${
+                portions === p
+                  ? "border-neon bg-neon/15 text-neon"
+                  : "border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {p === 1 ? "Whole" : p === 2 ? "Halves" : "Quarters"}
+            </button>
+          ))}
+        </div>
+
+        <button
+          onClick={addDish}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-neon py-3 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110"
+        >
+          <Plus className="h-4 w-4" /> Add to bill
+        </button>
+      </section>
+
+      {items.length > 0 && (
+        <section className="glass-card divide-y divide-border p-2">
+          {items.map((item) => (
+            <div key={item.id} className="flex items-center justify-between gap-3 px-3 py-3">
+              <div>
+                <p className="font-medium">{item.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {item.portions === 1 ? "Whole dish" : `${item.portions} shareable portions`}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-neon">{inr(item.price)}</span>
+                <button
+                  onClick={() => setItems((prev) => prev.filter((i) => i.id !== item.id))}
+                  className="text-muted-foreground transition hover:text-danger"
+                  aria-label={`Remove ${item.name}`}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+          <div className="flex justify-between px-3 py-3 text-sm">
+            <span className="text-muted-foreground">Food subtotal</span>
+            <span className="font-semibold">{inr(total)}</span>
+          </div>
+        </section>
+      )}
+
+      {error && (
+        <p className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>
+      )}
+
+      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background/90 p-4 backdrop-blur">
+        <div className="mx-auto max-w-xl">
+          <button
+            onClick={launch}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-neon py-4 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110"
+          >
+            <Rocket className="h-5 w-5" /> Launch Bill &amp; Generate QR
+          </button>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="text-xs uppercase tracking-wider text-muted-foreground">{label}</span>
+      {children}
+    </label>
+  );
+}
