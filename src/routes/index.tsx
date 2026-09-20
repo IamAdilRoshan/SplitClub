@@ -401,9 +401,10 @@ function JoinSheet({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState("");
   const [scanning, setScanning] = useState(false);
 
-  const join = (value: string) => {
-    if (!/^\d{6}$/.test(value)) {
-      setError("Room codes are exactly 6 digits.");
+  const join = (raw: string) => {
+    const value = raw.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(value)) {
+      setError("Room codes are 6 characters (e.g. EMP789).");
       return;
     }
     navigate({ to: "/bill/$code", params: { code: value }, search: { host: undefined } });
@@ -426,12 +427,12 @@ function JoinSheet({ onClose }: { onClose: () => void }) {
       <input
         value={code}
         onChange={(e) => {
-          setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+          setCode(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 6));
           setError("");
         }}
-        inputMode="numeric"
-        placeholder="6-digit room code"
-        className="input-base text-center text-2xl tracking-[0.4em]"
+        autoCapitalize="characters"
+        placeholder="e.g. EMP789"
+        className="input-base text-center text-2xl font-mono tracking-[0.3em] uppercase"
       />
       {error && <p className="text-sm text-danger">{error}</p>}
       <button
