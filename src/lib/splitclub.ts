@@ -15,6 +15,11 @@ export type Bill = {
   items: Dish[];
   createdAt: number;
   locked?: boolean | undefined;
+  taxAmount?: number | undefined;
+  taxRate?: number | undefined;
+  serviceCharge?: number | undefined;
+  tip?: number | undefined;
+  paidStatus?: Record<string, boolean> | undefined;
 };
 
 export type Profile = {
@@ -109,21 +114,148 @@ export function participants(bill: Bill): string[] {
   return [...set];
 }
 
-export function guestTotals(bill: Bill, name: string) {
+export type ParticipantBreakdown = {
+  name: string;
+  subtotal: number;
+  extraCharges: number;
+  rawTotal: number;
+  total: number; // rounded whole rupee final amount
+  isPaid: boolean;
+};
+
+export type TableBreakdown = {
+  foodSubtotal: number;
+  taxAmount: number;
+  serviceCharge: number;
+  tip: number;
+  totalExtra: number;
+  grandTotal: number;
+  roundedGrandTotal: number;
+  participants: ParticipantBreakdown[];
+  hostName: string;
+  totalToCollect: number;
+  totalCollected: number;
+};
+
+export function calculateTableBreakdown(bill: Bill): TableBreakdown {
   const people = participants(bill);
   const headCount = Math.max(people.length, 1);
-  let subtotal = 0;
+  const host = bill.hostName || people[0] || "Host";
+
+  // 1. Food Subtotal
+  let foodSubtotal = 0;
+  const subtotals: Record<string, number> = {};
+  people.forEach((p) => (subtotals[p] = 0));
+
   for (const item of bill.items) {
+    foodSubtotal += item.price;
     if (item.wholeTable) {
-      if (people.includes(name)) subtotal += item.price / headCount;
+      const share = item.price / headCount;
+      people.forEach((p) => {
+        subtotals[p] = (subtotals[p] || 0) + share;
+      });
       continue;
     }
     const slots = item.claims.length || 1;
-    const mine = item.claims.filter((c) => c === name).length;
-    subtotal += (item.price / slots) * mine;
+    const pricePerSlot = item.price / slots;
+    for (const claim of item.claims) {
+      if (claim) {
+        subtotals[claim] = (subtotals[claim] || 0) + pricePerSlot;
+      }
+    }
   }
-  const gst = subtotal * GST_RATE;
-  return { subtotal, gst, total: subtotal + gst };
+
+  // 2. Extra Charges (Tax, Service Charge, Tip)
+  let taxAmount = 0;
+  if (bill.taxAmount !== undefined && bill.taxAmount !== null) {
+    taxAmount = bill.taxAmount;
+  } else if (bill.taxRate !== undefined && bill.taxRate !== null) {
+    taxAmount = foodSubtotal * (bill.taxRate / 100);
+  } else {
+    taxAmount = foodSubtotal * GST_RATE;
+  }
+
+  const serviceCharge = bill.serviceCharge || 0;
+  const tip = bill.tip || 0;
+  const totalExtra = taxAmount + serviceCharge + tip;
+  const grandTotal = foodSubtotal + totalExtra;
+  const roundedGrandTotal = Math.round(grandTotal);
+
+  // 3. Proportional Distribution
+  const nonHostBreakdowns: ParticipantBreakdown[] = [];
+  let nonHostRoundedSum = 0;
+
+  people.forEach((person) => {
+    const isHost = person.toLowerCase() === host.toLowerCase();
+    if (isHost) return;
+
+    const sub = subtotals[person] || 0;
+    const extra = foodSubtotal > 0 ? (sub / foodSubtotal) * totalExtra : 0;
+    const rawTotal = sub + extra;
+    const isPaid = Boolean(bill.paidStatus?.[person]);
+    const rounded = Math.round(rawTotal);
+
+    nonHostRoundedSum += rounded;
+    nonHostBreakdowns.push({
+      name: person,
+      subtotal: sub,
+      extraCharges: extra,
+      rawTotal,
+      total: rounded,
+      isPaid,
+    });
+  });
+
+  // 4. Host gets remaining balance so exact table sum equals roundedGrandTotal
+  const hostSub = subtotals[host] || 0;
+  const hostExtra = foodSubtotal > 0 ? (hostSub / foodSubtotal) * totalExtra : 0;
+  const hostRawTotal = hostSub + hostExtra;
+  const hostTotal = Math.max(0, roundedGrandTotal - nonHostRoundedSum);
+
+  const hostBreakdown: ParticipantBreakdown = {
+    name: host,
+    subtotal: hostSub,
+    extraCharges: hostExtra,
+    rawTotal: hostRawTotal,
+    total: hostTotal,
+    isPaid: true,
+  };
+
+  const allBreakdowns = [hostBreakdown, ...nonHostBreakdowns];
+  const totalToCollect = nonHostBreakdowns.reduce((sum, b) => sum + b.total, 0);
+  const totalCollected = nonHostBreakdowns
+    .filter((b) => b.isPaid)
+    .reduce((sum, b) => sum + b.total, 0);
+
+  return {
+    foodSubtotal,
+    taxAmount,
+    serviceCharge,
+    tip,
+    totalExtra,
+    grandTotal,
+    roundedGrandTotal,
+    participants: allBreakdowns,
+    hostName: host,
+    totalToCollect,
+    totalCollected,
+  };
+}
+
+export function guestTotals(bill: Bill, name: string) {
+  const breakdown = calculateTableBreakdown(bill);
+  const p = breakdown.participants.find((item) => item.name.toLowerCase() === name.toLowerCase());
+  if (p) {
+    return {
+      subtotal: p.subtotal,
+      extraCharges: p.extraCharges,
+      gst: p.extraCharges,
+      total: p.total,
+      rawTotal: p.rawTotal,
+      isPaid: p.isPaid,
+    };
+  }
+  return { subtotal: 0, extraCharges: 0, gst: 0, total: 0, rawTotal: 0, isPaid: false };
 }
 
 export type LedgerEntry = { person: string; amount: number; restaurant: string; code: string };

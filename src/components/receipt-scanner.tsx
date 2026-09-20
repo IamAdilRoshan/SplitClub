@@ -147,7 +147,7 @@ export function ReceiptScanner({
   onDetectTax,
 }: {
   onAddItems: (dishes: Dish[]) => void;
-  onDetectTax?: (amount: number) => void;
+  onDetectTax?: (gstPercent: number | null, extraCharges?: number | null) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const pendingFileRef = useRef<File | null>(null);
@@ -269,9 +269,10 @@ export function ReceiptScanner({
         };
       });
     onAddItems(dishes);
-    if (gstPercent && gstPercent > 0) {
-      const base = dishes.reduce((sum, d) => sum + d.price, 0);
-      onDetectTax?.(Math.round(base * (gstPercent / 100) * 100) / 100);
+    if (onDetectTax) {
+      const foodBase = dishes.reduce((sum, d) => sum + d.price, 0);
+      const taxAmt = gstPercent && gstPercent > 0 ? Math.round(foodBase * (gstPercent / 100)) : undefined;
+      onDetectTax(gstPercent ?? 5, taxAmt);
     }
     closeReview();
   };

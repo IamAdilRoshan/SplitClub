@@ -42,6 +42,55 @@ function decodeItemTitle(rawTitle: string): { name: string; portions: number; wh
 }
 
 /**
+ * Encodes bill metadata (tax, service charge, tip, paidStatus) into restaurant_name header string
+ * so all attributes persist into Supabase without requiring table schema changes.
+ */
+function encodeRestaurantMeta(bill: Bill): string {
+  const meta: Record<string, unknown> = {};
+  if (bill.taxAmount !== undefined) meta["taxAmount"] = bill.taxAmount;
+  if (bill.taxRate !== undefined) meta["taxRate"] = bill.taxRate;
+  if (bill.serviceCharge !== undefined) meta["serviceCharge"] = bill.serviceCharge;
+  if (bill.tip !== undefined) meta["tip"] = bill.tip;
+  if (bill.paidStatus && Object.keys(bill.paidStatus).length > 0) meta["paidStatus"] = bill.paidStatus;
+
+  if (Object.keys(meta).length === 0) return bill.restaurant;
+  return `${bill.restaurant} |META:${JSON.stringify(meta)}`;
+}
+
+/**
+ * Decodes restaurant header string to retrieve original restaurant name and extra metadata.
+ */
+function decodeRestaurantMeta(raw: string): {
+  restaurant: string;
+  taxAmount?: number | undefined;
+  taxRate?: number | undefined;
+  serviceCharge?: number | undefined;
+  tip?: number | undefined;
+  paidStatus?: Record<string, boolean> | undefined;
+} {
+  if (!raw) return { restaurant: "Restaurant" };
+  const idx = raw.indexOf(" |META:");
+  if (idx === -1) return { restaurant: raw };
+  const restaurantName = raw.substring(0, idx);
+  try {
+    const meta = JSON.parse(raw.substring(idx + 7)) as Record<string, unknown>;
+    return {
+      restaurant: restaurantName,
+      taxAmount: typeof meta["taxAmount"] === "number" ? meta["taxAmount"] : undefined,
+      taxRate: typeof meta["taxRate"] === "number" ? meta["taxRate"] : undefined,
+      serviceCharge: typeof meta["serviceCharge"] === "number" ? meta["serviceCharge"] : undefined,
+      tip: typeof meta["tip"] === "number" ? meta["tip"] : undefined,
+      paidStatus:
+        typeof meta["paidStatus"] === "object" && meta["paidStatus"] !== null
+          ? (meta["paidStatus"] as Record<string, boolean>)
+          : undefined,
+    };
+  } catch {
+    return { restaurant: restaurantName };
+  }
+}
+
+/**
  * Saves a new bill and its line items to Supabase Postgres tables (`bills`, `bill_items`, `item_claims`)
  * and caches locally in localStorage.
  */
@@ -51,6 +100,8 @@ export async function saveBillToSupabase(bill: Bill, _hostUserId?: string): Prom
   saveBill({ ...bill, code: cleanCode });
 
   try {
+    const encodedRestaurant = encodeRestaurantMeta(bill);
+
     // 1. Check if bill exists or insert header into bills table
     let billId: string | null = null;
 
@@ -66,7 +117,7 @@ export async function saveBillToSupabase(bill: Bill, _hostUserId?: string): Prom
       await supabase
         .from("bills")
         .update({
-          restaurant_name: bill.restaurant,
+          restaurant_name: encodedRestaurant,
           host_name: bill.hostName || "Host",
           host_upi_id: bill.upi,
         })
@@ -76,7 +127,7 @@ export async function saveBillToSupabase(bill: Bill, _hostUserId?: string): Prom
         .from("bills")
         .insert({
           room_code: cleanCode,
-          restaurant_name: bill.restaurant,
+          restaurant_name: encodedRestaurant,
           host_name: bill.hostName || "Host",
           host_upi_id: bill.upi,
           created_at: new Date(bill.createdAt).toISOString(),
@@ -148,6 +199,7 @@ export async function fetchBillFromSupabase(code: string): Promise<Bill | null> 
     if (billError || !billData) return null;
 
     const billId = billData.id;
+    const meta = decodeRestaurantMeta(billData.restaurant_name || "");
 
     // 2. Query bill items
     const { data: itemsData, error: itemsError } = await supabase
@@ -194,11 +246,16 @@ export async function fetchBillFromSupabase(code: string): Promise<Bill | null> 
 
     const bill: Bill = {
       code: billData.room_code,
-      restaurant: billData.restaurant_name || "Restaurant",
+      restaurant: meta.restaurant,
       upi: billData.host_upi_id,
       hostName: billData.host_name || undefined,
       items,
       createdAt: billData.created_at ? new Date(billData.created_at).getTime() : Date.now(),
+      taxAmount: meta.taxAmount,
+      taxRate: meta.taxRate,
+      serviceCharge: meta.serviceCharge,
+      tip: meta.tip,
+      paidStatus: meta.paidStatus,
     };
 
     // Update local storage cache
@@ -266,4 +323,19 @@ export async function syncClaimToSupabase(
  */
 export async function updateBillLockInSupabase(_code: string, _locked: boolean): Promise<boolean> {
   return true;
+}
+
+/**
+ * Updates paid status for a guest on a bill.
+ */
+export async function togglePaidStatusInSupabase(
+  bill: Bill,
+  guestName: string,
+  isPaid: boolean,
+): Promise<Bill> {
+  const nextPaidStatus = { ...(bill.paidStatus || {}), [guestName]: isPaid };
+  const updatedBill: Bill = { ...bill, paidStatus: nextPaidStatus };
+  saveBill(updatedBill);
+  await saveBillToSupabase(updatedBill);
+  return updatedBill;
 }

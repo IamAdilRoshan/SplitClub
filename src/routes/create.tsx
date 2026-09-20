@@ -66,6 +66,9 @@ function CreateBill() {
   const [wholeTable, setWholeTable] = useState(false);
   const [error, setError] = useState("");
 
+  const [taxRateInput, setTaxRateInput] = useState("5");
+  const [serviceChargeInput, setServiceChargeInput] = useState("");
+
   useEffect(() => {
     const p = getProfile();
     const nameToUse = authProfile?.displayName || p.name;
@@ -114,6 +117,9 @@ function CreateBill() {
     }
     setSaving(true);
     const code = makeRoomCode().toUpperCase();
+    const taxNum = Number(taxRateInput);
+    const scNum = Number(serviceChargeInput);
+
     const newBill: Bill = {
       code,
       restaurant: restaurant.trim(),
@@ -121,6 +127,8 @@ function CreateBill() {
       hostName: hostName.trim() || undefined,
       items,
       createdAt: Date.now(),
+      taxRate: !isNaN(taxNum) && taxNum >= 0 ? taxNum : 5,
+      serviceCharge: !isNaN(scNum) && scNum > 0 ? scNum : undefined,
     };
 
     saveBill(newBill);
@@ -191,10 +199,35 @@ function CreateBill() {
             className="input-base"
           />
         </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="GST / Tax (%)">
+            <input
+              value={taxRateInput}
+              onChange={(e) => setTaxRateInput(e.target.value.replace(/[^\d.]/g, ""))}
+              inputMode="decimal"
+              placeholder="5"
+              className="input-base"
+            />
+          </Field>
+          <Field label="Service Charge / Tip (₹)">
+            <input
+              value={serviceChargeInput}
+              onChange={(e) => setServiceChargeInput(e.target.value.replace(/[^\d.]/g, ""))}
+              inputMode="decimal"
+              placeholder="0"
+              className="input-base"
+            />
+          </Field>
+        </div>
+
         <ReceiptScanner
           onAddItems={(dishes) => {
             setItems((prev) => [...prev, ...dishes]);
             setError("");
+          }}
+          onDetectTax={(gstPct) => {
+            if (typeof gstPct === "number") setTaxRateInput(String(gstPct));
           }}
         />
       </section>
