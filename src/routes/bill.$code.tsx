@@ -1,12 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Lock, QrCode, Share2, UserRound, Wallet } from "lucide-react";
+import { ArrowLeft, Lock, QrCode, Share2, Unlock, UserRound, Wallet } from "lucide-react";
 import {
   GST_RATE,
   getGuestName,
   guestTotals,
   inr,
   loadBill,
+  participants,
   saveBill,
   setGuestName,
   type Bill,
@@ -90,6 +91,8 @@ function BillView() {
   }
 
   const totals = me ? guestTotals(bill, me) : { subtotal: 0, gst: 0, total: 0 };
+  const tableLocked = !!bill.locked;
+  const headCount = Math.max(participants(bill).length, 1);
   const upiLink = `upi://pay?pa=${encodeURIComponent(bill.upi)}&am=${totals.total.toFixed(2)}&cu=INR`;
 
   return (
