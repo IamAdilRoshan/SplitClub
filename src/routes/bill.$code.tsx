@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -11,6 +11,7 @@ import {
   RotateCw,
   Share2,
   Sparkles,
+  Trash2,
   Unlock,
   UserRound,
   Users,
@@ -28,7 +29,7 @@ import {
   type Bill,
 } from "@/lib/splitclub";
 import { usePartySync } from "@/hooks/use-party-sync";
-import { fetchBillFromSupabase, togglePaidStatusInSupabase } from "@/lib/db";
+import { fetchBillFromSupabase, togglePaidStatusInSupabase, deleteBillFromSupabase } from "@/lib/db";
 
 export const Route = createFileRoute("/bill/$code")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -54,6 +55,7 @@ export const Route = createFileRoute("/bill/$code")({
 });
 
 function BillView() {
+  const navigate = useNavigate();
   const { code } = Route.useParams();
   const { host } = Route.useSearch();
   const [bill, setBill] = useState<Bill | null>(null);
@@ -62,6 +64,16 @@ function BillView() {
   const [nameDraft, setNameDraft] = useState("");
   const [copied, setCopied] = useState(false);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    await deleteBillFromSupabase(code);
+    setDeleting(false);
+    toast.success(`Bill room ${code} deleted.`);
+    navigate({ to: "/" });
+  };
 
   useEffect(() => {
     const local = loadBill(code);
@@ -188,9 +200,21 @@ function BillView() {
       <header className="mt-4 space-y-1">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold">{bill.restaurant}</h1>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-neon/40 bg-neon/10 px-3 py-1 text-xs font-semibold text-neon">
-            <Radio className="h-3 w-3 animate-pulse" /> Realtime Party
-          </span>
+          <div className="flex items-center gap-2">
+            {isHost && (
+              <button
+                onClick={() => setShowDeleteModal(true)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-danger/40 bg-danger/10 text-danger hover:bg-danger/20 transition"
+                title="Delete Bill Room"
+                aria-label="Delete Bill Room"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-neon/40 bg-neon/10 px-3 py-1 text-xs font-semibold text-neon">
+              <Radio className="h-3 w-3 animate-pulse" /> Realtime Party
+            </span>
+          </div>
         </div>
         <p className="text-sm text-muted-foreground">
           Room <span className="font-mono tracking-[0.3em] text-neon">{code}</span> · pays to{" "}
@@ -625,6 +649,40 @@ function BillView() {
             >
               Join the table
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
+          <div className="glass-card max-w-sm space-y-4 rounded-2xl border border-danger/40 p-6 text-center shadow-2xl">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/30">
+              <Trash2 className="h-6 w-6" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-xl font-bold">Delete this bill?</h2>
+              <p className="text-xs text-muted-foreground">
+                This will permanently delete room <span className="font-mono text-neon">{code}</span> and remove all item claims for everyone. This cannot be undone.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(false)}
+                className="flex-1 rounded-xl border border-border py-2.5 text-xs font-semibold hover:bg-muted transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleting}
+                className="flex-1 rounded-xl bg-danger py-2.5 text-xs font-semibold text-white shadow-sm hover:brightness-110 disabled:opacity-60 transition"
+              >
+                {deleting ? "Deleting…" : "Delete Bill"}
+              </button>
+            </div>
           </div>
         </div>
       )}

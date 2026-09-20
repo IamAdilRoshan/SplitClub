@@ -1,18 +1,24 @@
 const MODEL = "gemini-2.5-flash";
 
-const SYSTEM_PROMPT = `You are a receipt parsing engine. Analyze this image and extract the bill line items into raw JSON with NO markdown formatting:
+const SYSTEM_PROMPT = `You are a receipt parsing engine. Analyze this image and extract the bill line items and tax breakdown into raw JSON with NO markdown formatting:
 {
   "restaurant_name": "string or null",
   "items": [
     { "name": "Item name", "price": 0.00 }
   ],
-  "gst_percent": 5.0,
+  "subtotal": 0.00,
+  "cgst": 0.00,
+  "sgst": 0.00,
+  "gst_total": 0.00,
+  "service_charge": 0.00,
+  "discount": 0.00,
   "grand_total": 0.00
 }
 Rules:
+- Extract the store or restaurant brand name from the top header into "restaurant_name" (fallback to "Restaurant Bill" if unreadable).
 - Only include actual dishes, drinks, or retail items.
-- Strictly ignore store names, addresses, phone numbers, invoice numbers, dates, and payment metadata.
-- For items with multiple rate/qty columns, extract the final line total.`;
+- Look for CGST, SGST, GST, VAT, Service Charge, and Discounts.
+- Ignore addresses, phone numbers, invoice IDs, dates, and payment metadata.`;
 
 type GeminiReceipt = {
   restaurant_name: string | null;

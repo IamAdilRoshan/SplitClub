@@ -227,7 +227,7 @@ function CreateBill() {
             setError("");
           }}
           onDetectTax={(extracted) => {
-            if (extracted.restaurantName && !restaurant) setRestaurant(extracted.restaurantName);
+            if (extracted.restaurantName) setRestaurant(extracted.restaurantName);
             if (typeof extracted.gstPercent === "number") setTaxRateInput(String(extracted.gstPercent));
             if (extracted.serviceCharge > 0) setServiceChargeInput(String(extracted.serviceCharge));
           }}

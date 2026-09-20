@@ -18,7 +18,6 @@ type AuthContextType = {
   profile: UserProfile | null;
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
-  signInWithApple: () => Promise<void>;
   sendMagicLink: (email: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   updateProfile: (data: Partial<UserProfile>) => Promise<void>;
@@ -128,14 +127,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const signInWithApple = async () => {
-    const redirectUrl = typeof window !== "undefined" ? window.location.origin : undefined;
-    await supabase.auth.signInWithOAuth({
-      provider: "apple",
-      ...(redirectUrl ? { options: { redirectTo: redirectUrl } } : {}),
-    });
-  };
-
   const sendMagicLink = async (email: string) => {
     const redirectUrl = typeof window !== "undefined" ? window.location.origin : undefined;
     const { error } = await supabase.auth.signInWithOtp({
@@ -183,7 +174,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         profile,
         loading,
         signInWithGoogle,
-        signInWithApple,
         sendMagicLink,
         signOut,
         updateProfile,

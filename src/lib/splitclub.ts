@@ -51,6 +51,12 @@ export function saveBill(bill: Bill) {
   localStorage.setItem(billKey(bill.code), JSON.stringify(bill));
 }
 
+export function deleteBill(code: string) {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(billKey(code));
+  localStorage.removeItem(nameKey(code));
+}
+
 export function loadBill(code: string): Bill | null {
   if (typeof window === "undefined") return null;
   const raw = localStorage.getItem(billKey(code));

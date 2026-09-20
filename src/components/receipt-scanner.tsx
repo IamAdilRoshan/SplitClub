@@ -42,11 +42,12 @@ const SYSTEM_PROMPT = `You are a receipt parsing engine. Analyze this image and 
   "grand_total": 0.00
 }
 Rules:
+- Extract the primary store or restaurant brand name from the top header of the receipt as "restaurant_name" (fallback to "Restaurant Bill" if unreadable).
 - Only include actual dishes, drinks, or retail items in items array with "title" and "price".
 - Look for CGST, SGST, GST, VAT, Service Charge, and Discounts.
 - If CGST and SGST are listed as percentages or currency amounts, compute the total GST amount in currency as gst_total.
 - Ensure grand_total equals subtotal + gst_total + service_charge - discount.
-- Strictly ignore store names, addresses, phone numbers, invoice numbers, dates, and payment metadata.`;
+- Ignore store addresses, phone numbers, invoice IDs, dates, and payment metadata.`;
 
 const ENV_API_KEY =
   (import.meta.env["VITE_GEMINI_API_KEY"] as string | undefined)?.trim() ||

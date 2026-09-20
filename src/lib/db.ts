@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { saveBill, type Bill, type Dish } from "./splitclub";
+import { deleteBill, saveBill, type Bill, type Dish } from "./splitclub";
 
 /**
  * Encodes title with portions or wholeTable tag if applicable so attributes are preserved in Supabase.
@@ -338,4 +338,23 @@ export async function togglePaidStatusInSupabase(
   saveBill(updatedBill);
   await saveBillToSupabase(updatedBill);
   return updatedBill;
+}
+
+/**
+  * Deletes a bill from Supabase Postgres `bills` table (cascading items & claims) and local cache.
+  */
+export async function deleteBillFromSupabase(code: string): Promise<boolean> {
+  const cleanCode = code.trim().toUpperCase();
+  deleteBill(cleanCode);
+  try {
+    const { error } = await supabase.from("bills").delete().ilike("room_code", cleanCode);
+    if (error) {
+      console.warn("Supabase delete bill error:", error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn("Failed to delete bill from Supabase:", err);
+    return false;
+  }
 }
