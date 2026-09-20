@@ -112,7 +112,11 @@ export async function handleScanReceipt(request: Request): Promise<Response> {
     return json({ error: "Cross-origin requests are not allowed." }, 403);
   }
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const procEnv = (typeof process !== "undefined" ? process.env : {}) as Record<
+    string,
+    string | undefined
+  >;
+  const apiKey = procEnv["GEMINI_API_KEY"]?.trim();
   if (!apiKey) {
     return json({ error: "Receipt scanning is not configured on the server." }, 500);
   }

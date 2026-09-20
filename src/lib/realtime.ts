@@ -3,15 +3,15 @@ import type { Bill } from "./splitclub";
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
 
-const SUPABASE_URL = env.VITE_SUPABASE_URL || "https://xyzcompany.supabase.co";
+const SUPABASE_URL = env["VITE_SUPABASE_URL"] || "https://xyzcompany.supabase.co";
 const SUPABASE_ANON_KEY =
-  env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.demo";
+  env["VITE_SUPABASE_ANON_KEY"] || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.demo";
 
 let supabaseClient: ReturnType<typeof createClient> | null = null;
 
 export function getSupabase() {
   if (typeof window === "undefined") return null;
-  if (!supabaseClient && env.VITE_SUPABASE_URL) {
+  if (!supabaseClient && env["VITE_SUPABASE_URL"]) {
     try {
       supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     } catch {
@@ -73,9 +73,9 @@ export class PartyChannelManager {
       });
 
       this.channel
-        .on("broadcast", { event: "party_sync" }, (payload) => {
-          if (payload.payload) {
-            this.notifyListeners(payload.payload as RealtimeEvent);
+        .on("broadcast", { event: "party_sync" }, (payload: Record<string, unknown>) => {
+          if (payload["payload"]) {
+            this.notifyListeners(payload["payload"] as RealtimeEvent);
           }
         })
         .on("presence", { event: "sync" }, () => {

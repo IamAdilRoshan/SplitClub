@@ -2,11 +2,11 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
 
-const SUPABASE_URL = env.VITE_SUPABASE_URL || "https://xyzcompany.supabase.co";
+const SUPABASE_URL = env["VITE_SUPABASE_URL"] || "https://xyzcompany.supabase.co";
 const SUPABASE_ANON_KEY =
-  env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.demo";
+  env["VITE_SUPABASE_ANON_KEY"] || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.demo";
 
-export const isSupabaseConfigured = Boolean(env.VITE_SUPABASE_URL);
+export const isSupabaseConfigured = Boolean(env["VITE_SUPABASE_URL"]);
 
 let client: SupabaseClient | null = null;
 

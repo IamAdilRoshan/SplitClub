@@ -66,12 +66,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const syncProfile = async (currentUser: User) => {
     try {
       const local = getProfile();
+      const userMeta = (currentUser.user_metadata || {}) as Record<string, string | undefined>;
       const metaName =
-        currentUser.user_metadata?.full_name ||
-        currentUser.user_metadata?.name ||
-        currentUser.email?.split("@")[0] ||
-        "";
-      const metaAvatar = currentUser.user_metadata?.avatar_url || "";
+        userMeta["full_name"] || userMeta["name"] || currentUser.email?.split("@")[0] || "";
+      const metaAvatar = userMeta["avatar_url"] || "";
 
       let fetchedProfile: UserProfile = {
         id: currentUser.id,
@@ -109,42 +107,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       /* fallback to local storage */
       const local = getProfile();
-      setProfile({
+      const fallbackProfile: UserProfile = {
         id: currentUser.id,
         email: currentUser.email || "",
         displayName: local.name || currentUser.email?.split("@")[0] || "User",
-        upiId: local.upi,
         monthlyCap: local.monthlyCap || 6000,
-      });
+        ...(local.upi ? { upiId: local.upi } : {}),
+      };
+      setProfile(fallbackProfile);
     } finally {
       setLoading(false);
     }
   };
 
   const signInWithGoogle = async () => {
+    const redirectUrl = typeof window !== "undefined" ? window.location.origin : undefined;
     await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: {
-        redirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
-      },
+      ...(redirectUrl ? { options: { redirectTo: redirectUrl } } : {}),
     });
   };
 
   const signInWithApple = async () => {
+    const redirectUrl = typeof window !== "undefined" ? window.location.origin : undefined;
     await supabase.auth.signInWithOAuth({
       provider: "apple",
-      options: {
-        redirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
-      },
+      ...(redirectUrl ? { options: { redirectTo: redirectUrl } } : {}),
     });
   };
 
   const sendMagicLink = async (email: string) => {
+    const redirectUrl = typeof window !== "undefined" ? window.location.origin : undefined;
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: {
-        emailRedirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
-      },
+      ...(redirectUrl ? { options: { emailRedirectTo: redirectUrl } } : {}),
     });
     return { error: error as Error | null };
   };
