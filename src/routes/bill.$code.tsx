@@ -38,9 +38,15 @@ export const Route = createFileRoute("/bill/$code")({
   head: () => ({
     meta: [
       { title: "Your share — SplitClub" },
-      { name: "description", content: "Claim your dishes, see your GST share, and pay the host over UPI." },
+      {
+        name: "description",
+        content: "Claim your dishes, see your GST share, and pay the host over UPI.",
+      },
       { property: "og:title", content: "Your share — SplitClub" },
-      { property: "og:description", content: "Tap the portions you ate and pay only your part of the bill." },
+      {
+        property: "og:description",
+        content: "Tap the portions you ate and pay only your part of the bill.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -69,13 +75,11 @@ function BillView() {
     });
   }, [code]);
 
-  const { presenceUsers, claimSlot, toggleLock: syncToggleLock } = usePartySync(
-    code,
-    bill,
-    setBill,
-    me,
-    (msg) => toast.info(msg, { duration: 3000 })
-  );
+  const {
+    presenceUsers,
+    claimSlot,
+    toggleLock: syncToggleLock,
+  } = usePartySync(code, bill, setBill, me, (msg) => toast.info(msg, { duration: 3000 }));
 
   const commitName = () => {
     const value = nameDraft.trim();
@@ -112,9 +116,13 @@ function BillView() {
         <p className="text-5xl font-bold text-danger">404</p>
         <h1 className="text-xl font-semibold">Connecting to room {code}…</h1>
         <p className="text-sm text-muted-foreground">
-          Waiting for room host or state sync. If this room code was just created on another phone, sync is in progress.
+          Waiting for room host or state sync. If this room code was just created on another phone,
+          sync is in progress.
         </p>
-        <Link to="/" className="rounded-xl bg-neon px-5 py-3 font-semibold text-neon-foreground shadow-neon">
+        <Link
+          to="/"
+          className="rounded-xl bg-neon px-5 py-3 font-semibold text-neon-foreground shadow-neon"
+        >
           Back home
         </Link>
       </main>
@@ -128,7 +136,10 @@ function BillView() {
 
   return (
     <main className="mx-auto w-full max-w-xl px-5 py-8 pb-40">
-      <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-neon">
+      <Link
+        to="/"
+        className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-neon"
+      >
         <ArrowLeft className="h-4 w-4" /> Home
       </Link>
 
@@ -140,7 +151,8 @@ function BillView() {
           </span>
         </div>
         <p className="text-sm text-muted-foreground">
-          Room <span className="font-mono tracking-[0.3em] text-neon">{code}</span> · pays to {bill.upi}
+          Room <span className="font-mono tracking-[0.3em] text-neon">{code}</span> · pays to{" "}
+          {bill.upi}
         </p>
       </header>
 
@@ -161,7 +173,9 @@ function BillView() {
                 {presenceUsers.map((u) => u.name || "Guest").join(", ")}
               </span>
             ) : (
-              <span>{headCount} participant{headCount === 1 ? "" : "s"}</span>
+              <span>
+                {headCount} participant{headCount === 1 ? "" : "s"}
+              </span>
             )}
           </span>
         </div>
@@ -171,7 +185,9 @@ function BillView() {
         <section className="glass-card mt-4 flex items-center gap-4 p-5">
           <img
             src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&bgcolor=12161F&color=00F5D4&data=${encodeURIComponent(
-              typeof window !== "undefined" ? window.location.origin + `/bill/${code}` : `/bill/${code}`
+              typeof window !== "undefined"
+                ? window.location.origin + `/bill/${code}`
+                : `/bill/${code}`,
             )}`}
             alt={`QR code for room ${code}`}
             className="h-28 w-28 rounded-xl border border-border"
@@ -180,12 +196,18 @@ function BillView() {
             <p className="flex items-center gap-2 text-sm font-semibold">
               <QrCode className="h-4 w-4 text-neon" /> Table QR live
             </p>
-            <p className="text-xs text-muted-foreground">Let guests scan this or share the room code.</p>
+            <p className="text-xs text-muted-foreground">
+              Let guests scan this or share the room code.
+            </p>
             <button
               onClick={copyCode}
               className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-xs transition hover:border-neon/50"
             >
-              {copied ? <Check className="h-3.5 w-3.5 text-neon" /> : <Share2 className="h-3.5 w-3.5 text-neon" />}
+              {copied ? (
+                <Check className="h-3.5 w-3.5 text-neon" />
+              ) : (
+                <Share2 className="h-3.5 w-3.5 text-neon" />
+              )}
               {copied ? "Copied!" : "Copy room code"}
             </button>
           </div>
@@ -223,7 +245,10 @@ function BillView() {
           const mine = item.claims.filter((c) => c === me).length;
           if (item.wholeTable) {
             return (
-              <article key={item.id} className="glass-card flex items-center justify-between gap-3 p-5">
+              <article
+                key={item.id}
+                className="glass-card flex items-center justify-between gap-3 p-5"
+              >
                 <div>
                   <h2 className="text-lg font-semibold">{item.name}</h2>
                   <p className="text-xs text-muted-foreground">
@@ -244,7 +269,8 @@ function BillView() {
                 <div>
                   <h2 className="text-lg font-semibold">{item.name}</h2>
                   <p className="text-xs text-muted-foreground">
-                    {inr(item.price)} · {item.claims.length} portion{item.claims.length > 1 ? "s" : ""}
+                    {inr(item.price)} · {item.claims.length} portion
+                    {item.claims.length > 1 ? "s" : ""}
                   </p>
                 </div>
                 {mine > 0 && (
@@ -257,7 +283,9 @@ function BillView() {
 
               <div
                 className="grid gap-2"
-                style={{ gridTemplateColumns: `repeat(${Math.min(item.claims.length, 4)}, minmax(0, 1fr))` }}
+                style={{
+                  gridTemplateColumns: `repeat(${Math.min(item.claims.length, 4)}, minmax(0, 1fr))`,
+                }}
               >
                 {item.claims.map((claim, slot) => {
                   const isMine = claim === me && !!me;
@@ -278,8 +306,14 @@ function BillView() {
                               : "border-dashed border-border text-muted-foreground hover:border-neon/60 hover:text-foreground hover:bg-neon/5"
                       }`}
                     >
-                      {slotLocked ? <Lock className="h-4 w-4" /> : <UserRound className="h-4 w-4" />}
-                      <span className="max-w-full truncate px-1 font-medium">{claim ?? "Free"}</span>
+                      {slotLocked ? (
+                        <Lock className="h-4 w-4" />
+                      ) : (
+                        <UserRound className="h-4 w-4" />
+                      )}
+                      <span className="max-w-full truncate px-1 font-medium">
+                        {claim ?? "Free"}
+                      </span>
                       <span className="opacity-75">{inr(item.price / item.claims.length)}</span>
                     </button>
                   );
@@ -297,7 +331,8 @@ function BillView() {
             className="flex w-full items-center justify-between text-xs text-muted-foreground hover:text-neon transition"
           >
             <span className="flex items-center gap-1.5 font-medium">
-              <Receipt className="h-3.5 w-3.5 text-neon" /> View All ({participants(bill).length}) Table Settlement Totals
+              <Receipt className="h-3.5 w-3.5 text-neon" /> View All ({participants(bill).length})
+              Table Settlement Totals
             </span>
             <ChevronUp className="h-4 w-4 text-neon" />
           </button>
@@ -363,7 +398,9 @@ function BillView() {
                       <span className="text-base font-bold text-neon">{inr(pt.total)}</span>
                     </div>
                     <div className="flex justify-between text-xs text-muted-foreground">
-                      <span>Food {inr(pt.subtotal)} + GST {inr(pt.gst)}</span>
+                      <span>
+                        Food {inr(pt.subtotal)} + GST {inr(pt.gst)}
+                      </span>
                       {pt.total > 0 && !isMe && (
                         <a
                           href={personUpi}
@@ -387,7 +424,8 @@ function BillView() {
             <div className="mx-auto h-1 w-10 rounded-full bg-border sm:hidden" />
             <h2 className="text-xl font-semibold">Enter your name to join {bill.restaurant}</h2>
             <p className="text-sm text-muted-foreground">
-              It shows on the portions you claim in real time, and we'll remember you on this device.
+              It shows on the portions you claim in real time, and we'll remember you on this
+              device.
             </p>
             <input
               autoFocus

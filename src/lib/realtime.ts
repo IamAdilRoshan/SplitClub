@@ -1,15 +1,17 @@
 import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
 import type { Bill } from "./splitclub";
 
-// Public zero-cost Supabase demo key fallback if environment variables are not set
-const SUPABASE_URL = (import.meta as any).env?.VITE_SUPABASE_URL || "https://xyzcompany.supabase.co";
-const SUPABASE_ANON_KEY = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.demo";
+const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
+
+const SUPABASE_URL = env.VITE_SUPABASE_URL || "https://xyzcompany.supabase.co";
+const SUPABASE_ANON_KEY =
+  env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.demo";
 
 let supabaseClient: ReturnType<typeof createClient> | null = null;
 
 export function getSupabase() {
   if (typeof window === "undefined") return null;
-  if (!supabaseClient && (import.meta as any).env?.VITE_SUPABASE_URL) {
+  if (!supabaseClient && env.VITE_SUPABASE_URL) {
     try {
       supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     } catch {

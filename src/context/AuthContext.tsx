@@ -66,7 +66,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const syncProfile = async (currentUser: User) => {
     try {
       const local = getProfile();
-      const metaName = currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || currentUser.email?.split("@")[0] || "";
+      const metaName =
+        currentUser.user_metadata?.full_name ||
+        currentUser.user_metadata?.name ||
+        currentUser.email?.split("@")[0] ||
+        "";
       const metaAvatar = currentUser.user_metadata?.avatar_url || "";
 
       let fetchedProfile: UserProfile = {
@@ -164,16 +168,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (user) {
-      await supabase
-        .from("profiles")
-        .upsert({
-          id: user.id,
-          display_name: updated.displayName,
-          upi_id: updated.upiId,
-          monthly_cap: updated.monthlyCap,
-          avatar_url: updated.avatarUrl,
-          updated_at: new Date().toISOString(),
-        });
+      await supabase.from("profiles").upsert({
+        id: user.id,
+        display_name: updated.displayName,
+        upi_id: updated.upiId,
+        monthly_cap: updated.monthlyCap,
+        avatar_url: updated.avatarUrl,
+        updated_at: new Date().toISOString(),
+      });
     }
   };
 

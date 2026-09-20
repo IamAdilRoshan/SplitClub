@@ -1,6 +1,6 @@
 # SplitSmart App
 
-Build a zero-friction restaurant bill-splitting app called "SplitClub" using React, Tailwind CSS, and Lucide icons. 
+Build a zero-friction restaurant bill-splitting app called "SplitClub" using React, Tailwind CSS, and Lucide icons.
 Theme: Sleek Dark Mode (Background: #090B0E, Cards: #12161F with border-white/10, Neon Teal: #00F5D4 for active items, Neon Pink: #FF0054 for errors/locks).
 
 Implement three distinct screens with clean navigation:
@@ -9,17 +9,17 @@ Implement three distinct screens with clean navigation:
    - Hero header: "SplitClub — Split the feast, not the friendship."
    - Button 1: "Create New Bill (Host)" -> Opens `/create`.
    - Button 2: "Join Bill (Guest)" -> Opens a modal with:
-     * A text input: "Enter 6-digit Room Code"
-     * A "Scan Table QR" button (uses the HTML5 camera scanner or simulates a scan).
-     * Once entered, redirects to `/bill/[code]`.
+     - A text input: "Enter 6-digit Room Code"
+     - A "Scan Table QR" button (uses the HTML5 camera scanner or simulates a scan).
+     - Once entered, redirects to `/bill/[code]`.
 
 2. Host Creation Screen (`/create`):
    - Starts 100% EMPTY (no mock data).
    - Form fields:
-     * Restaurant Name (e.g., "Empire Restaurant")
-     * Host UPI ID (e.g., "name@okhdfcbank")
-     * Add Dish Line: Item Name, Price, and Portion Count (Default: 1, or toggle to 4 quarters for dishes like Mandi).
-     * "Snap Receipt" button placeholder.
+     - Restaurant Name (e.g., "Empire Restaurant")
+     - Host UPI ID (e.g., "name@okhdfcbank")
+     - Add Dish Line: Item Name, Price, and Portion Count (Default: 1, or toggle to 4 quarters for dishes like Mandi).
+     - "Snap Receipt" button placeholder.
    - Button: "Launch Bill & Generate QR" -> Generates a dynamic 6-digit Room Code and opens the Host Live Dashboard.
 
 3. Guest Bill View (`/bill/[code]`):

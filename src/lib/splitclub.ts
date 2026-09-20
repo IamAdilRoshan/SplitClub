@@ -86,7 +86,8 @@ export function getProfile(): Profile {
   if (typeof window === "undefined") return { name: "", monthlyCap: 6000 };
   try {
     const raw = localStorage.getItem(PROFILE_KEY);
-    if (raw) return { monthlyCap: 6000, name: "", ...(JSON.parse(raw) as Partial<Profile>) } as Profile;
+    if (raw)
+      return { monthlyCap: 6000, name: "", ...(JSON.parse(raw) as Partial<Profile>) } as Profile;
   } catch {
     /* ignore */
   }

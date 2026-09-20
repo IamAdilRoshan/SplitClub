@@ -36,8 +36,12 @@
   --color-surface: var(--surface);
   --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --shadow-neon: 0 0 0 1px color-mix(in oklab, var(--neon) 40%, transparent), 0 10px 40px -12px color-mix(in oklab, var(--neon) 55%, transparent);
-  --shadow-danger: 0 0 0 1px color-mix(in oklab, var(--danger) 45%, transparent), 0 10px 40px -14px color-mix(in oklab, var(--danger) 55%, transparent);
+  --shadow-neon:
+    0 0 0 1px color-mix(in oklab, var(--neon) 40%, transparent),
+    0 10px 40px -12px color-mix(in oklab, var(--neon) 55%, transparent);
+  --shadow-danger:
+    0 0 0 1px color-mix(in oklab, var(--danger) 45%, transparent),
+    0 10px 40px -14px color-mix(in oklab, var(--danger) 55%, transparent);
 }
 
 :root {

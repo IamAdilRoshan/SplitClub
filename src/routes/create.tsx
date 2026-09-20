@@ -1,6 +1,20 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Copy, Minus, Plus, QrCode, Rocket, Share2, Sparkles, Trash2, Users, UtensilsCrossed, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  Minus,
+  Plus,
+  QrCode,
+  Rocket,
+  Share2,
+  Sparkles,
+  Trash2,
+  Users,
+  UtensilsCrossed,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { ReceiptScanner } from "@/components/receipt-scanner";
 import { PartyChannelManager } from "@/lib/realtime";
@@ -24,10 +38,14 @@ export const Route = createFileRoute("/create")({
       { title: "Create a bill — SplitClub" },
       {
         name: "description",
-        content: "Set up your restaurant bill, add dishes with quarter-plate portions, and launch a room QR.",
+        content:
+          "Set up your restaurant bill, add dishes with quarter-plate portions, and launch a room QR.",
       },
       { property: "og:title", content: "Create a bill — SplitClub" },
-      { property: "og:description", content: "Host a table, add dishes, and generate a 6-digit room code." },
+      {
+        property: "og:description",
+        content: "Host a table, add dishes, and generate a 6-digit room code.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -139,13 +157,18 @@ function CreateBill() {
 
   return (
     <main className="mx-auto w-full max-w-xl space-y-6 px-5 py-10 pb-32">
-      <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-neon">
+      <Link
+        to="/"
+        className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-neon"
+      >
         <ArrowLeft className="h-4 w-4" /> Back
       </Link>
 
       <header className="space-y-1">
         <h1 className="text-3xl font-bold">Host a new bill</h1>
-        <p className="text-sm text-muted-foreground">Nothing is pre-filled — this table is yours.</p>
+        <p className="text-sm text-muted-foreground">
+          Nothing is pre-filled — this table is yours.
+        </p>
       </header>
 
       <section className="glass-card space-y-4 p-5">
@@ -255,11 +278,11 @@ function CreateBill() {
               <Users className="h-4 w-4 text-neon" /> Split across whole table
             </span>
             <span className="text-xs text-muted-foreground">
-              For water, sides, or anything everyone shares — cost divides by head count automatically.
+              For water, sides, or anything everyone shares — cost divides by head count
+              automatically.
             </span>
           </span>
         </label>
-
 
         <button
           onClick={addDish}
@@ -303,7 +326,9 @@ function CreateBill() {
       )}
 
       {error && (
-        <p className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>
+        <p className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">
+          {error}
+        </p>
       )}
 
       <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background/90 p-4 backdrop-blur">
@@ -313,7 +338,8 @@ function CreateBill() {
             disabled={saving}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-neon py-4 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110 disabled:opacity-60"
           >
-            <Rocket className="h-5 w-5" /> {saving ? "Saving to Supabase…" : "Launch Bill & Generate QR"}
+            <Rocket className="h-5 w-5" />{" "}
+            {saving ? "Saving to Supabase…" : "Launch Bill & Generate QR"}
           </button>
         </div>
       </div>
@@ -322,7 +348,13 @@ function CreateBill() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/85 p-4 backdrop-blur-md">
           <div className="glass-card relative w-full max-w-sm space-y-5 rounded-2xl border border-neon/40 p-6 text-center shadow-2xl animate-in zoom-in-95 duration-200">
             <button
-              onClick={() => navigate({ to: "/bill/$code", params: { code: launchedBill.code }, search: { host: 1 } })}
+              onClick={() =>
+                navigate({
+                  to: "/bill/$code",
+                  params: { code: launchedBill.code },
+                  search: { host: 1 },
+                })
+              }
               className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
             >
               <X className="h-5 w-5" />
@@ -337,20 +369,26 @@ function CreateBill() {
                 Table Live &amp; Saved to Cloud
               </span>
               <h2 className="text-2xl font-bold">{launchedBill.restaurant}</h2>
-              <p className="text-xs text-muted-foreground">Share this QR code or 6-character room code with your table guests.</p>
+              <p className="text-xs text-muted-foreground">
+                Share this QR code or 6-character room code with your table guests.
+              </p>
             </div>
 
             <div className="glass-card flex flex-col items-center gap-3 p-4 bg-background/60">
               <img
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&bgcolor=12161F&color=00F5D4&data=${encodeURIComponent(
-                  typeof window !== "undefined" ? `${window.location.origin}/bill/${launchedBill.code}` : `/bill/${launchedBill.code}`
+                  typeof window !== "undefined"
+                    ? `${window.location.origin}/bill/${launchedBill.code}`
+                    : `/bill/${launchedBill.code}`,
                 )}`}
                 alt={`QR Code for room ${launchedBill.code}`}
                 className="h-40 w-40 rounded-xl border border-border"
               />
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">ROOM CODE:</span>
-                <span className="font-mono text-2xl font-bold tracking-[0.3em] text-neon">{launchedBill.code}</span>
+                <span className="font-mono text-2xl font-bold tracking-[0.3em] text-neon">
+                  {launchedBill.code}
+                </span>
               </div>
             </div>
 
@@ -359,12 +397,22 @@ function CreateBill() {
                 onClick={() => copyCode(launchedBill.code)}
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card py-2.5 text-xs font-semibold transition hover:border-neon/50"
               >
-                {copied ? <Check className="h-4 w-4 text-neon" /> : <Copy className="h-4 w-4 text-neon" />}
+                {copied ? (
+                  <Check className="h-4 w-4 text-neon" />
+                ) : (
+                  <Copy className="h-4 w-4 text-neon" />
+                )}
                 {copied ? "Room Code Copied!" : "Copy Room Code"}
               </button>
 
               <button
-                onClick={() => navigate({ to: "/bill/$code", params: { code: launchedBill.code }, search: { host: 1 } })}
+                onClick={() =>
+                  navigate({
+                    to: "/bill/$code",
+                    params: { code: launchedBill.code },
+                    search: { host: 1 },
+                  })
+                }
                 className="w-full rounded-xl bg-neon py-3.5 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110"
               >
                 Enter Live Table Room

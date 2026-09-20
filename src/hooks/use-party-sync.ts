@@ -8,15 +8,19 @@ export function usePartySync(
   bill: Bill | null,
   setBill: React.Dispatch<React.SetStateAction<Bill | null>>,
   userName: string,
-  onRemoteNotification?: (message: string) => void
+  onRemoteNotification?: (message: string) => void,
 ) {
   const [presenceUsers, setPresenceUsers] = useState<PresenceUser[]>([]);
   const managerRef = useRef<PartyChannelManager | null>(null);
   const billRef = useRef<Bill | null>(bill);
+  const setBillRef = useRef(setBill);
+  const notifyRef = useRef(onRemoteNotification);
 
   useEffect(() => {
     billRef.current = bill;
-  }, [bill]);
+    setBillRef.current = setBill;
+    notifyRef.current = onRemoteNotification;
+  }, [bill, setBill, onRemoteNotification]);
 
   useEffect(() => {
     if (!code) return;
@@ -28,10 +32,10 @@ export function usePartySync(
     // Handle incoming events from other clients
     const unsubscribe = manager.subscribe((event: RealtimeEvent) => {
       if (event.type === "BILL_UPDATED") {
-        setBill(event.bill);
+        setBillRef.current(event.bill);
         saveBill(event.bill);
       } else if (event.type === "CLAIM_SLOT") {
-        setBill((prev) => {
+        setBillRef.current((prev) => {
           if (!prev) return prev;
           const updatedItems = prev.items.map((item) => {
             if (item.id !== event.itemId) return item;
@@ -44,18 +48,18 @@ export function usePartySync(
           return next;
         });
 
-        if (event.name && event.name !== userName && onRemoteNotification) {
-          onRemoteNotification(`${event.name} claimed a portion!`);
+        if (event.name && event.name !== userName && notifyRef.current) {
+          notifyRef.current(`${event.name} claimed a portion!`);
         }
       } else if (event.type === "TOGGLE_LOCK") {
-        setBill((prev) => {
+        setBillRef.current((prev) => {
           if (!prev) return prev;
           const next = { ...prev, locked: event.locked };
           saveBill(next);
           return next;
         });
-        if (onRemoteNotification) {
-          onRemoteNotification(event.locked ? "Host locked claims." : "Host unlocked table.");
+        if (notifyRef.current) {
+          notifyRef.current(event.locked ? "Host locked claims." : "Host unlocked table.");
         }
       } else if (event.type === "REQUEST_STATE") {
         if (billRef.current) {
@@ -63,7 +67,7 @@ export function usePartySync(
         }
       } else if (event.type === "SYNC_STATE") {
         if (!billRef.current) {
-          setBill(event.bill);
+          setBillRef.current(event.bill);
           saveBill(event.bill);
         }
       }
@@ -113,7 +117,7 @@ export function usePartySync(
         bill: nextBill,
       });
     },
-    [setBill]
+    [setBill],
   );
 
   const toggleLock = useCallback(() => {
@@ -145,7 +149,7 @@ export function usePartySync(
         bill: newBill,
       });
     },
-    [setBill]
+    [setBill],
   );
 
   return {

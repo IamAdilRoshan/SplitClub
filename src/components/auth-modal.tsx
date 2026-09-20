@@ -78,7 +78,8 @@ export function AuthModal({ isOpen, onClose, onGuestContinue }: AuthModalProps) 
           </div>
           <h2 className="text-2xl font-bold">Welcome to SplitClub</h2>
           <p className="text-xs text-muted-foreground">
-            Sign in to sync your restaurant bills, saved UPI ID, and monthly spend ledger across all devices.
+            Sign in to sync your restaurant bills, saved UPI ID, and monthly spend ledger across all
+            devices.
           </p>
         </div>
 
@@ -87,7 +88,9 @@ export function AuthModal({ isOpen, onClose, onGuestContinue }: AuthModalProps) 
             <CheckCircle2 className="mx-auto h-10 w-10 text-neon" />
             <h3 className="text-lg font-semibold">Check your email</h3>
             <p className="text-xs text-muted-foreground">
-              We sent a magic sign-in link to <span className="font-semibold text-foreground">{email}</span>. Click the link in your email to instantly log in.
+              We sent a magic sign-in link to{" "}
+              <span className="font-semibold text-foreground">{email}</span>. Click the link in your
+              email to instantly log in.
             </p>
             <button
               onClick={() => setSentMagicLink(false)}
@@ -138,7 +141,9 @@ export function AuthModal({ isOpen, onClose, onGuestContinue }: AuthModalProps) 
             </button>
 
             <div className="relative py-2 text-center text-xs text-muted-foreground">
-              <span className="relative z-10 bg-background px-3 font-mono tracking-wider">OR EMAIL MAGIC LINK</span>
+              <span className="relative z-10 bg-background px-3 font-mono tracking-wider">
+                OR EMAIL MAGIC LINK
+              </span>
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-border" />
               </div>

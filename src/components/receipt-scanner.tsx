@@ -36,8 +36,7 @@ Rules:
 - Strictly ignore store names, addresses, phone numbers, invoice numbers, dates, and payment metadata.
 - For items with multiple rate/qty columns, extract the final line total.`;
 
-const ENV_API_KEY =
-  (import.meta.env["VITE_GEMINI_API_KEY"] as string | undefined)?.trim() || "";
+const ENV_API_KEY = (import.meta.env["VITE_GEMINI_API_KEY"] as string | undefined)?.trim() || "";
 
 function getStoredKey(): string {
   if (ENV_API_KEY) return ENV_API_KEY;
@@ -81,10 +80,14 @@ function compressImage(file: File): Promise<{ base64: string; mimeType: string }
 function extractJson(text: string): GeminiReceipt {
   let cleaned = text.trim();
   // Strip markdown fences if the model added them despite instructions.
-  cleaned = cleaned.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  cleaned = cleaned
+    .replace(/^```(?:json)?/i, "")
+    .replace(/```$/, "")
+    .trim();
   const start = cleaned.indexOf("{");
   const end = cleaned.lastIndexOf("}");
-  if (start === -1 || end === -1) throw new Error("Couldn't read the receipt. Try a clearer photo.");
+  if (start === -1 || end === -1)
+    throw new Error("Couldn't read the receipt. Try a clearer photo.");
   const slice = cleaned.slice(start, end + 1);
   return JSON.parse(slice) as GeminiReceipt;
 }
@@ -105,10 +108,7 @@ async function callGemini(
       contents: [
         {
           role: "user",
-          parts: [
-            { text: SYSTEM_PROMPT },
-            { inline_data: { mime_type: mimeType, data: base64 } },
-          ],
+          parts: [{ text: SYSTEM_PROMPT }, { inline_data: { mime_type: mimeType, data: base64 } }],
         },
       ],
       generationConfig: {
@@ -235,7 +235,8 @@ export function ReceiptScanner({
   const updateItem = (id: string, patch: Partial<ParsedItem>) =>
     setReview((prev) => prev?.map((it) => (it.id === id ? { ...it, ...patch } : it)) ?? prev);
 
-  const removeItem = (id: string) => setReview((prev) => prev?.filter((it) => it.id !== id) ?? prev);
+  const removeItem = (id: string) =>
+    setReview((prev) => prev?.filter((it) => it.id !== id) ?? prev);
 
   const addBlank = () =>
     setReview((prev) => [
@@ -332,7 +333,9 @@ export function ReceiptScanner({
       )}
 
       {error && (
-        <p className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>
+        <p className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">
+          {error}
+        </p>
       )}
 
       {showKeyModal && (
@@ -437,7 +440,9 @@ export function ReceiptScanner({
                     <input
                       value={String(it.price)}
                       onChange={(e) =>
-                        updateItem(it.id, { price: Number(e.target.value.replace(/[^\d.]/g, "")) || 0 })
+                        updateItem(it.id, {
+                          price: Number(e.target.value.replace(/[^\d.]/g, "")) || 0,
+                        })
                       }
                       inputMode="decimal"
                       className="input-base w-24"

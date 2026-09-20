@@ -21,7 +21,7 @@ export async function saveBillToSupabase(bill: Bill, hostUserId?: string): Promi
         locked: bill.locked || false,
         created_at: new Date(bill.createdAt).toISOString(),
       },
-      { onConflict: "code" }
+      { onConflict: "code" },
     );
 
     if (billError) {
@@ -81,12 +81,9 @@ export async function fetchBillFromSupabase(code: string): Promise<Bill | null> 
     const itemIds = itemsData.map((i) => i.id);
 
     // 3. Query portion claims
-    let claimsMap: Record<string, Record<number, string>> = {};
+    const claimsMap: Record<string, Record<number, string>> = {};
     if (itemIds.length > 0) {
-      const { data: claimsData } = await supabase
-        .from("claims")
-        .select("*")
-        .in("item_id", itemIds);
+      const { data: claimsData } = await supabase.from("claims").select("*").in("item_id", itemIds);
 
       if (claimsData) {
         claimsData.forEach((c) => {
@@ -139,7 +136,7 @@ export async function syncClaimToSupabase(
   itemId: string,
   slotIndex: number,
   claimedByName: string | null,
-  userId?: string
+  userId?: string,
 ): Promise<boolean> {
   try {
     if (claimedByName) {
@@ -152,7 +149,7 @@ export async function syncClaimToSupabase(
           claimed_by_id: userId || null,
           updated_at: new Date().toISOString(),
         },
-        { onConflict: "item_id,slot_index" }
+        { onConflict: "item_id,slot_index" },
       );
       if (error) console.warn("Supabase upsert claim error:", error.message);
     } else {
@@ -175,10 +172,7 @@ export async function syncClaimToSupabase(
  */
 export async function updateBillLockInSupabase(code: string, locked: boolean): Promise<boolean> {
   try {
-    const { error } = await supabase
-      .from("bills")
-      .update({ locked })
-      .eq("code", code);
+    const { error } = await supabase.from("bills").update({ locked }).eq("code", code);
     if (error) console.warn("Supabase update bill lock error:", error.message);
     return !error;
   } catch (err) {

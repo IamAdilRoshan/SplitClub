@@ -70,10 +70,7 @@ async function callGemini(
       contents: [
         {
           role: "user",
-          parts: [
-            { text: SYSTEM_PROMPT },
-            { inline_data: { mime_type: mimeType, data: base64 } },
-          ],
+          parts: [{ text: SYSTEM_PROMPT }, { inline_data: { mime_type: mimeType, data: base64 } }],
         },
       ],
       generationConfig: {
@@ -97,8 +94,7 @@ async function callGemini(
   const data = (await res.json()) as {
     candidates?: { content?: { parts?: { text?: string }[] } }[];
   };
-  const text =
-    data?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
   if (!text) throw new Error("Gemini returned no text. Try another photo.");
   return extractJson(text);
 }
@@ -129,7 +125,8 @@ export async function handleScanReceipt(request: Request): Promise<Response> {
   }
 
   const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
-  const mimeType = typeof body.mimeType === "string" && body.mimeType ? body.mimeType : "image/jpeg";
+  const mimeType =
+    typeof body.mimeType === "string" && body.mimeType ? body.mimeType : "image/jpeg";
   if (!imageBase64) {
     return json({ error: "Missing image data." }, 400);
   }
@@ -139,9 +136,6 @@ export async function handleScanReceipt(request: Request): Promise<Response> {
     return json(receipt, 200);
   } catch (err) {
     console.error("[scan-receipt]", err);
-    return json(
-      { error: err instanceof Error ? err.message : "Failed to scan the receipt." },
-      502,
-    );
+    return json({ error: err instanceof Error ? err.message : "Failed to scan the receipt." }, 502);
   }
 }

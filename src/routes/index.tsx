@@ -39,7 +39,8 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "SplitClub — Your dining money, settled" },
       {
         property: "og:description",
-        content: "A personal finance hub for shared meals: spend caps, settlement ledger, and instant table joins.",
+        content:
+          "A personal finance hub for shared meals: spend caps, settlement ledger, and instant table joins.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -82,7 +83,10 @@ function Home() {
     setLedger(buildLedger(next.name));
   };
 
-  const capPct = Math.min(100, profile.monthlyCap ? (ledger.monthSpend / profile.monthlyCap) * 100 : 0);
+  const capPct = Math.min(
+    100,
+    profile.monthlyCap ? (ledger.monthSpend / profile.monthlyCap) * 100 : 0,
+  );
   const overCap = ledger.monthSpend > profile.monthlyCap;
   const totalOwed = ledger.owedToMe.reduce((s, e) => s + e.amount, 0);
   const totalDue = ledger.iOwe.reduce((s, e) => s + e.amount, 0);
@@ -117,7 +121,11 @@ function Home() {
               aria-label="Profile settings"
             >
               {authProfile?.avatarUrl ? (
-                <img src={authProfile.avatarUrl} alt={profile.name} className="h-full w-full object-cover" />
+                <img
+                  src={authProfile.avatarUrl}
+                  alt={profile.name}
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 initials
               )}
@@ -145,7 +153,10 @@ function Home() {
         </div>
         <p className="text-2xl font-bold">
           <span className={overCap ? "text-danger" : "text-neon"}>{inr(ledger.monthSpend)}</span>
-          <span className="text-base font-medium text-muted-foreground"> of {inr(profile.monthlyCap)} cap</span>
+          <span className="text-base font-medium text-muted-foreground">
+            {" "}
+            of {inr(profile.monthlyCap)} cap
+          </span>
         </p>
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
           <div
@@ -169,7 +180,9 @@ function Home() {
             <span className="text-sm font-semibold text-neon">{inr(totalOwed)}</span>
           </div>
           {ledger.owedToMe.length === 0 && (
-            <p className="text-sm text-muted-foreground">No one owes you right now. Host a table to start.</p>
+            <p className="text-sm text-muted-foreground">
+              No one owes you right now. Host a table to start.
+            </p>
           )}
           {ledger.owedToMe.map((e) => (
             <div key={`${e.code}-${e.person}`} className="flex items-center justify-between gap-3">
@@ -203,12 +216,18 @@ function Home() {
             </h2>
             <span className="text-sm font-semibold text-danger">{inr(totalDue)}</span>
           </div>
-          {ledger.iOwe.length === 0 && <p className="text-sm text-muted-foreground">You're all settled up.</p>}
+          {ledger.iOwe.length === 0 && (
+            <p className="text-sm text-muted-foreground">You're all settled up.</p>
+          )}
           {ledger.iOwe.map((e) => (
             <button
               key={e.code}
               onClick={() =>
-                navigate({ to: "/bill/$code", params: { code: e.code }, search: { host: undefined } })
+                navigate({
+                  to: "/bill/$code",
+                  params: { code: e.code },
+                  search: { host: undefined },
+                })
               }
               className="flex w-full items-center justify-between gap-3 text-left"
             >
@@ -234,48 +253,62 @@ function Home() {
         </div>
 
         {listBills().length === 0 ? (
-          <p className="text-sm text-muted-foreground">No active or past tables yet. Host a table or scan a QR code to begin.</p>
+          <p className="text-sm text-muted-foreground">
+            No active or past tables yet. Host a table or scan a QR code to begin.
+          </p>
         ) : (
           <div className="space-y-2.5">
-            {listBills().slice(0, 5).map((b) => {
-              const isHost = b.hostName === profile.name;
-              return (
-                <button
-                  key={b.code}
-                  onClick={() =>
-                    navigate({ to: "/bill/$code", params: { code: b.code }, search: { host: isHost ? 1 : undefined } })
-                  }
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-border p-3 text-left transition hover:border-neon/50 hover:bg-neon/5"
-                >
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-foreground">{b.restaurant}</span>
-                      <span className="font-mono text-xs text-neon tracking-wider">#{b.code}</span>
+            {listBills()
+              .slice(0, 5)
+              .map((b) => {
+                const isHost = b.hostName === profile.name;
+                return (
+                  <button
+                    key={b.code}
+                    onClick={() =>
+                      navigate({
+                        to: "/bill/$code",
+                        params: { code: b.code },
+                        search: { host: isHost ? 1 : undefined },
+                      })
+                    }
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-border p-3 text-left transition hover:border-neon/50 hover:bg-neon/5"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-foreground">{b.restaurant}</span>
+                        <span className="font-mono text-xs text-neon tracking-wider">
+                          #{b.code}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {b.items.length} item{b.items.length === 1 ? "" : "s"} ·{" "}
+                        {new Date(b.createdAt).toLocaleDateString("en-IN", {
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </p>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      {b.items.length} item{b.items.length === 1 ? "" : "s"} · {new Date(b.createdAt).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}
-                    </p>
-                  </div>
 
-                  <div className="flex items-center gap-2">
-                    {b.locked ? (
-                      <span className="rounded-full bg-danger/10 border border-danger/30 px-2.5 py-0.5 text-[10px] font-semibold text-danger">
-                        Locked
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-neon/10 border border-neon/30 px-2.5 py-0.5 text-[10px] font-semibold text-neon">
-                        Active
-                      </span>
-                    )}
-                    {isHost && (
-                      <span className="rounded-full bg-card border border-border px-2 py-0.5 text-[10px] text-muted-foreground">
-                        Host
-                      </span>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
+                    <div className="flex items-center gap-2">
+                      {b.locked ? (
+                        <span className="rounded-full bg-danger/10 border border-danger/30 px-2.5 py-0.5 text-[10px] font-semibold text-danger">
+                          Locked
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-neon/10 border border-neon/30 px-2.5 py-0.5 text-[10px] font-semibold text-neon">
+                          Active
+                        </span>
+                      )}
+                      {isHost && (
+                        <span className="rounded-full bg-card border border-border px-2 py-0.5 text-[10px] text-muted-foreground">
+                          Host
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
           </div>
         )}
       </section>
