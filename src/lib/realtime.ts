@@ -12,7 +12,8 @@ export type RealtimeEvent =
   | { type: "CLAIM_SLOT"; itemId: string; slot: number; name: string | null }
   | { type: "TOGGLE_LOCK"; locked: boolean }
   | { type: "REQUEST_STATE"; guestName: string }
-  | { type: "SYNC_STATE"; bill: Bill };
+  | { type: "SYNC_STATE"; bill: Bill }
+  | { type: "BILL_DELETED" };
 
 export type PresenceUser = {
   id: string;

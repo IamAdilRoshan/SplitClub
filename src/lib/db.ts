@@ -340,13 +340,21 @@ export async function togglePaidStatusInSupabase(
   return updatedBill;
 }
 
+import { PartyChannelManager } from "./realtime";
+
 /**
   * Deletes a bill from Supabase Postgres `bills` table (cascading items & claims) and local cache.
   */
 export async function deleteBillFromSupabase(code: string): Promise<boolean> {
   const cleanCode = code.trim().toUpperCase();
   deleteBill(cleanCode);
+
   try {
+    const manager = new PartyChannelManager(cleanCode);
+    manager.connect({ name: "Host" });
+    manager.broadcast({ type: "BILL_DELETED" });
+    setTimeout(() => manager.disconnect(), 1000);
+
     const { error } = await supabase.from("bills").delete().ilike("room_code", cleanCode);
     if (error) {
       console.warn("Supabase delete bill error:", error.message);

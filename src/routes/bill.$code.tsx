@@ -3,8 +3,10 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   Check,
+  CheckCircle2,
   ChevronUp,
   Lock,
+  MessageCircle,
   QrCode,
   Radio,
   Receipt,
@@ -16,6 +18,7 @@ import {
   UserRound,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -30,6 +33,7 @@ import {
 } from "@/lib/splitclub";
 import { usePartySync } from "@/hooks/use-party-sync";
 import { fetchBillFromSupabase, togglePaidStatusInSupabase, deleteBillFromSupabase } from "@/lib/db";
+import { fireConfetti } from "@/lib/confetti";
 
 export const Route = createFileRoute("/bill/$code")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -88,10 +92,24 @@ function BillView() {
 
   const {
     presenceUsers,
+    isDeleted,
     claimSlot,
     toggleLock: syncToggleLock,
     broadcastFullBill,
   } = usePartySync(code, bill, setBill, me, (msg) => toast.info(msg, { duration: 3000 }));
+
+  // Confetti celebration when guest payment status is marked paid
+  const prevPaidRef = useState<{ [key: string]: boolean }>({})[0];
+
+  useEffect(() => {
+    if (!me || !bill?.paidStatus) return;
+    const isPaid = Boolean(bill.paidStatus[me]);
+    if (isPaid && !prevPaidRef[me]) {
+      fireConfetti();
+      toast.success("Settled Up! 🎉 Your payment has been marked as received.");
+    }
+    prevPaidRef[me] = isPaid;
+  }, [bill?.paidStatus, me]);
 
   const commitName = () => {
     const value = nameDraft.trim();
@@ -99,6 +117,37 @@ function BillView() {
     setGuestName(code, value);
     setMe(value);
     toast.success(`Joined room ${code} as ${value}`);
+  };
+
+  const handleShareWhatsApp = () => {
+    if (!bill) return;
+    const breakdown = calculateTableBreakdown(bill);
+    const roomUrl = typeof window !== "undefined" ? `${window.location.origin}/bill/${code}` : "";
+    const lines = [
+      `🧾 *${bill.restaurant || "Restaurant Bill"}* — Total: ${inr(breakdown.roundedGrandTotal)}`,
+      `━━━━━━━━━━━━━━━━━━`,
+    ];
+
+    breakdown.participants.forEach((p) => {
+      const isHostName = bill.hostName && p.name.toLowerCase() === bill.hostName.toLowerCase();
+      const statusText = p.isPaid ? "Paid ✓" : "Pending ⏳";
+      if (isHostName) {
+        lines.push(`• Host (${p.name}): ${inr(p.total)}`);
+      } else {
+        lines.push(`• ${p.name}: ${inr(p.total)} (${statusText})`);
+      }
+    });
+
+    lines.push(`━━━━━━━━━━━━━━━━━━`);
+    if (bill.upi) {
+      lines.push(`💳 Pay Host via UPI: ${bill.upi}`);
+    }
+    lines.push(`🔗 View & Claim: ${roomUrl}`);
+
+    const text = lines.join("\n");
+    navigator.clipboard?.writeText(text);
+    toast.success("Breakdown text copied to clipboard!");
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
   };
 
   const handleToggleLock = () => {
@@ -256,14 +305,25 @@ function BillView() {
                 <Receipt className="h-5 w-5 text-neon" /> Host Collection Dashboard
               </h2>
               <p className="text-xs text-muted-foreground">
-                Track payments from friends & table collection status
+                Track payments from friends &amp; table collection status
               </p>
             </div>
-            <span className="rounded-full bg-neon/15 px-3 py-1 text-xs font-semibold text-neon shadow-neon">
-              {breakdown.totalToCollect > 0 && breakdown.totalCollected >= breakdown.totalToCollect
-                ? "All Collected ✓"
-                : `${inr(breakdown.totalCollected)} / ${inr(breakdown.totalToCollect)}`}
-            </span>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleShareWhatsApp}
+                className="flex items-center gap-1.5 rounded-xl border border-neon/40 bg-neon/10 px-3 py-1.5 text-xs font-semibold text-neon hover:bg-neon/20 transition shadow-sm"
+              >
+                <MessageCircle className="h-3.5 w-3.5 text-neon" /> Share Breakdown
+              </button>
+
+              <span className="rounded-full bg-neon/15 px-3 py-1 text-xs font-semibold text-neon shadow-neon">
+                {breakdown.totalToCollect > 0 && breakdown.totalCollected >= breakdown.totalToCollect
+                  ? "All Collected ✓"
+                  : `${inr(breakdown.totalCollected)} / ${inr(breakdown.totalToCollect)}`}
+              </span>
+            </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2 text-center text-xs">
@@ -316,7 +376,7 @@ function BillView() {
                   key={person.name}
                   className={`flex items-center justify-between gap-3 rounded-xl border p-3 text-xs transition ${
                     person.isPaid
-                      ? "border-neon/40 bg-neon/10"
+                      ? "border-emerald-500/40 bg-emerald-500/10"
                       : "border-border bg-card hover:border-border/80"
                   }`}
                 >
@@ -329,15 +389,16 @@ function BillView() {
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-base text-neon">{inr(person.total)}</span>
                     <button
+                      type="button"
                       onClick={() => handleTogglePaid(person.name, person.isPaid)}
-                      className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold text-xs transition ${
+                      className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold text-xs transition shadow-sm ${
                         person.isPaid
-                          ? "bg-neon text-neon-foreground shadow-neon"
-                          : "border border-border bg-background hover:border-neon/50 text-foreground"
+                          ? "bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 hover:brightness-110"
+                          : "bg-amber-500/10 border border-amber-500/40 text-amber-400 hover:bg-amber-500/20"
                       }`}
                     >
                       {person.isPaid ? <Check className="h-3.5 w-3.5" /> : null}
-                      {person.isPaid ? "Paid" : "Mark Received"}
+                      {person.isPaid ? "Received / Paid ✓" : "Pending ⏳"}
                     </button>
                   </div>
                 </div>
@@ -683,6 +744,29 @@ function BillView() {
                 {deleting ? "Deleting…" : "Delete Bill"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Realtime Deletion Overlay Modal (when Host deletes room remotely) */}
+      {isDeleted && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 p-4 backdrop-blur-md">
+          <div className="glass-card max-w-sm space-y-4 rounded-2xl border border-danger/40 p-6 text-center shadow-2xl animate-in fade-in zoom-in-95">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/30">
+              <X className="h-6 w-6" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-xl font-bold text-foreground">Bill Session Closed</h2>
+              <p className="text-xs text-muted-foreground">
+                This bill session has been closed or deleted by the host.
+              </p>
+            </div>
+            <Link
+              to="/"
+              className="block w-full rounded-xl bg-neon py-3 font-semibold text-xs text-neon-foreground shadow-neon transition hover:brightness-110 text-center"
+            >
+              Return to Home
+            </Link>
           </div>
         </div>
       )}

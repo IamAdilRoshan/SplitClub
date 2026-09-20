@@ -11,6 +11,7 @@ export function usePartySync(
   onRemoteNotification?: (message: string) => void,
 ) {
   const [presenceUsers, setPresenceUsers] = useState<PresenceUser[]>([]);
+  const [isDeleted, setIsDeleted] = useState(false);
   const managerRef = useRef<PartyChannelManager | null>(null);
   const billRef = useRef<Bill | null>(bill);
   const setBillRef = useRef(setBill);
@@ -31,7 +32,10 @@ export function usePartySync(
 
     // Handle incoming events from other clients
     const unsubscribe = manager.subscribe((event: RealtimeEvent) => {
-      if (event.type === "BILL_UPDATED") {
+      if (event.type === "BILL_DELETED") {
+        setIsDeleted(true);
+        manager.disconnect();
+      } else if (event.type === "BILL_UPDATED") {
         setBillRef.current(event.bill);
         saveBill(event.bill);
       } else if (event.type === "CLAIM_SLOT") {
@@ -172,6 +176,7 @@ export function usePartySync(
 
   return {
     presenceUsers,
+    isDeleted,
     claimSlot,
     toggleLock,
     broadcastFullBill,
