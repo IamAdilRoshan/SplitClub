@@ -37,7 +37,14 @@ function CreateBill() {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [portions, setPortions] = useState(1);
+  const [wholeTable, setWholeTable] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const p = getProfile();
+    if (p.name) setHostName(p.name);
+    if (p.upi) setUpi(p.upi);
+  }, []);
 
   const addDish = () => {
     const value = Number(price);
@@ -45,19 +52,22 @@ function CreateBill() {
       setError("Add a dish name and a price above zero.");
       return;
     }
+    const slots = wholeTable ? 1 : portions;
     setItems((prev) => [
       ...prev,
       {
         id: crypto.randomUUID(),
         name: name.trim(),
         price: value,
-        portions,
-        claims: Array.from({ length: portions }, () => null),
+        portions: slots,
+        claims: Array.from({ length: slots }, () => null),
+        wholeTable: wholeTable || undefined,
       },
     ]);
     setName("");
     setPrice("");
     setPortions(1);
+    setWholeTable(false);
     setError("");
   };
 
