@@ -10,7 +10,7 @@ export type Bill = {
   code: string;
   restaurant: string;
   upi: string;
-  hostName?: string;
+  hostName?: string | undefined;
   items: Dish[];
   createdAt: number;
 };
