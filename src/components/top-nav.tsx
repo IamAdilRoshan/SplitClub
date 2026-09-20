@@ -10,7 +10,6 @@ export function TopNav() {
 
   const displayName = profile?.displayName || "Friend";
   const avatarUrl = profile?.avatarUrl || "";
-  const dietaryTag = profile?.dietaryTag || "";
   const initials = displayName.slice(0, 2).toUpperCase() || "SC";
 
   return (
@@ -47,12 +46,6 @@ export function TopNav() {
             </div>
 
             <span className="max-w-28 truncate font-medium">{displayName}</span>
-
-            {dietaryTag && (
-              <span className="rounded-full bg-neon/15 px-1.5 py-0.5 text-[10px] font-bold text-neon">
-                {dietaryTag.split(" ")[1] || dietaryTag}
-              </span>
-            )}
           </button>
 
           {!user ? (

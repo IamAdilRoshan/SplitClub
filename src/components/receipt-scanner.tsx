@@ -573,7 +573,7 @@ export function ReceiptScanner({
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="glass-card p-2.5 space-y-1">
-                    <span className="text-muted-foreground block text-[10px]">SUBTOTAL (FOOD)</span>
+                    <span className="text-muted-foreground block text-[10px]">SUBTOTAL (ITEMS)</span>
                     <span className="font-bold text-foreground text-sm">{inr(reviewTotal)}</span>
                   </div>
 

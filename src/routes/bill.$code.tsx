@@ -562,7 +562,6 @@ function BillView() {
                   </span>
                   {claimants.map((person) => {
                     const isPersonMe = person === me;
-                    const personDietary = isPersonMe && authProfile?.dietaryTag ? authProfile.dietaryTag : null;
                     const personAvatar = isPersonMe && authProfile?.avatarUrl ? authProfile.avatarUrl : null;
 
                     return (
@@ -586,11 +585,6 @@ function BillView() {
                           <UserRound className="h-3 w-3 text-muted-foreground" />
                         )}
                         <span>{person}</span>
-                        {personDietary && (
-                          <span className="text-[10px] text-neon font-bold">
-                            {personDietary.split(" ")[1] || personDietary}
-                          </span>
-                        )}
                         <span className="text-[11px] opacity-70">({fractionText})</span>
                       </span>
                     );

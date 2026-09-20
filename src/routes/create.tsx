@@ -181,11 +181,11 @@ function CreateBill() {
       </header>
 
       <section className="glass-card space-y-4 p-5">
-        <Field label="Restaurant Name">
+        <Field label="Merchant / Place / Bill Title">
           <input
             value={restaurant}
             onChange={(e) => setRestaurant(e.target.value)}
-            placeholder="Empire Restaurant"
+            placeholder="Empire Store / Uber Trip / Dinner"
             className="input-base"
           />
         </Field>
@@ -272,13 +272,13 @@ function CreateBill() {
 
       <section className="glass-card space-y-4 p-5">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
-          <UtensilsCrossed className="h-4 w-4 text-neon" /> Add dish line
+          <UtensilsCrossed className="h-4 w-4 text-neon" /> Add item line
         </h2>
         <div className="grid grid-cols-[1fr_auto] gap-3">
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Item name"
+            placeholder="Item name / Charge"
             className="input-base"
           />
           <input
@@ -344,7 +344,7 @@ function CreateBill() {
               <Users className="h-4 w-4 text-neon" /> Split across whole table
             </span>
             <span className="text-xs text-muted-foreground">
-              For water, sides, or anything everyone shares — cost divides by head count
+              For shared items, fees, or anything everyone splits — cost divides by head count
               automatically.
             </span>
           </span>
@@ -368,7 +368,7 @@ function CreateBill() {
                   {item.wholeTable
                     ? "Split across the whole table"
                     : item.portions === 1
-                      ? "Whole dish"
+                      ? "Whole item"
                       : `${item.portions} shareable portions`}
                 </p>
               </div>
@@ -389,7 +389,7 @@ function CreateBill() {
           <div className="p-3 space-y-2 bg-background/50">
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="glass-card p-2">
-                <span className="text-muted-foreground block text-[10px]">FOOD SUBTOTAL</span>
+                <span className="text-muted-foreground block text-[10px]">SUBTOTAL (ITEMS)</span>
                 <span className="font-semibold text-foreground">{inr(total)}</span>
               </div>
               <div className="glass-card p-2 border-neon/30">

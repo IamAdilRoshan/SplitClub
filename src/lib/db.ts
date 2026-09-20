@@ -117,24 +117,32 @@ export async function saveBillToSupabase(bill: Bill, _hostUserId?: string): Prom
     if (existingBill?.id) {
       billId = existingBill.id;
       // Update existing header
+      const updatePayload: Record<string, unknown> = {
+        restaurant_name: encodedRestaurant,
+        host_name: bill.hostName || "Host",
+        host_upi_id: bill.upi,
+        tax_amount: bill.taxAmount || 0,
+      };
+      if (_hostUserId) updatePayload["user_id"] = _hostUserId;
+
       await supabase
         .from("bills")
-        .update({
-          restaurant_name: encodedRestaurant,
-          host_name: bill.hostName || "Host",
-          host_upi_id: bill.upi,
-        })
+        .update(updatePayload)
         .eq("id", billId);
     } else {
+      const insertPayload: Record<string, unknown> = {
+        room_code: cleanCode,
+        restaurant_name: encodedRestaurant,
+        host_name: bill.hostName || "Host",
+        host_upi_id: bill.upi,
+        tax_amount: bill.taxAmount || 0,
+        created_at: new Date(bill.createdAt).toISOString(),
+      };
+      if (_hostUserId) insertPayload["user_id"] = _hostUserId;
+
       const { data: newBillRecord, error: billError } = await supabase
         .from("bills")
-        .insert({
-          room_code: cleanCode,
-          restaurant_name: encodedRestaurant,
-          host_name: bill.hostName || "Host",
-          host_upi_id: bill.upi,
-          created_at: new Date(bill.createdAt).toISOString(),
-        })
+        .insert(insertPayload)
         .select("id")
         .single();
 

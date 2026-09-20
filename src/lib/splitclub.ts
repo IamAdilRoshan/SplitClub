@@ -29,7 +29,8 @@ export type Profile = {
   upi?: string | undefined;
   avatarUrl?: string | undefined;
   defaultTipPercent?: number | undefined;
-  dietaryTag?: string | undefined;
+  roundingEnabled?: boolean | undefined;
+  defaultSplitMode?: "itemized" | "equal" | undefined;
 };
 
 export const GST_RATE = 0;

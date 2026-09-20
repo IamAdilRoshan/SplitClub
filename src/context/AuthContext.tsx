@@ -11,7 +11,8 @@ export type UserProfile = {
   upiId?: string | undefined;
   monthlyCap?: number | undefined;
   defaultTipPercent?: number | undefined;
-  dietaryTag?: string | undefined;
+  roundingEnabled?: boolean | undefined;
+  defaultSplitMode?: "itemized" | "equal" | undefined;
 };
 
 type AuthContextType = {
@@ -23,6 +24,7 @@ type AuthContextType = {
   sendMagicLink: (email: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   updateProfile: (data: Partial<UserProfile>) => Promise<void>;
+  uploadAvatar: (file: File) => Promise<string>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -80,7 +82,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         upiId: local.upi || "",
         monthlyCap: local.monthlyCap || 6000,
         defaultTipPercent: local.defaultTipPercent || 0,
-        dietaryTag: local.dietaryTag,
+        roundingEnabled: local.roundingEnabled ?? true,
+        defaultSplitMode: local.defaultSplitMode ?? "itemized",
       };
 
       // Try fetching from database if Supabase is connected
@@ -99,7 +102,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           upiId: data.upi_id || local.upi || "",
           monthlyCap: data.monthly_cap ? Number(data.monthly_cap) : local.monthlyCap || 6000,
           defaultTipPercent: typeof data.default_tip_percent === "number" ? data.default_tip_percent : local.defaultTipPercent || 0,
-          dietaryTag: data.dietary_tag || local.dietaryTag,
+          roundingEnabled: typeof data.rounding_enabled === "boolean" ? data.rounding_enabled : local.roundingEnabled ?? true,
+          defaultSplitMode: data.default_split_mode || local.defaultSplitMode || "itemized",
         };
       } else {
         // Fallback sync: if no row exists in profiles, insert a record using user_metadata
@@ -124,7 +128,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         upi: fetchedProfile.upiId,
         avatarUrl: fetchedProfile.avatarUrl,
         defaultTipPercent: fetchedProfile.defaultTipPercent,
-        dietaryTag: fetchedProfile.dietaryTag,
+        roundingEnabled: fetchedProfile.roundingEnabled,
+        defaultSplitMode: fetchedProfile.defaultSplitMode,
       });
     } catch {
       /* fallback to local storage */
@@ -136,7 +141,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         monthlyCap: local.monthlyCap || 6000,
         avatarUrl: local.avatarUrl,
         defaultTipPercent: local.defaultTipPercent || 0,
-        dietaryTag: local.dietaryTag,
+        roundingEnabled: local.roundingEnabled ?? true,
+        defaultSplitMode: local.defaultSplitMode ?? "itemized",
         ...(local.upi ? { upiId: local.upi } : {}),
       };
       setProfile(fallbackProfile);
@@ -180,7 +186,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       upi: updated.upiId,
       avatarUrl: updated.avatarUrl,
       defaultTipPercent: updated.defaultTipPercent,
-      dietaryTag: updated.dietaryTag,
+      roundingEnabled: updated.roundingEnabled,
+      defaultSplitMode: updated.defaultSplitMode,
     });
 
     if (user) {
@@ -192,13 +199,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           monthly_cap: updated.monthlyCap,
           avatar_url: updated.avatarUrl,
           default_tip_percent: updated.defaultTipPercent,
-          dietary_tag: updated.dietaryTag,
+          rounding_enabled: updated.roundingEnabled,
+          default_split_mode: updated.defaultSplitMode,
           updated_at: new Date().toISOString(),
         });
       } catch {
         /* ignore column missing errors */
       }
     }
+  };
+
+  const uploadAvatar = async (file: File): Promise<string> => {
+    if (!user) throw new Error("You must be signed in to upload a profile picture.");
+    const fileExt = file.name.split(".").pop() || "png";
+    const path = `${user.id}/${Date.now()}.${fileExt}`;
+
+    const { error: uploadErr } = await supabase.storage
+      .from("avatars")
+      .upload(path, file, { upsert: true });
+
+    if (uploadErr) {
+      throw new Error(uploadErr.message || "Failed to upload avatar to Supabase storage.");
+    }
+
+    const { data: publicUrlData } = supabase.storage.from("avatars").getPublicUrl(path);
+    const publicUrl = publicUrlData.publicUrl;
+
+    await updateProfile({ avatarUrl: publicUrl });
+    return publicUrl;
   };
 
   return (
@@ -212,6 +240,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         sendMagicLink,
         signOut,
         updateProfile,
+        uploadAvatar,
       }}
     >
       {children}

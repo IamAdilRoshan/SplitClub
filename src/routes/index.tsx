@@ -315,21 +315,11 @@ function Home() {
             ) : (
               initials
             )}
-            {authProfile?.dietaryTag && (
-              <span className="absolute -bottom-1 -right-1 rounded-full bg-background border border-neon/50 px-1 text-[10px] font-bold">
-                {authProfile.dietaryTag.split(" ")[1] || authProfile.dietaryTag}
-              </span>
-            )}
           </button>
 
           <div>
             <p className="text-xs text-muted-foreground flex items-center gap-1.5">
               {greeting()}, <span className="font-semibold text-foreground">{profile.name || "friend"}</span>
-              {authProfile?.dietaryTag && (
-                <span className="rounded-full bg-neon/15 px-2 py-0.5 text-[10px] font-bold text-neon">
-                  {authProfile.dietaryTag}
-                </span>
-              )}
             </p>
             <h1 className="text-xl font-bold tracking-tight">
               Finance <span className="text-neon">Ledger</span>
