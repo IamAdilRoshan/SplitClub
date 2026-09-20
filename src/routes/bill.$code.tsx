@@ -38,6 +38,8 @@ import {
 import { usePartySync } from "@/hooks/use-party-sync";
 import { fetchBillFromSupabase, togglePaidStatusInSupabase, deleteBillFromSupabase, saveBillToSupabase } from "@/lib/db";
 import { fireConfetti } from "@/lib/confetti";
+import { useAuth } from "@/context/AuthContext";
+import { TopNav } from "@/components/top-nav";
 
 export const Route = createFileRoute("/bill/$code")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -83,10 +85,17 @@ function BillView() {
     navigate({ to: "/" });
   };
 
+  const { profile: authProfile } = useAuth();
+
   useEffect(() => {
     const local = loadBill(code);
     setBill(local);
-    setMe(getGuestName(code) ?? "");
+    const existingGuest = getGuestName(code);
+    const nameToUse = existingGuest || authProfile?.displayName || "";
+    if (nameToUse) {
+      setMe(nameToUse);
+      if (!existingGuest) setGuestName(code, nameToUse);
+    }
     setReady(true);
 
     fetchBillFromSupabase(code).then((remoteBill) => {
@@ -246,13 +255,16 @@ function BillView() {
   const upiLink = `upi://pay?pa=${encodeURIComponent(bill.upi)}&am=${totals.total.toFixed(2)}&cu=INR`;
 
   return (
-    <main className="mx-auto w-full max-w-xl px-5 py-8 pb-40">
-      <Link
-        to="/"
-        className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-neon"
-      >
-        <ArrowLeft className="h-4 w-4" /> Home
-      </Link>
+    <main className="mx-auto w-full max-w-xl px-5 py-6 pb-40">
+      <TopNav />
+      <div className="mt-3">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-neon transition"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> Back to Dashboard
+        </Link>
+      </div>
 
       <header className="mt-4 space-y-1">
         <div className="flex items-center justify-between">
@@ -550,6 +562,9 @@ function BillView() {
                   </span>
                   {claimants.map((person) => {
                     const isPersonMe = person === me;
+                    const personDietary = isPersonMe && authProfile?.dietaryTag ? authProfile.dietaryTag : null;
+                    const personAvatar = isPersonMe && authProfile?.avatarUrl ? authProfile.avatarUrl : null;
+
                     return (
                       <span
                         key={person}
@@ -559,12 +574,24 @@ function BillView() {
                             : "border-border bg-card/80 text-foreground"
                         }`}
                       >
-                        {isPersonMe ? (
+                        {personAvatar ? (
+                          personAvatar.length <= 4 ? (
+                            <span className="text-xs">{personAvatar}</span>
+                          ) : (
+                            <img src={personAvatar} alt={person} className="h-3.5 w-3.5 rounded-full object-cover" />
+                          )
+                        ) : isPersonMe ? (
                           <Check className="h-3 w-3 text-neon" />
                         ) : (
                           <UserRound className="h-3 w-3 text-muted-foreground" />
                         )}
-                        {person} ({fractionText})
+                        <span>{person}</span>
+                        {personDietary && (
+                          <span className="text-[10px] text-neon font-bold">
+                            {personDietary.split(" ")[1] || personDietary}
+                          </span>
+                        )}
+                        <span className="text-[11px] opacity-70">({fractionText})</span>
                       </span>
                     );
                   })}

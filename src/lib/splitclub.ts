@@ -27,6 +27,9 @@ export type Profile = {
   name: string;
   monthlyCap: number;
   upi?: string | undefined;
+  avatarUrl?: string | undefined;
+  defaultTipPercent?: number | undefined;
+  dietaryTag?: string | undefined;
 };
 
 export const GST_RATE = 0;

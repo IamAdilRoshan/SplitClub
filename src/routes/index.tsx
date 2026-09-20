@@ -37,6 +37,7 @@ import {
 } from "@/lib/splitclub";
 import { useAuth } from "@/context/AuthContext";
 import { deleteBillFromSupabase } from "@/lib/db";
+import { SettingsModal } from "@/components/settings-modal";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -298,23 +299,37 @@ function Home() {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl border border-neon/40 bg-neon/10 text-sm font-bold text-neon shadow-neon transition hover:scale-105"
+            className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl border border-neon/40 bg-neon/10 text-sm font-bold text-neon shadow-neon transition hover:scale-105"
             aria-label="Profile settings"
           >
             {authProfile?.avatarUrl ? (
-              <img
-                src={authProfile.avatarUrl}
-                alt={profile.name}
-                className="h-full w-full object-cover"
-              />
+              authProfile.avatarUrl.length <= 4 ? (
+                <span className="text-xl">{authProfile.avatarUrl}</span>
+              ) : (
+                <img
+                  src={authProfile.avatarUrl}
+                  alt={profile.name}
+                  className="h-full w-full object-cover"
+                />
+              )
             ) : (
               initials
+            )}
+            {authProfile?.dietaryTag && (
+              <span className="absolute -bottom-1 -right-1 rounded-full bg-background border border-neon/50 px-1 text-[10px] font-bold">
+                {authProfile.dietaryTag.split(" ")[1] || authProfile.dietaryTag}
+              </span>
             )}
           </button>
 
           <div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
               {greeting()}, <span className="font-semibold text-foreground">{profile.name || "friend"}</span>
+              {authProfile?.dietaryTag && (
+                <span className="rounded-full bg-neon/15 px-2 py-0.5 text-[10px] font-bold text-neon">
+                  {authProfile.dietaryTag}
+                </span>
+              )}
             </p>
             <h1 className="text-xl font-bold tracking-tight">
               Finance <span className="text-neon">Ledger</span>
@@ -574,16 +589,7 @@ function Home() {
       </div>
 
       {joinOpen && <JoinSheet onClose={() => setJoinOpen(false)} />}
-      {settingsOpen && (
-        <ProfileSheet
-          profile={profile}
-          onSave={(p) => {
-            persist(p);
-            setSettingsOpen(false);
-          }}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
+      <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       {/* Bill Delete Confirmation Modal */}
       {deleteCode && (

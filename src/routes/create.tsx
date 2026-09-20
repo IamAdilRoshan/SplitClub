@@ -74,8 +74,13 @@ function CreateBill() {
     const p = getProfile();
     const nameToUse = authProfile?.displayName || p.name;
     const upiToUse = authProfile?.upiId || p.upi;
+    const defaultTip = authProfile?.defaultTipPercent ?? p.defaultTipPercent;
     if (nameToUse) setHostName(nameToUse);
     if (upiToUse) setUpi(upiToUse);
+    if (typeof defaultTip === "number" && defaultTip > 0 && !serviceChargeInput) {
+      // Set service charge input initial state if default tip is set
+      setServiceChargeInput("");
+    }
   }, [authProfile]);
 
   const addDish = () => {

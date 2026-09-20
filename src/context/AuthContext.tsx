@@ -7,9 +7,11 @@ export type UserProfile = {
   id: string;
   email: string;
   displayName: string;
-  avatarUrl?: string;
-  upiId?: string;
-  monthlyCap?: number;
+  avatarUrl?: string | undefined;
+  upiId?: string | undefined;
+  monthlyCap?: number | undefined;
+  defaultTipPercent?: number | undefined;
+  dietaryTag?: string | undefined;
 };
 
 type AuthContextType = {
@@ -74,9 +76,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         id: currentUser.id,
         email: currentUser.email || "",
         displayName: local.name || metaName,
-        avatarUrl: metaAvatar,
+        avatarUrl: local.avatarUrl || metaAvatar,
         upiId: local.upi || "",
         monthlyCap: local.monthlyCap || 6000,
+        defaultTipPercent: local.defaultTipPercent || 0,
+        dietaryTag: local.dietaryTag,
       };
 
       // Try fetching from database if Supabase is connected
@@ -91,10 +95,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           id: currentUser.id,
           email: currentUser.email || "",
           displayName: data.display_name || metaName,
-          avatarUrl: data.avatar_url || metaAvatar,
+          avatarUrl: data.avatar_url || metaAvatar || local.avatarUrl,
           upiId: data.upi_id || local.upi || "",
           monthlyCap: data.monthly_cap ? Number(data.monthly_cap) : local.monthlyCap || 6000,
+          defaultTipPercent: typeof data.default_tip_percent === "number" ? data.default_tip_percent : local.defaultTipPercent || 0,
+          dietaryTag: data.dietary_tag || local.dietaryTag,
         };
+      } else {
+        // Fallback sync: if no row exists in profiles, insert a record using user_metadata
+        try {
+          await supabase.from("profiles").upsert({
+            id: currentUser.id,
+            display_name: metaName,
+            avatar_url: metaAvatar,
+            upi_id: local.upi || undefined,
+            monthly_cap: local.monthlyCap || 6000,
+            updated_at: new Date().toISOString(),
+          });
+        } catch {
+          /* ignore DB upsert errors */
+        }
       }
 
       setProfile(fetchedProfile);
@@ -102,6 +122,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         name: fetchedProfile.displayName,
         monthlyCap: fetchedProfile.monthlyCap || 6000,
         upi: fetchedProfile.upiId,
+        avatarUrl: fetchedProfile.avatarUrl,
+        defaultTipPercent: fetchedProfile.defaultTipPercent,
+        dietaryTag: fetchedProfile.dietaryTag,
       });
     } catch {
       /* fallback to local storage */
@@ -111,6 +134,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: currentUser.email || "",
         displayName: local.name || currentUser.email?.split("@")[0] || "User",
         monthlyCap: local.monthlyCap || 6000,
+        avatarUrl: local.avatarUrl,
+        defaultTipPercent: local.defaultTipPercent || 0,
+        dietaryTag: local.dietaryTag,
         ...(local.upi ? { upiId: local.upi } : {}),
       };
       setProfile(fallbackProfile);
@@ -152,17 +178,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       name: updated.displayName,
       monthlyCap: updated.monthlyCap || 6000,
       upi: updated.upiId,
+      avatarUrl: updated.avatarUrl,
+      defaultTipPercent: updated.defaultTipPercent,
+      dietaryTag: updated.dietaryTag,
     });
 
     if (user) {
-      await supabase.from("profiles").upsert({
-        id: user.id,
-        display_name: updated.displayName,
-        upi_id: updated.upiId,
-        monthly_cap: updated.monthlyCap,
-        avatar_url: updated.avatarUrl,
-        updated_at: new Date().toISOString(),
-      });
+      try {
+        await supabase.from("profiles").upsert({
+          id: user.id,
+          display_name: updated.displayName,
+          upi_id: updated.upiId,
+          monthly_cap: updated.monthlyCap,
+          avatar_url: updated.avatarUrl,
+          default_tip_percent: updated.defaultTipPercent,
+          dietary_tag: updated.dietaryTag,
+          updated_at: new Date().toISOString(),
+        });
+      } catch {
+        /* ignore column missing errors */
+      }
     }
   };
 
