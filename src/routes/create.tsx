@@ -89,7 +89,11 @@ function CreateBill() {
       items,
       createdAt: Date.now(),
     });
-    if (hostName.trim()) setGuestName(code, hostName.trim());
+    if (hostName.trim()) {
+      setGuestName(code, hostName.trim());
+      const profile = getProfile();
+      saveProfile({ ...profile, name: hostName.trim(), upi: upi.trim() });
+    }
     navigate({ to: "/bill/$code", params: { code }, search: { host: 1 } });
   };
 
