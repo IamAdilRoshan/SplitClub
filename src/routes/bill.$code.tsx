@@ -50,8 +50,15 @@ function BillView() {
     setMe(value);
   };
 
-  const toggleSlot = (itemId: string, slot: number) => {
+  const toggleLock = () => {
     if (!bill) return;
+    const next: Bill = { ...bill, locked: !bill.locked };
+    setBill(next);
+    saveBill(next);
+  };
+
+  const toggleSlot = (itemId: string, slot: number) => {
+    if (!bill || bill.locked) return;
     const next: Bill = {
       ...bill,
       items: bill.items.map((item) => {
@@ -122,6 +129,26 @@ function BillView() {
         </section>
       )}
 
+      {host === 1 && (
+        <button
+          onClick={toggleLock}
+          className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl border py-3 text-sm font-semibold transition ${
+            tableLocked
+              ? "border-danger/60 bg-danger/10 text-danger"
+              : "border-border text-foreground hover:border-neon/50"
+          }`}
+        >
+          {tableLocked ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+          {tableLocked ? "Unlock table & reopen claims" : "Lock Table & Finalize Claims"}
+        </button>
+      )}
+
+      {tableLocked && (
+        <p className="mt-4 flex items-center gap-2 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">
+          <Lock className="h-4 w-4" /> Claims are locked by the host. Time to pay.
+        </p>
+      )}
+
       <section className="mt-6 space-y-4">
         {bill.items.length === 0 && (
           <p className="glass-card p-6 text-center text-sm text-muted-foreground">
@@ -131,6 +158,22 @@ function BillView() {
 
         {bill.items.map((item) => {
           const mine = item.claims.filter((c) => c === me).length;
+          if (item.wholeTable) {
+            return (
+              <article key={item.id} className="glass-card flex items-center justify-between gap-3 p-5">
+                <div>
+                  <h2 className="text-lg font-semibold">{item.name}</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Shared by the whole table · {headCount} {headCount === 1 ? "person" : "people"}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm text-neon">{inr(item.price / headCount)}</p>
+                  <p className="text-xs text-muted-foreground">your share of {inr(item.price)}</p>
+                </div>
+              </article>
+            );
+          }
           return (
             <article key={item.id} className="glass-card space-y-4 p-5">
               <div className="flex items-start justify-between gap-3">
@@ -153,7 +196,7 @@ function BillView() {
               >
                 {item.claims.map((claim, slot) => {
                   const isMine = claim === me && !!me;
-                  const locked = !!claim && !isMine;
+                  const locked = (!!claim && !isMine) || tableLocked;
                   return (
                     <button
                       key={slot}
@@ -202,11 +245,12 @@ function BillView() {
       </div>
 
       {!me && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/85 p-5 backdrop-blur">
-          <div className="glass-card w-full max-w-sm space-y-4 p-6">
-            <h2 className="text-xl font-semibold">What's your name?</h2>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/85 backdrop-blur sm:items-center sm:p-5">
+          <div className="glass-card w-full max-w-sm space-y-4 rounded-b-none p-6 sm:rounded-b-2xl">
+            <div className="mx-auto h-1 w-10 rounded-full bg-border sm:hidden" />
+            <h2 className="text-xl font-semibold">Enter your name to join {bill.restaurant}</h2>
             <p className="text-sm text-muted-foreground">
-              It shows on the portions you claim, so the table knows who ate what.
+              It shows on the portions you claim, and we'll remember you on this device.
             </p>
             <input
               autoFocus
