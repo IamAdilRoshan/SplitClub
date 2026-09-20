@@ -95,6 +95,19 @@
   border-radius: var(--radius-xl);
 }
 
+@keyframes receipt-scanline {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(600%);
+  }
+}
+
+.scanline {
+  animation: receipt-scanline 1.6s ease-in-out infinite;
+}
+
 @layer base {
   * {
     border-color: var(--color-border);

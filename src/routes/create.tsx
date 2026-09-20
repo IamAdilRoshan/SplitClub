@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Camera, Minus, Plus, Trash2, Rocket, Users, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, Minus, Plus, Trash2, Rocket, Users, UtensilsCrossed } from "lucide-react";
+import { ReceiptScanner } from "@/components/receipt-scanner";
 import {
   getProfile,
   makeRoomCode,
@@ -135,13 +136,12 @@ function CreateBill() {
             className="input-base"
           />
         </Field>
-        <button
-          type="button"
-          onClick={() => setError("Receipt scanning is coming soon — add dishes manually for now.")}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border py-3 text-sm text-muted-foreground transition hover:border-neon/50 hover:text-foreground"
-        >
-          <Camera className="h-4 w-4 text-neon" /> Snap Receipt
-        </button>
+        <ReceiptScanner
+          onAddItems={(dishes) => {
+            setItems((prev) => [...prev, ...dishes]);
+            setError("");
+          }}
+        />
       </section>
 
       <section className="glass-card space-y-4 p-5">
