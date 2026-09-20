@@ -1,31 +1,286 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { QrCode, Receipt, Users, X, Camera, ArrowRight, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Camera,
+  MessageCircle,
+  Plus,
+  QrCode,
+  Receipt,
+  Settings2,
+  Utensils,
+  X,
+} from "lucide-react";
+import {
+  buildLedger,
+  getProfile,
+  inr,
+  listBills,
+  saveProfile,
+  type LedgerEntry,
+  type Profile,
+} from "@/lib/splitclub";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "SplitClub — Split the feast, not the friendship" },
+      { title: "SplitClub — Your dining money, settled" },
       {
         name: "description",
         content:
-          "Scan the table QR, claim your dishes down to the quarter plate, and pay your exact share over UPI.",
+          "Track monthly dining spend, see who owes you, nudge friends on WhatsApp, and host or join a table in one tap.",
       },
-      { property: "og:title", content: "SplitClub — Split the feast, not the friendship" },
+      { property: "og:title", content: "SplitClub — Your dining money, settled" },
       {
         property: "og:description",
-        content: "Zero-friction restaurant bill splitting with fractional dish claims and UPI payouts.",
+        content: "A personal finance hub for shared meals: spend caps, settlement ledger, and instant table joins.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Landing,
+  component: Home,
 });
 
-function Landing() {
+function Home() {
   const navigate = useNavigate();
+  const [profile, setProfile] = useState<Profile>({ name: "", monthlyCap: 6000 });
+  const [ready, setReady] = useState(false);
+  const [ledger, setLedger] = useState<{
+    owedToMe: LedgerEntry[];
+    iOwe: LedgerEntry[];
+    monthSpend: number;
+  }>({ owedToMe: [], iOwe: [], monthSpend: 0 });
+  const [tableCount, setTableCount] = useState(0);
+  const [dockOpen, setDockOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    const p = getProfile();
+    setProfile(p);
+    setLedger(buildLedger(p.name));
+    setTableCount(listBills().length);
+    setReady(true);
+    if (!p.name) setSettingsOpen(true);
+  }, []);
+
+  const persist = (next: Profile) => {
+    saveProfile(next);
+    setProfile(next);
+    setLedger(buildLedger(next.name));
+  };
+
+  const capPct = Math.min(100, profile.monthlyCap ? (ledger.monthSpend / profile.monthlyCap) * 100 : 0);
+  const overCap = ledger.monthSpend > profile.monthlyCap;
+  const totalOwed = ledger.owedToMe.reduce((s, e) => s + e.amount, 0);
+  const totalDue = ledger.iOwe.reduce((s, e) => s + e.amount, 0);
+  const initials = (profile.name || "You")
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  if (!ready) return <div className="min-h-screen" />;
+
+  return (
+    <main className="relative mx-auto min-h-screen w-full max-w-xl px-5 pb-40 pt-8">
+      <div className="pointer-events-none absolute -top-32 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-neon/15 blur-[120px]" />
+
+      <header className="relative flex items-start justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted-foreground">
+            {greeting()}, {profile.name || "friend"}
+          </p>
+          <h1 className="text-3xl font-bold">
+            Split<span className="text-neon">Club</span>
+          </h1>
+        </div>
+        <button
+          onClick={() => setSettingsOpen(true)}
+          className="flex h-12 w-12 items-center justify-center rounded-full border border-neon/40 bg-neon/10 text-sm font-semibold text-neon"
+          aria-label="Profile settings"
+        >
+          {initials}
+        </button>
+      </header>
+
+      <section className="glass-card mt-6 space-y-3 p-5">
+        <div className="flex items-baseline justify-between">
+          <p className="text-sm text-muted-foreground">This month's dining</p>
+          <button
+            onClick={() => setSettingsOpen(true)}
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-neon"
+          >
+            <Settings2 className="h-3.5 w-3.5" /> Edit cap
+          </button>
+        </div>
+        <p className="text-2xl font-bold">
+          <span className={overCap ? "text-danger" : "text-neon"}>{inr(ledger.monthSpend)}</span>
+          <span className="text-base font-medium text-muted-foreground"> of {inr(profile.monthlyCap)} cap</span>
+        </p>
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+          <div
+            className={`h-full rounded-full transition-all ${overCap ? "bg-danger" : "bg-neon"}`}
+            style={{ width: `${Math.max(capPct, 2)}%` }}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {overCap
+            ? `${inr(ledger.monthSpend - profile.monthlyCap)} over your cap`
+            : `${inr(profile.monthlyCap - ledger.monthSpend)} left · ${tableCount} table${tableCount === 1 ? "" : "s"} tracked`}
+        </p>
+      </section>
+
+      <section className="glass-card mt-5 divide-y divide-border">
+        <div className="space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-semibold">
+              <ArrowDownLeft className="h-4 w-4 text-neon" /> People who owe you
+            </h2>
+            <span className="text-sm font-semibold text-neon">{inr(totalOwed)}</span>
+          </div>
+          {ledger.owedToMe.length === 0 && (
+            <p className="text-sm text-muted-foreground">No one owes you right now. Host a table to start.</p>
+          )}
+          {ledger.owedToMe.map((e) => (
+            <div key={`${e.code}-${e.person}`} className="flex items-center justify-between gap-3">
+              <div>
+                <p className="font-medium">{e.person}</p>
+                <p className="text-xs text-muted-foreground">
+                  {e.restaurant} · room {e.code}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-neon">{inr(e.amount)}</span>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    `Hey ${e.person}! Your share of ${e.restaurant} comes to ${inr(e.amount)}. Settle up on SplitClub room ${e.code}?`,
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs transition hover:border-neon/50"
+                >
+                  <MessageCircle className="h-3.5 w-3.5 text-neon" /> Remind
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-semibold">
+              <ArrowUpRight className="h-4 w-4 text-danger" /> You owe
+            </h2>
+            <span className="text-sm font-semibold text-danger">{inr(totalDue)}</span>
+          </div>
+          {ledger.iOwe.length === 0 && <p className="text-sm text-muted-foreground">You're all settled up.</p>}
+          {ledger.iOwe.map((e) => (
+            <button
+              key={e.code}
+              onClick={() =>
+                navigate({ to: "/bill/$code", params: { code: e.code }, search: { host: undefined } })
+              }
+              className="flex w-full items-center justify-between gap-3 text-left"
+            >
+              <div>
+                <p className="font-medium">{e.person}</p>
+                <p className="text-xs text-muted-foreground">
+                  {e.restaurant} · room {e.code}
+                </p>
+              </div>
+              <span className="text-sm text-danger">{inr(e.amount)}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Floating action dock */}
+      <div className="fixed bottom-6 right-1/2 z-40 flex translate-x-1/2 flex-col items-end gap-3 sm:right-[calc(50%-14rem)]">
+        {dockOpen && (
+          <div className="flex flex-col items-end gap-2">
+            <DockAction
+              icon={<Receipt className="h-4 w-4" />}
+              label="Host New Bill"
+              onClick={() => navigate({ to: "/create" })}
+            />
+            <DockAction
+              icon={<QrCode className="h-4 w-4" />}
+              label="Scan Table QR"
+              onClick={() => {
+                setDockOpen(false);
+                setJoinOpen(true);
+              }}
+            />
+          </div>
+        )}
+        <button
+          onClick={() => setDockOpen((v) => !v)}
+          className="flex h-16 w-16 items-center justify-center rounded-full bg-neon text-neon-foreground shadow-neon transition hover:brightness-110"
+          aria-label={dockOpen ? "Close actions" : "Open actions"}
+        >
+          {dockOpen ? <X className="h-7 w-7" /> : <Plus className="h-7 w-7" />}
+        </button>
+      </div>
+
+      {joinOpen && <JoinSheet onClose={() => setJoinOpen(false)} />}
+      {settingsOpen && (
+        <ProfileSheet
+          profile={profile}
+          onSave={(p) => {
+            persist(p);
+            setSettingsOpen(false);
+          }}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+    </main>
+  );
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return "Good morning";
+  if (h < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+function DockAction({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-3 text-sm font-medium shadow-lg transition hover:border-neon/50"
+    >
+      <span className="text-neon">{icon}</span>
+      {label}
+    </button>
+  );
+}
+
+function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/80 backdrop-blur-sm sm:items-center">
+      <button className="absolute inset-0" aria-label="Close" onClick={onClose} />
+      <div className="glass-card relative w-full max-w-sm space-y-4 rounded-b-none p-6 sm:rounded-b-2xl">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function JoinSheet({ onClose }: { onClose: () => void }) {
+  const navigate = useNavigate();
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [scanning, setScanning] = useState(false);
@@ -38,130 +293,102 @@ function Landing() {
     navigate({ to: "/bill/$code", params: { code: value }, search: { host: undefined } });
   };
 
-  const simulateScan = () => {
+  const scan = () => {
     setScanning(true);
     setError("");
     setTimeout(() => {
-      const found = Object.keys(localStorage)
-        .filter((k) => k.startsWith("splitclub:bill:"))
-        .map((k) => k.replace("splitclub:bill:", ""))
-        .pop();
+      const found = listBills()[0]?.code;
       setScanning(false);
-      if (found) {
-        setCode(found);
-        join(found);
-      } else {
-        setError("No table QR detected. Type the room code instead.");
-      }
+      if (found) join(found);
+      else setError("No table QR detected. Type the room code instead.");
     }, 1400);
   };
 
   return (
-    <main className="relative min-h-screen overflow-hidden">
-      <div className="pointer-events-none absolute -top-40 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-neon/20 blur-[120px]" />
-      <div className="pointer-events-none absolute bottom-0 right-0 h-80 w-80 rounded-full bg-danger/10 blur-[120px]" />
+    <Sheet onClose={onClose}>
+      <h2 className="text-xl font-semibold">Join a table</h2>
+      <input
+        value={code}
+        onChange={(e) => {
+          setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+          setError("");
+        }}
+        inputMode="numeric"
+        placeholder="6-digit room code"
+        className="input-base text-center text-2xl tracking-[0.4em]"
+      />
+      {error && <p className="text-sm text-danger">{error}</p>}
+      <button
+        onClick={() => join(code)}
+        className="w-full rounded-xl bg-neon py-3 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110"
+      >
+        Join Bill
+      </button>
+      <button
+        onClick={scan}
+        disabled={scanning}
+        className="flex w-full items-center justify-center gap-2 rounded-xl border border-border py-3 text-sm transition hover:border-neon/50 disabled:opacity-60"
+      >
+        {scanning ? (
+          <>
+            <Camera className="h-4 w-4 animate-pulse text-neon" /> Scanning table QR…
+          </>
+        ) : (
+          <>
+            <QrCode className="h-4 w-4 text-neon" /> Scan Table QR
+          </>
+        )}
+      </button>
+    </Sheet>
+  );
+}
 
-      <section className="relative mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center gap-10 px-6 py-16">
-        <div className="inline-flex w-fit items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs uppercase tracking-[0.2em] text-neon">
-          <Sparkles className="h-3.5 w-3.5" /> zero friction
-        </div>
+function ProfileSheet({
+  profile,
+  onSave,
+  onClose,
+}: {
+  profile: Profile;
+  onSave: (p: Profile) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(profile.name);
+  const [cap, setCap] = useState(String(profile.monthlyCap));
+  const [upi, setUpi] = useState(profile.upi ?? "");
 
-        <header className="space-y-5">
-          <h1 className="text-5xl leading-[1.05] font-bold sm:text-6xl">
-            Split<span className="text-neon">Club</span>
-          </h1>
-          <p className="text-xl text-muted-foreground">Split the feast, not the friendship.</p>
-          <p className="text-sm text-muted-foreground/80">
-            Claim what you ate — even a quarter of the mandi — and pay your exact share over UPI.
-          </p>
-        </header>
-
-        <div className="space-y-3">
-          <button
-            onClick={() => navigate({ to: "/create" })}
-            className="group flex w-full items-center justify-between rounded-2xl bg-neon px-5 py-4 text-left font-semibold text-neon-foreground shadow-neon transition hover:brightness-110"
-          >
-            <span className="flex items-center gap-3">
-              <Receipt className="h-5 w-5" /> Create New Bill (Host)
-            </span>
-            <ArrowRight className="h-5 w-5 transition group-hover:translate-x-1" />
-          </button>
-
-          <button
-            onClick={() => setJoinOpen(true)}
-            className="group flex w-full items-center justify-between rounded-2xl border border-border bg-card px-5 py-4 text-left font-semibold text-foreground transition hover:border-neon/50"
-          >
-            <span className="flex items-center gap-3">
-              <Users className="h-5 w-5 text-neon" /> Join Bill (Guest)
-            </span>
-            <ArrowRight className="h-5 w-5 text-muted-foreground transition group-hover:translate-x-1" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-3 gap-3 text-center text-xs text-muted-foreground">
-          {["Quarter-plate claims", "Auto GST share", "One-tap UPI"].map((f) => (
-            <div key={f} className="glass-card px-3 py-4">
-              {f}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {joinOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/80 p-4 backdrop-blur-sm sm:items-center">
-          <div className="glass-card w-full max-w-sm space-y-5 p-6">
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="text-xl font-semibold">Join a table</h2>
-                <p className="text-sm text-muted-foreground">Ask the host for the room code.</p>
-              </div>
-              <button
-                onClick={() => setJoinOpen(false)}
-                className="rounded-lg border border-border p-1.5 text-muted-foreground hover:text-foreground"
-                aria-label="Close"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <input
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
-                setError("");
-              }}
-              inputMode="numeric"
-              placeholder="Enter 6-digit Room Code"
-              className="w-full rounded-xl border border-input bg-background px-4 py-3 text-center text-2xl tracking-[0.4em] outline-none focus:border-neon"
-            />
-
-            {error && <p className="text-sm text-danger">{error}</p>}
-
-            <button
-              onClick={() => join(code)}
-              className="w-full rounded-xl bg-neon py-3 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110"
-            >
-              Join Bill
-            </button>
-
-            <button
-              onClick={simulateScan}
-              disabled={scanning}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-background py-3 text-sm font-medium transition hover:border-neon/50 disabled:opacity-60"
-            >
-              {scanning ? (
-                <>
-                  <Camera className="h-4 w-4 animate-pulse text-neon" /> Scanning table QR…
-                </>
-              ) : (
-                <>
-                  <QrCode className="h-4 w-4 text-neon" /> Scan Table QR
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-      )}
-    </main>
+  return (
+    <Sheet onClose={onClose}>
+      <h2 className="flex items-center gap-2 text-xl font-semibold">
+        <Utensils className="h-5 w-5 text-neon" /> Your profile
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        Your name links you to tables you host or join, so the ledger stays accurate.
+      </p>
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Your name"
+        className="input-base"
+      />
+      <input
+        value={upi}
+        onChange={(e) => setUpi(e.target.value)}
+        placeholder="Your UPI ID (optional)"
+        className="input-base"
+      />
+      <input
+        value={cap}
+        onChange={(e) => setCap(e.target.value.replace(/[^\d]/g, ""))}
+        inputMode="numeric"
+        placeholder="Monthly dining cap"
+        className="input-base"
+      />
+      <button
+        onClick={() => name.trim() && onSave({ name: name.trim(), monthlyCap: Number(cap) || 6000, upi })}
+        className="w-full rounded-xl bg-neon py-3 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110"
+      >
+        Save profile
+      </button>
+    </Sheet>
   );
 }
