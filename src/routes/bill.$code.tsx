@@ -199,7 +199,8 @@ function BillView() {
               >
                 {item.claims.map((claim, slot) => {
                   const isMine = claim === me && !!me;
-                  const locked = (!!claim && !isMine) || tableLocked;
+                  const takenByOther = !!claim && !isMine;
+                  const locked = takenByOther || tableLocked;
                   return (
                     <button
                       key={slot}
@@ -208,9 +209,11 @@ function BillView() {
                       className={`flex h-20 flex-col items-center justify-center gap-1 rounded-xl border text-xs transition ${
                         isMine
                           ? "border-neon bg-neon/15 text-neon shadow-neon"
-                          : locked
+                          : takenByOther
                             ? "border-danger/50 bg-danger/10 text-danger"
-                            : "border-dashed border-border text-muted-foreground hover:border-neon/50"
+                            : tableLocked
+                              ? "border-border/60 text-muted-foreground/60"
+                              : "border-dashed border-border text-muted-foreground hover:border-neon/50"
                       }`}
                     >
                       {locked ? <Lock className="h-4 w-4" /> : <UserRound className="h-4 w-4" />}
