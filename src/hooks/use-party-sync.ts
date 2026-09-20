@@ -172,9 +172,12 @@ export function usePartySync(
     [setBill],
   );
 
+  const isClosed = isDeleted || bill?.status === "closed";
+
   return {
     presenceUsers,
     isDeleted,
+    isClosed,
     toggleClaimItem,
     toggleLock,
     broadcastFullBill,

@@ -18,6 +18,7 @@ Rules:
 - Extract the store or restaurant brand name from the top header into "restaurant_name" (fallback to "Restaurant Bill" if unreadable).
 - Only include actual dishes, drinks, or retail items.
 - Look for CGST, SGST, GST, VAT, Service Charge, and Discounts.
+- If no tax or GST line item exists on the receipt, return 0.00 for cgst, sgst, and gst_total.
 - Ignore addresses, phone numbers, invoice IDs, dates, and payment metadata.`;
 
 type GeminiReceipt = {

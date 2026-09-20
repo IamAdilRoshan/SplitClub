@@ -45,6 +45,7 @@ Rules:
 - Extract the primary store or restaurant brand name from the top header of the receipt as "restaurant_name" (fallback to "Restaurant Bill" if unreadable).
 - Only include actual dishes, drinks, or retail items in items array with "title" and "price".
 - Look for CGST, SGST, GST, VAT, Service Charge, and Discounts.
+- If no tax or GST line item exists on the receipt, return 0.00 for cgst, sgst, and gst_total.
 - If CGST and SGST are listed as percentages or currency amounts, compute the total GST amount in currency as gst_total.
 - Ensure grand_total equals subtotal + gst_total + service_charge - discount.
 - Ignore store addresses, phone numbers, invoice IDs, dates, and payment metadata.`;
@@ -161,6 +162,7 @@ export type ExtractedTaxDetails = {
   subtotal: number;
   grandTotal: number;
   gstPercent: number;
+  includeTax?: boolean;
   restaurantName?: string | null;
 };
 
@@ -179,6 +181,7 @@ export function ReceiptScanner({
   const [review, setReview] = useState<ParsedItem[] | null>(null);
   const [restaurant, setRestaurant] = useState<string | null>(null);
 
+  const [includeTax, setIncludeTax] = useState<boolean>(false);
   const [gstAmount, setGstAmount] = useState<number>(0);
   const [serviceChargeAmount, setServiceChargeAmount] = useState<number>(0);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
@@ -220,6 +223,7 @@ export function ReceiptScanner({
           : (data.cgst || 0) + (data.sgst || 0);
 
       setGstAmount(computedGst);
+      setIncludeTax(computedGst > 0);
       setServiceChargeAmount(typeof data.service_charge === "number" ? data.service_charge : 0);
       setDiscountAmount(typeof data.discount === "number" ? data.discount : 0);
       setReview(items);
@@ -280,6 +284,7 @@ export function ReceiptScanner({
   const closeReview = () => {
     setReview(null);
     setRestaurant(null);
+    setIncludeTax(false);
     setGstAmount(0);
     setServiceChargeAmount(0);
     setDiscountAmount(0);
@@ -305,10 +310,12 @@ export function ReceiptScanner({
 
     if (onDetectTax) {
       const foodSubtotal = dishes.reduce((sum, d) => sum + d.price, 0);
-      const computedGrand = foodSubtotal + gstAmount + serviceChargeAmount - discountAmount;
-      const pct = foodSubtotal > 0 ? Math.round((gstAmount / foodSubtotal) * 100) : 5;
+      const effectiveGst = includeTax ? gstAmount : 0;
+      const computedGrand = foodSubtotal + effectiveGst + serviceChargeAmount - discountAmount;
+      const pct = foodSubtotal > 0 && includeTax ? Math.round((effectiveGst / foodSubtotal) * 100) : 0;
       onDetectTax({
-        gstTotal: gstAmount,
+        gstTotal: effectiveGst,
+        includeTax,
         serviceCharge: serviceChargeAmount,
         discount: discountAmount,
         subtotal: foodSubtotal,
@@ -323,7 +330,8 @@ export function ReceiptScanner({
 
   const reviewTotal = review?.reduce((sum, it) => sum + it.price, 0) ?? 0;
   const readyCount = review?.filter((it) => it.name.trim() && it.price > 0).length ?? 0;
-  const computedGrandTotal = reviewTotal + gstAmount + serviceChargeAmount - discountAmount;
+  const effectiveGstAmount = includeTax ? gstAmount : 0;
+  const computedGrandTotal = reviewTotal + effectiveGstAmount + serviceChargeAmount - discountAmount;
 
   return (
     <>
@@ -548,9 +556,20 @@ export function ReceiptScanner({
             {/* Verification Input Chips Section */}
             <footer className="space-y-4 border-t border-border p-5 bg-background/90">
               <div className="space-y-2">
-                <span className="text-xs uppercase tracking-wider text-muted-foreground font-medium block">
-                  Verify Bill Extra Charges &amp; GST
-                </span>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs uppercase tracking-wider text-muted-foreground font-medium block">
+                    Verify Extra Charges &amp; Tax
+                  </span>
+                  <label className="flex items-center gap-2 cursor-pointer text-xs">
+                    <input
+                      type="checkbox"
+                      checked={includeTax}
+                      onChange={(e) => setIncludeTax(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-border accent-[var(--neon)]"
+                    />
+                    <span className="font-semibold text-foreground">Include Tax / GST</span>
+                  </label>
+                </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="glass-card p-2.5 space-y-1">
@@ -558,15 +577,23 @@ export function ReceiptScanner({
                     <span className="font-bold text-foreground text-sm">{inr(reviewTotal)}</span>
                   </div>
 
-                  <div className="glass-card p-2.5 space-y-1 border-neon/30">
+                  <div className={`glass-card p-2.5 space-y-1 border-neon/30 ${!includeTax ? "opacity-50" : ""}`}>
                     <div className="flex items-center justify-between">
                       <span className="text-muted-foreground block text-[10px]">GST / TAX (₹)</span>
                       <div className="flex gap-1">
-                        {[5, 12, 18].map((pct) => (
+                        {[0, 5, 12, 18].map((pct) => (
                           <button
                             key={pct}
                             type="button"
-                            onClick={() => setGstAmount(Math.round(reviewTotal * (pct / 100)))}
+                            onClick={() => {
+                              if (pct === 0) {
+                                setIncludeTax(false);
+                                setGstAmount(0);
+                              } else {
+                                setIncludeTax(true);
+                                setGstAmount(Math.round(reviewTotal * (pct / 100)));
+                              }
+                            }}
                             className="rounded px-1.5 py-0.5 text-[9px] font-semibold border border-neon/40 bg-neon/10 text-neon hover:brightness-110"
                           >
                             {pct}%
@@ -576,10 +603,15 @@ export function ReceiptScanner({
                     </div>
                     <input
                       type="number"
-                      value={gstAmount || ""}
-                      onChange={(e) => setGstAmount(Number(e.target.value) || 0)}
+                      value={includeTax ? gstAmount || "" : 0}
+                      onChange={(e) => {
+                        const val = Number(e.target.value) || 0;
+                        setGstAmount(val);
+                        if (!includeTax && val > 0) setIncludeTax(true);
+                      }}
+                      disabled={!includeTax}
                       placeholder="0"
-                      className="input-base text-xs py-1 h-7 font-bold text-neon"
+                      className="input-base text-xs py-1 h-7 font-bold text-neon disabled:opacity-50"
                     />
                   </div>
 

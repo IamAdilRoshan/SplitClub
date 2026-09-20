@@ -15,6 +15,7 @@ export type Bill = {
   items: Dish[];
   createdAt: number;
   locked?: boolean | undefined;
+  status?: "active" | "closed" | undefined;
   taxAmount?: number | undefined;
   taxRate?: number | undefined;
   serviceCharge?: number | undefined;
@@ -28,7 +29,7 @@ export type Profile = {
   upi?: string | undefined;
 };
 
-export const GST_RATE = 0.05;
+export const GST_RATE = 0;
 
 const billKey = (code: string) => `splitclub:bill:${(code || "").trim().toUpperCase()}`;
 const nameKey = (code: string) => `splitclub:name:${(code || "").trim().toUpperCase()}`;
@@ -184,10 +185,10 @@ export function calculateTableBreakdown(bill: Bill): TableBreakdown {
   let taxAmount = 0;
   if (bill.taxAmount !== undefined && bill.taxAmount !== null) {
     taxAmount = bill.taxAmount;
-  } else if (bill.taxRate !== undefined && bill.taxRate !== null) {
+  } else if (bill.taxRate !== undefined && bill.taxRate !== null && bill.taxRate > 0) {
     taxAmount = foodSubtotal * (bill.taxRate / 100);
   } else {
-    taxAmount = foodSubtotal * GST_RATE;
+    taxAmount = 0;
   }
 
   const serviceCharge = bill.serviceCharge || 0;

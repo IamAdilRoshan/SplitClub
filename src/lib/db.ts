@@ -47,6 +47,7 @@ function decodeItemTitle(rawTitle: string): { name: string; portions: number; wh
  */
 function encodeRestaurantMeta(bill: Bill): string {
   const meta: Record<string, unknown> = {};
+  if (bill.status !== undefined) meta["status"] = bill.status;
   if (bill.taxAmount !== undefined) meta["taxAmount"] = bill.taxAmount;
   if (bill.taxRate !== undefined) meta["taxRate"] = bill.taxRate;
   if (bill.serviceCharge !== undefined) meta["serviceCharge"] = bill.serviceCharge;
@@ -62,6 +63,7 @@ function encodeRestaurantMeta(bill: Bill): string {
  */
 function decodeRestaurantMeta(raw: string): {
   restaurant: string;
+  status?: "active" | "closed" | undefined;
   taxAmount?: number | undefined;
   taxRate?: number | undefined;
   serviceCharge?: number | undefined;
@@ -76,6 +78,7 @@ function decodeRestaurantMeta(raw: string): {
     const meta = JSON.parse(raw.substring(idx + 7)) as Record<string, unknown>;
     return {
       restaurant: restaurantName,
+      status: typeof meta["status"] === "string" ? (meta["status"] as "active" | "closed") : undefined,
       taxAmount: typeof meta["taxAmount"] === "number" ? meta["taxAmount"] : undefined,
       taxRate: typeof meta["taxRate"] === "number" ? meta["taxRate"] : undefined,
       serviceCharge: typeof meta["serviceCharge"] === "number" ? meta["serviceCharge"] : undefined,
@@ -251,6 +254,7 @@ export async function fetchBillFromSupabase(code: string): Promise<Bill | null> 
       hostName: billData.host_name || undefined,
       items,
       createdAt: billData.created_at ? new Date(billData.created_at).getTime() : Date.now(),
+      status: meta.status,
       taxAmount: meta.taxAmount,
       taxRate: meta.taxRate,
       serviceCharge: meta.serviceCharge,

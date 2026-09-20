@@ -66,7 +66,8 @@ function CreateBill() {
   const [wholeTable, setWholeTable] = useState(false);
   const [error, setError] = useState("");
 
-  const [taxRateInput, setTaxRateInput] = useState("5");
+  const [includeTax, setIncludeTax] = useState(false);
+  const [taxRateInput, setTaxRateInput] = useState("0");
   const [serviceChargeInput, setServiceChargeInput] = useState("");
 
   useEffect(() => {
@@ -117,7 +118,7 @@ function CreateBill() {
     }
     setSaving(true);
     const code = makeRoomCode().toUpperCase();
-    const taxNum = Number(taxRateInput);
+    const taxNum = includeTax ? Number(taxRateInput) : 0;
     const scNum = Number(serviceChargeInput);
 
     const newBill: Bill = {
@@ -127,7 +128,7 @@ function CreateBill() {
       hostName: hostName.trim() || undefined,
       items,
       createdAt: Date.now(),
-      taxRate: !isNaN(taxNum) && taxNum >= 0 ? taxNum : 5,
+      taxRate: !isNaN(taxNum) && taxNum >= 0 ? taxNum : 0,
       serviceCharge: !isNaN(scNum) && scNum > 0 ? scNum : undefined,
     };
 
@@ -200,25 +201,46 @@ function CreateBill() {
           />
         </Field>
 
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="GST / Tax (%)">
-            <input
-              value={taxRateInput}
-              onChange={(e) => setTaxRateInput(e.target.value.replace(/[^\d.]/g, ""))}
-              inputMode="decimal"
-              placeholder="5"
-              className="input-base"
-            />
-          </Field>
-          <Field label="Service Charge / Tip (₹)">
-            <input
-              value={serviceChargeInput}
-              onChange={(e) => setServiceChargeInput(e.target.value.replace(/[^\d.]/g, ""))}
-              inputMode="decimal"
-              placeholder="0"
-              className="input-base"
-            />
-          </Field>
+        <div className="space-y-3 rounded-xl border border-border p-3.5 bg-background/50">
+          <div className="flex items-center justify-between">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeTax}
+                onChange={(e) => setIncludeTax(e.target.checked)}
+                className="h-4 w-4 rounded border-border accent-[var(--neon)]"
+              />
+              <span className="text-sm font-semibold">Include Tax / GST</span>
+            </label>
+            <span className="text-xs text-muted-foreground">
+              {includeTax ? `${taxRateInput || 0}% Tax applied` : "No Tax (₹0)"}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="GST / Tax (%)">
+              <input
+                value={taxRateInput}
+                onChange={(e) => {
+                  setTaxRateInput(e.target.value.replace(/[^\d.]/g, ""));
+                  if (!includeTax) setIncludeTax(true);
+                }}
+                disabled={!includeTax}
+                inputMode="decimal"
+                placeholder="0"
+                className="input-base disabled:opacity-40"
+              />
+            </Field>
+            <Field label="Service Charge / Tip (₹)">
+              <input
+                value={serviceChargeInput}
+                onChange={(e) => setServiceChargeInput(e.target.value.replace(/[^\d.]/g, ""))}
+                inputMode="decimal"
+                placeholder="0"
+                className="input-base"
+              />
+            </Field>
+          </div>
         </div>
 
         <ReceiptScanner
@@ -228,7 +250,16 @@ function CreateBill() {
           }}
           onDetectTax={(extracted) => {
             if (extracted.restaurantName) setRestaurant(extracted.restaurantName);
-            if (typeof extracted.gstPercent === "number") setTaxRateInput(String(extracted.gstPercent));
+            if (extracted.includeTax !== undefined) {
+              setIncludeTax(extracted.includeTax);
+              setTaxRateInput(String(extracted.gstPercent || 0));
+            } else if (typeof extracted.gstPercent === "number" && extracted.gstPercent > 0) {
+              setTaxRateInput(String(extracted.gstPercent));
+              setIncludeTax(true);
+            } else {
+              setIncludeTax(false);
+              setTaxRateInput("0");
+            }
             if (extracted.serviceCharge > 0) setServiceChargeInput(String(extracted.serviceCharge));
           }}
         />
@@ -357,8 +388,8 @@ function CreateBill() {
                 <span className="font-semibold text-foreground">{inr(total)}</span>
               </div>
               <div className="glass-card p-2 border-neon/30">
-                <span className="text-muted-foreground block text-[10px]">GST / TAX ({taxRateInput || "5"}%)</span>
-                <span className="font-semibold text-neon">{inr(total * ((Number(taxRateInput) || 5) / 100))}</span>
+                <span className="text-muted-foreground block text-[10px]">GST / TAX ({includeTax ? taxRateInput || "0" : "0"}%)</span>
+                <span className="font-semibold text-neon">{inr(includeTax ? total * ((Number(taxRateInput) || 0) / 100) : 0)}</span>
               </div>
               <div className="glass-card p-2">
                 <span className="text-muted-foreground block text-[10px]">SERVICE CHARGE</span>
@@ -367,7 +398,7 @@ function CreateBill() {
               <div className="glass-card p-2 border-neon/50 bg-neon/10">
                 <span className="text-muted-foreground block text-[10px]">ESTIMATED GRAND TOTAL</span>
                 <span className="font-bold text-neon text-sm">
-                  {inr(total + total * ((Number(taxRateInput) || 5) / 100) + (Number(serviceChargeInput) || 0))}
+                  {inr(total + (includeTax ? total * ((Number(taxRateInput) || 0) / 100) : 0) + (Number(serviceChargeInput) || 0))}
                 </span>
               </div>
             </div>

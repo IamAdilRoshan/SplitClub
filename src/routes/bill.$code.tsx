@@ -31,11 +31,12 @@ import {
   inr,
   loadBill,
   participants,
+  saveBill,
   setGuestName,
   type Bill,
 } from "@/lib/splitclub";
 import { usePartySync } from "@/hooks/use-party-sync";
-import { fetchBillFromSupabase, togglePaidStatusInSupabase, deleteBillFromSupabase } from "@/lib/db";
+import { fetchBillFromSupabase, togglePaidStatusInSupabase, deleteBillFromSupabase, saveBillToSupabase } from "@/lib/db";
 import { fireConfetti } from "@/lib/confetti";
 
 export const Route = createFileRoute("/bill/$code")({
@@ -96,10 +97,21 @@ function BillView() {
   const {
     presenceUsers,
     isDeleted,
+    isClosed,
     toggleClaimItem,
     toggleLock: syncToggleLock,
     broadcastFullBill,
   } = usePartySync(code, bill, setBill, me, (msg) => toast.info(msg, { duration: 3000 }));
+
+  const handleCloseRoom = async () => {
+    if (!bill) return;
+    const updated: Bill = { ...bill, status: "closed" };
+    setBill(updated);
+    saveBill(updated);
+    await saveBillToSupabase(updated);
+    broadcastFullBill(updated);
+    toast.success("Split session closed. Bill retained in your finance history.");
+  };
 
   // Confetti celebration when guest payment status is marked paid
   const prevPaidRef = useState<{ [key: string]: boolean }>({})[0];
@@ -247,17 +259,30 @@ function BillView() {
           <h1 className="text-3xl font-bold">{bill.restaurant}</h1>
           <div className="flex items-center gap-2">
             {isHost && (
-              <button
-                onClick={() => setShowDeleteModal(true)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-danger/40 bg-danger/10 text-danger hover:bg-danger/20 transition"
-                title="Delete Bill Room"
-                aria-label="Delete Bill Room"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                {bill.status !== "closed" && (
+                  <button
+                    type="button"
+                    onClick={handleCloseRoom}
+                    className="flex items-center gap-1.5 rounded-lg border border-neon/40 bg-neon/10 px-2.5 py-1 text-xs font-semibold text-neon hover:bg-neon/20 transition"
+                    title="Close Split Session (Keeps Finance History)"
+                  >
+                    <Lock className="h-3.5 w-3.5" /> Close Room
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteModal(true)}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-danger/40 bg-danger/10 text-danger hover:bg-danger/20 transition"
+                  title="Delete from History"
+                  aria-label="Delete from History"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             )}
             <span className="inline-flex items-center gap-1.5 rounded-full border border-neon/40 bg-neon/10 px-3 py-1 text-xs font-semibold text-neon">
-              <Radio className="h-3 w-3 animate-pulse" /> Realtime Party
+              <Radio className="h-3 w-3 animate-pulse" /> {bill.status === "closed" ? "Closed Room" : "Realtime Party"}
             </span>
           </div>
         </div>
@@ -776,17 +801,17 @@ function BillView() {
         </div>
       )}
 
-      {/* Realtime Deletion Overlay Modal (when Host deletes room remotely) */}
-      {isDeleted && (
+      {/* Realtime Deletion / Session Closed Overlay Modal */}
+      {(isClosed || isDeleted) && (!isHost || isDeleted) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 p-4 backdrop-blur-md">
-          <div className="glass-card max-w-sm space-y-4 rounded-2xl border border-danger/40 p-6 text-center shadow-2xl animate-in fade-in zoom-in-95">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/30">
-              <X className="h-6 w-6" />
+          <div className="glass-card max-w-sm space-y-4 rounded-2xl border border-neon/40 p-6 text-center shadow-2xl animate-in fade-in zoom-in-95">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-neon/10 text-neon border border-neon/30">
+              <Lock className="h-6 w-6" />
             </div>
             <div className="space-y-1">
-              <h2 className="text-xl font-bold text-foreground">Bill Session Closed</h2>
+              <h2 className="text-xl font-bold text-foreground">The host has closed this split session</h2>
               <p className="text-xs text-muted-foreground">
-                This bill session has been closed or deleted by the host.
+                This table bill session has ended. You can view your settled breakdown or return home.
               </p>
             </div>
             <Link

@@ -511,6 +511,16 @@ function Home() {
                   </button>
 
                   <div className="flex items-center gap-2">
+                    {b.status === "closed" ? (
+                      <span className="rounded-full bg-muted border border-border px-2 py-0.5 text-[9px] font-semibold text-muted-foreground">
+                        Closed
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-neon/10 border border-neon/30 px-2 py-0.5 text-[9px] font-semibold text-neon">
+                        Active
+                      </span>
+                    )}
+
                     {isHost && (
                       <span className="rounded-full bg-neon/10 border border-neon/30 px-2 py-0.5 text-[9px] font-semibold text-neon">
                         Host
@@ -521,8 +531,8 @@ function Home() {
                       type="button"
                       onClick={() => setDeleteCode(b.code)}
                       className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:border-danger/40 hover:bg-danger/10 hover:text-danger transition"
-                      title="Delete Bill"
-                      aria-label="Delete Bill"
+                      title="Delete from History"
+                      aria-label="Delete from History"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
