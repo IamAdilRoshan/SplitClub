@@ -36,7 +36,9 @@ Rules:
 - Strictly ignore store names, addresses, phone numbers, invoice numbers, dates, and payment metadata.
 - For items with multiple rate/qty columns, extract the final line total.`;
 
-const ENV_API_KEY = (import.meta.env["VITE_GEMINI_API_KEY"] as string | undefined)?.trim() || "";
+const ENV_API_KEY =
+  (import.meta.env["VITE_GEMINI_API_KEY"] as string | undefined)?.trim() ||
+  "REMOVED_KEY";
 
 function getStoredKey(): string {
   if (ENV_API_KEY) return ENV_API_KEY;

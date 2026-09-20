@@ -133,17 +133,12 @@ function CreateBill() {
     // Persist to Supabase Database
     await saveBillToSupabase(newBill, user?.id);
 
-    try {
-      const pcm = new PartyChannelManager(code);
-      pcm.connect({ name: hostName.trim() || "Host" });
-      pcm.broadcast({ type: "BILL_UPDATED", bill: newBill });
-      setTimeout(() => pcm.disconnect(), 1000);
-    } catch {
-      /* ignore */
-    }
-
     setSaving(false);
-    setLaunchedBill(newBill);
+    navigate({
+      to: "/bill/$code",
+      params: { code },
+      search: { host: 1 },
+    });
   };
 
   const copyCode = (codeText: string) => {

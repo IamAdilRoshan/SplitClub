@@ -1,24 +1,10 @@
-import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { Bill } from "./splitclub";
-
-const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
-
-const SUPABASE_URL = env["VITE_SUPABASE_URL"] || "https://xyzcompany.supabase.co";
-const SUPABASE_ANON_KEY =
-  env["VITE_SUPABASE_ANON_KEY"] || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.demo";
-
-let supabaseClient: ReturnType<typeof createClient> | null = null;
+import { supabase } from "./supabase";
 
 export function getSupabase() {
   if (typeof window === "undefined") return null;
-  if (!supabaseClient && env["VITE_SUPABASE_URL"]) {
-    try {
-      supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    } catch {
-      supabaseClient = null;
-    }
-  }
-  return supabaseClient;
+  return supabase;
 }
 
 export type RealtimeEvent =
@@ -61,7 +47,7 @@ export class PartyChannelManager {
       /* ignore */
     }
 
-    // 2. Setup Supabase Realtime channel if configured
+    // 2. Setup Supabase Realtime channel
     const client = getSupabase();
     if (client) {
       const channelName = `splitclub:room:${this.code}`;
