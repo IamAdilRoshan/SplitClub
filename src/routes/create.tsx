@@ -239,7 +239,11 @@ function CreateBill() {
               <div>
                 <p className="font-medium">{item.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {item.portions === 1 ? "Whole dish" : `${item.portions} shareable portions`}
+                  {item.wholeTable
+                    ? "Split across the whole table"
+                    : item.portions === 1
+                      ? "Whole dish"
+                      : `${item.portions} shareable portions`}
                 </p>
               </div>
               <div className="flex items-center gap-3">
