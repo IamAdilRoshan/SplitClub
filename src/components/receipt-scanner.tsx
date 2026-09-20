@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
-import Tesseract from "tesseract.js";
-import { Camera, Loader2, ScanLine, Check, X, Pencil, Users, Plus, FileText } from "lucide-react";
+import { Camera, Loader2, ScanLine, Check, X, Pencil, Users, Plus, KeyRound } from "lucide-react";
 import { inr, type Dish } from "@/lib/splitclub";
 
 type ParsedItem = {
@@ -11,111 +10,43 @@ type ParsedItem = {
   wholeTable: boolean;
 };
 
+type GeminiReceipt = {
+  restaurant_name: string | null;
+  items: { name: string; price: number }[];
+  gst_percent: number | null;
+  grand_total: number | null;
+};
+
 const MAX_WIDTH = 1200;
-const JPEG_QUALITY = 0.7;
+const JPEG_QUALITY = 0.8;
+const API_KEY_STORAGE = "splitclub_gemini_key";
+const MODEL = "gemini-2.5-flash";
 
-const SKIP_KEYWORDS = [
-  "gst",
-  "cgst",
-  "sgst",
-  "igst",
-  "tax",
-  "vat",
-  "service charge",
-  "service",
-  "total",
-  "subtotal",
-  "sub total",
-  "grand total",
-  "amount",
-  "balance",
-  "cash",
-  "change",
-  "round",
-  "invoice",
-  "bill no",
-  "table",
-  "gstin",
-  "phone",
-  "thank",
-  "qty",
-  "rate",
-  "discount",
-];
+const SYSTEM_PROMPT = `You are a receipt parsing engine. Analyze this image and extract the bill line items into raw JSON with NO markdown formatting:
+{
+  "restaurant_name": "string or null",
+  "items": [
+    { "name": "Item name", "price": 0.00 }
+  ],
+  "gst_percent": 5.0,
+  "grand_total": 0.00
+}
+Rules:
+- Only include actual dishes, drinks, or retail items.
+- Strictly ignore store names, addresses, phone numbers, invoice numbers, dates, and payment metadata.
+- For items with multiple rate/qty columns, extract the final line total.`;
 
-const TAX_KEYWORDS = ["gst", "cgst", "sgst", "igst", "tax", "vat"];
+const ENV_API_KEY =
+  (import.meta.env["VITE_GEMINI_API_KEY"] as string | undefined)?.trim() || "";
 
-/** Pull a trailing price off a receipt line, e.g. "Paneer Tikka  ₹280.00" -> {name, price}. */
-function parseLine(raw: string): { name: string; price: number } | null {
-  const line = raw.replace(/\s+/g, " ").trim();
-  if (!line) return null;
-
-  // Match the last number on the line (allows ₹, Rs, commas, decimals).
-  const priceMatch = line.match(/(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s*$/i);
-  if (!priceMatch) return null;
-
-  const price = Number((priceMatch[1] ?? "").replace(/,/g, ""));
-  if (!price || price <= 0) return null;
-
-  let name = line.slice(0, priceMatch.index ?? 0).trim();
-  // Strip leading quantities like "2 x", "2x", "1.", bullets, item numbers.
-  name = name
-    .replace(/^\d+\s*[xX×*]\s*/, "")
-    .replace(/^\d+[).\-]\s*/, "")
-    .replace(/[₹|:*\-.\s]+$/, "")
-    .replace(/^[₹|:*\-.\s]+/, "")
-    .trim();
-
-  if (name.length < 2) return null;
-  // Reject lines that are basically just numbers/codes.
-  if (!/[a-zA-Z]/.test(name)) return null;
-
-  return { name, price };
+function getStoredKey(): string {
+  if (ENV_API_KEY) return ENV_API_KEY;
+  if (typeof window === "undefined") return "";
+  return window.localStorage.getItem(API_KEY_STORAGE)?.trim() || "";
 }
 
-function extractItems(text: string): {
-  items: ParsedItem[];
-  taxTotal: number;
-  leftover: string[];
-} {
-  const lines = text.split(/\r?\n/);
-  const items: ParsedItem[] = [];
-  const leftover: string[] = [];
-  let taxTotal = 0;
-
-  for (const rawLine of lines) {
-    const line = rawLine.replace(/\s+/g, " ").trim();
-    if (!line) continue;
-
-    const lower = line.toLowerCase();
-    const parsed = parseLine(line);
-
-    if (TAX_KEYWORDS.some((k) => lower.includes(k)) && parsed) {
-      taxTotal += parsed.price;
-      continue;
-    }
-    if (SKIP_KEYWORDS.some((k) => lower.includes(k))) continue;
-
-    if (!parsed) {
-      // Keep lines with letters around so the user can add them manually.
-      if (/[a-zA-Z]{2,}/.test(line)) leftover.push(line);
-      continue;
-    }
-
-    items.push({
-      id: crypto.randomUUID(),
-      name: parsed.name,
-      price: parsed.price,
-      portions: 1,
-      wholeTable: false,
-    });
-  }
-
-  return { items, taxTotal, leftover };
-}
-
-/** Downscale + compress on a hidden canvas to avoid mobile memory crashes. */
-function compressImage(file: File): Promise<string> {
+/** Downscale + compress on a hidden canvas, return { dataUrl, base64, mimeType }. */
+function compressImage(file: File): Promise<{ base64: string; mimeType: string }> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -135,7 +66,8 @@ function compressImage(file: File): Promise<string> {
         return;
       }
       ctx.drawImage(img, 0, 0, width, height);
-      resolve(canvas.toDataURL("image/jpeg", JPEG_QUALITY));
+      const dataUrl = canvas.toDataURL("image/jpeg", JPEG_QUALITY);
+      resolve({ base64: dataUrl.split(",")[1] ?? "", mimeType: "image/jpeg" });
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
@@ -143,6 +75,69 @@ function compressImage(file: File): Promise<string> {
     };
     img.src = url;
   });
+}
+
+/** Extract the first JSON object from a possibly noisy model response. */
+function extractJson(text: string): GeminiReceipt {
+  let cleaned = text.trim();
+  // Strip markdown fences if the model added them despite instructions.
+  cleaned = cleaned.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1) throw new Error("Couldn't read the receipt. Try a clearer photo.");
+  const slice = cleaned.slice(start, end + 1);
+  return JSON.parse(slice) as GeminiReceipt;
+}
+
+async function callGemini(
+  apiKey: string,
+  base64: string,
+  mimeType: string,
+): Promise<GeminiReceipt> {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(
+    apiKey,
+  )}`;
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: SYSTEM_PROMPT },
+            { inline_data: { mime_type: mimeType, data: base64 } },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0,
+        responseMimeType: "application/json",
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    let detail = "";
+    try {
+      const errJson = await res.json();
+      detail = errJson?.error?.message ?? "";
+    } catch {
+      /* ignore */
+    }
+    if (res.status === 400 || res.status === 403) {
+      throw new Error(detail || "Invalid Gemini API key. Update it and try again.");
+    }
+    throw new Error(detail || `Gemini request failed (${res.status}).`);
+  }
+
+  const json = await res.json();
+  const text: string | undefined =
+    json?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ??
+    undefined;
+  if (!text) throw new Error("Gemini returned no text. Try another photo.");
+  return extractJson(text);
 }
 
 export function ReceiptScanner({
@@ -153,54 +148,88 @@ export function ReceiptScanner({
   onDetectTax?: (amount: number) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const pendingFileRef = useRef<File | null>(null);
   const [scanning, setScanning] = useState(false);
   const [status, setStatus] = useState("");
-  const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
   const [review, setReview] = useState<ParsedItem[] | null>(null);
-  const [leftover, setLeftover] = useState<string[]>([]);
-  const [partial, setPartial] = useState(false);
-  const [taxTotal, setTaxTotal] = useState(0);
+  const [restaurant, setRestaurant] = useState<string | null>(null);
+  const [gstPercent, setGstPercent] = useState<number | null>(null);
+  const [grandTotal, setGrandTotal] = useState<number | null>(null);
 
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // allow re-selecting the same file
-    if (!file) return;
+  const [showKeyModal, setShowKeyModal] = useState(false);
+  const [keyInput, setKeyInput] = useState("");
+  const hasEnvKey = Boolean(ENV_API_KEY);
 
+  const runScan = async (file: File, apiKey: string) => {
     setError("");
-    setProgress(0);
     setScanning(true);
     try {
       setStatus("Compressing image…");
-      const dataUrl = await compressImage(file);
+      const { base64, mimeType } = await compressImage(file);
 
-      setStatus("Reading receipt text…");
-      const { data } = await Tesseract.recognize(dataUrl, "eng", {
-        logger: (m) => {
-          if (m.status === "recognizing text") setProgress(m.progress);
-        },
-      });
+      setStatus("Reading receipt with Gemini…");
+      const data = await callGemini(apiKey, base64, mimeType);
 
       setStatus("Extracting items…");
-      const text = data.text ?? "";
-      const { items, taxTotal: tax, leftover: extra } = extractItems(text);
+      const items: ParsedItem[] = (data.items ?? [])
+        .filter((it) => it && it.name && String(it.name).trim())
+        .map((it) => ({
+          id: crypto.randomUUID(),
+          name: String(it.name).trim(),
+          price: Number(it.price) || 0,
+          portions: 1,
+          wholeTable: false,
+        }));
 
-      // Resilient: never hard-fail if we got any text at all.
-      if (items.length === 0 && extra.length === 0) {
-        throw new Error("No text found. Try a clearer, well-lit photo.");
+      if (items.length === 0) {
+        throw new Error("No items detected. Try a clearer, well-lit photo of the itemized bill.");
       }
 
-      setTaxTotal(tax);
-      setLeftover(extra);
-      setPartial(items.length === 0 || extra.length > 0);
+      setRestaurant(data.restaurant_name?.trim() || null);
+      setGstPercent(typeof data.gst_percent === "number" ? data.gst_percent : null);
+      setGrandTotal(typeof data.grand_total === "number" ? data.grand_total : null);
       setReview(items);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong scanning the receipt.");
     } finally {
       setScanning(false);
       setStatus("");
-      setProgress(0);
     }
+  };
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-selecting the same file
+    if (!file) return;
+
+    const apiKey = getStoredKey();
+    if (!apiKey) {
+      pendingFileRef.current = file;
+      setShowKeyModal(true);
+      return;
+    }
+    await runScan(file, apiKey);
+  };
+
+  const saveKeyAndScan = async () => {
+    const key = keyInput.trim();
+    if (!key) return;
+    window.localStorage.setItem(API_KEY_STORAGE, key);
+    setShowKeyModal(false);
+    setKeyInput("");
+    const file = pendingFileRef.current;
+    pendingFileRef.current = null;
+    if (file) await runScan(file, key);
+  };
+
+  const openScanner = () => {
+    if (!getStoredKey()) {
+      pendingFileRef.current = null;
+      setShowKeyModal(true);
+      return;
+    }
+    fileRef.current?.click();
   };
 
   const updateItem = (id: string, patch: Partial<ParsedItem>) =>
@@ -208,26 +237,17 @@ export function ReceiptScanner({
 
   const removeItem = (id: string) => setReview((prev) => prev?.filter((it) => it.id !== id) ?? prev);
 
-  const addFromRaw = (line: string) => {
-    const parsedName = line.replace(/\s+/g, " ").trim();
+  const addBlank = () =>
     setReview((prev) => [
       ...(prev ?? []),
-      {
-        id: crypto.randomUUID(),
-        name: parsedName,
-        price: 0,
-        portions: 1,
-        wholeTable: false,
-      },
+      { id: crypto.randomUUID(), name: "", price: 0, portions: 1, wholeTable: false },
     ]);
-    setLeftover((prev) => prev.filter((l) => l !== line));
-  };
 
   const closeReview = () => {
     setReview(null);
-    setLeftover([]);
-    setPartial(false);
-    setTaxTotal(0);
+    setRestaurant(null);
+    setGstPercent(null);
+    setGrandTotal(null);
   };
 
   const confirm = () => {
@@ -246,7 +266,10 @@ export function ReceiptScanner({
         };
       });
     onAddItems(dishes);
-    if (taxTotal > 0) onDetectTax?.(taxTotal);
+    if (gstPercent && gstPercent > 0) {
+      const base = dishes.reduce((sum, d) => sum + d.price, 0);
+      onDetectTax?.(Math.round(base * (gstPercent / 100) * 100) / 100);
+    }
     closeReview();
   };
 
@@ -272,12 +295,7 @@ export function ReceiptScanner({
           <div className="relative flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-neon" />
             <div className="flex-1 space-y-2">
-              <p className="text-sm font-medium text-foreground">
-                {status || "Scanning receipt…"}
-                {status === "Reading receipt text…" && progress > 0
-                  ? ` ${Math.round(progress * 100)}%`
-                  : ""}
-              </p>
+              <p className="text-sm font-medium text-foreground">{status || "Scanning receipt…"}</p>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-3/4 animate-pulse rounded bg-muted" />
                 <div className="h-2.5 w-1/2 animate-pulse rounded bg-muted" />
@@ -287,17 +305,90 @@ export function ReceiptScanner({
           </div>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border py-3 text-sm text-muted-foreground transition hover:border-neon/50 hover:text-foreground"
-        >
-          <Camera className="h-4 w-4 text-neon" /> Snap Receipt
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={openScanner}
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-border py-3 text-sm text-muted-foreground transition hover:border-neon/50 hover:text-foreground"
+          >
+            <Camera className="h-4 w-4 text-neon" /> Snap Receipt
+          </button>
+          {!hasEnvKey && (
+            <button
+              type="button"
+              onClick={() => {
+                setKeyInput(getStoredKey());
+                pendingFileRef.current = null;
+                setShowKeyModal(true);
+              }}
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-border text-muted-foreground transition hover:border-neon/50 hover:text-foreground"
+              aria-label="Gemini API key settings"
+              title="Gemini API key"
+            >
+              <KeyRound className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       )}
 
       {error && (
         <p className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>
+      )}
+
+      {showKeyModal && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="glass-card w-full max-w-md rounded-t-2xl p-5 sm:rounded-2xl">
+            <header className="mb-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-5 w-5 text-neon" />
+                <h3 className="font-semibold">Gemini API key</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowKeyModal(false);
+                  setKeyInput("");
+                }}
+                className="text-muted-foreground transition hover:text-foreground"
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </header>
+            <p className="mb-3 text-xs text-muted-foreground">
+              Paste your Google Gemini API key to scan receipts. It&apos;s stored only in this
+              browser (localStorage) and used to call the Gemini vision API directly.
+            </p>
+            <input
+              value={keyInput}
+              onChange={(e) => setKeyInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) saveKeyAndScan();
+              }}
+              type="password"
+              placeholder="AIza…"
+              className="input-base w-full"
+              aria-label="Gemini API key"
+              autoFocus
+            />
+            <a
+              href="https://aistudio.google.com/app/apikey"
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2 inline-block text-xs text-neon hover:underline"
+            >
+              Get a free key from Google AI Studio →
+            </a>
+            <button
+              type="button"
+              onClick={saveKeyAndScan}
+              disabled={!keyInput.trim()}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-neon py-3 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110 disabled:opacity-40"
+            >
+              <Check className="h-4 w-4" /> Save & scan
+            </button>
+          </div>
+        </div>
       )}
 
       {review && (
@@ -309,7 +400,7 @@ export function ReceiptScanner({
                 <div>
                   <h3 className="font-semibold leading-tight">Review scanned items</h3>
                   <p className="text-xs text-muted-foreground">
-                    Fix names or split a dish before adding to the bill.
+                    {restaurant ? `${restaurant} · ` : ""}Fix names or split a dish before adding.
                   </p>
                 </div>
               </div>
@@ -324,15 +415,9 @@ export function ReceiptScanner({
             </header>
 
             <div className="flex-1 space-y-3 overflow-y-auto p-5">
-              {partial && (
-                <p className="rounded-xl border border-neon/30 bg-neon/10 px-4 py-3 text-xs text-foreground">
-                  Couldn&apos;t detect all lines cleanly. Here is the raw text — tap to add manually.
-                </p>
-              )}
-
-              {review.length === 0 && leftover.length === 0 && (
+              {review.length === 0 && (
                 <p className="py-6 text-center text-sm text-muted-foreground">
-                  No items left. Close and try another photo.
+                  No items left. Add one below or close and try another photo.
                 </p>
               )}
 
@@ -344,6 +429,7 @@ export function ReceiptScanner({
                       <input
                         value={it.name}
                         onChange={(e) => updateItem(it.id, { name: e.target.value })}
+                        placeholder="Item name"
                         className="input-base pl-8"
                         aria-label="Dish name"
                       />
@@ -397,33 +483,21 @@ export function ReceiptScanner({
                 </div>
               ))}
 
-              {leftover.length > 0 && (
-                <div className="space-y-2 rounded-xl border border-dashed border-border p-3">
-                  <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                    <FileText className="h-3.5 w-3.5 text-neon" /> Raw text — tap a line to add
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    {leftover.map((line, i) => (
-                      <button
-                        key={`${line}-${i}`}
-                        type="button"
-                        onClick={() => addFromRaw(line)}
-                        className="group flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-left text-sm text-muted-foreground transition hover:border-neon/50 hover:text-foreground"
-                      >
-                        <span className="truncate">{line}</span>
-                        <Plus className="h-4 w-4 shrink-0 text-neon opacity-60 transition group-hover:opacity-100" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={addBlank}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border py-2.5 text-sm text-muted-foreground transition hover:border-neon/50 hover:text-foreground"
+              >
+                <Plus className="h-4 w-4 text-neon" /> Add item manually
+              </button>
             </div>
 
             <footer className="space-y-3 border-t border-border p-5">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">
                   {readyCount} item{readyCount === 1 ? "" : "s"} ready
-                  {taxTotal > 0 ? ` · tax detected ${inr(taxTotal)}` : ""}
+                  {gstPercent ? ` · GST ${gstPercent}%` : ""}
+                  {grandTotal ? ` · bill total ${inr(grandTotal)}` : ""}
                 </span>
                 <span className="font-semibold">{inr(reviewTotal)}</span>
               </div>
