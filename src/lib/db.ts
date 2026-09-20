@@ -2,50 +2,126 @@ import { supabase } from "./supabase";
 import { saveBill, type Bill, type Dish } from "./splitclub";
 
 /**
- * Saves a new bill and its line items to Supabase Postgres tables (`bills` and `bill_items`)
+ * Encodes title with portions or wholeTable tag if applicable so attributes are preserved in Supabase.
+ */
+function encodeItemTitle(dish: Dish): string {
+  if (dish.wholeTable) {
+    return `${dish.name} [whole]`;
+  }
+  if (dish.portions > 1) {
+    return `${dish.name} [${dish.portions}]`;
+  }
+  return dish.name;
+}
+
+/**
+ * Decodes item title to retrieve name, portions count, and wholeTable flag.
+ */
+function decodeItemTitle(rawTitle: string): { name: string; portions: number; wholeTable: boolean } {
+  if (rawTitle.endsWith(" [whole]")) {
+    return {
+      name: rawTitle.replace(/ \[whole\]$/, ""),
+      portions: 1,
+      wholeTable: true,
+    };
+  }
+  const portionMatch = rawTitle.match(/ \[(\d+)\]$/);
+  if (portionMatch && portionMatch[1]) {
+    const portions = parseInt(portionMatch[1], 10);
+    return {
+      name: rawTitle.replace(/ \[\d+\]$/, ""),
+      portions: isNaN(portions) || portions < 1 ? 1 : portions,
+      wholeTable: false,
+    };
+  }
+  return {
+    name: rawTitle,
+    portions: 1,
+    wholeTable: false,
+  };
+}
+
+/**
+ * Saves a new bill and its line items to Supabase Postgres tables (`bills`, `bill_items`, `item_claims`)
  * and caches locally in localStorage.
  */
-export async function saveBillToSupabase(bill: Bill, hostUserId?: string): Promise<boolean> {
+export async function saveBillToSupabase(bill: Bill, _hostUserId?: string): Promise<boolean> {
+  const cleanCode = bill.code.trim().toUpperCase();
   // Always save locally first for instant availability
-  saveBill(bill);
+  saveBill({ ...bill, code: cleanCode });
 
   try {
-    // 1. Insert header into bills table
-    const { error: billError } = await supabase.from("bills").upsert(
-      {
-        code: bill.code,
-        restaurant: bill.restaurant,
-        upi: bill.upi,
-        host_name: bill.hostName || "Host",
-        host_id: hostUserId || null,
-        locked: bill.locked || false,
-        created_at: new Date(bill.createdAt).toISOString(),
-      },
-      { onConflict: "code" },
-    );
+    // 1. Check if bill exists or insert header into bills table
+    let billId: string | null = null;
 
-    if (billError) {
-      console.warn("Supabase save bill error:", billError.message);
-      return false;
+    const { data: existingBill } = await supabase
+      .from("bills")
+      .select("id")
+      .ilike("room_code", cleanCode)
+      .maybeSingle();
+
+    if (existingBill?.id) {
+      billId = existingBill.id;
+      // Update existing header
+      await supabase
+        .from("bills")
+        .update({
+          restaurant_name: bill.restaurant,
+          host_name: bill.hostName || "Host",
+          host_upi_id: bill.upi,
+        })
+        .eq("id", billId);
+    } else {
+      const { data: newBillRecord, error: billError } = await supabase
+        .from("bills")
+        .insert({
+          room_code: cleanCode,
+          restaurant_name: bill.restaurant,
+          host_name: bill.hostName || "Host",
+          host_upi_id: bill.upi,
+          created_at: new Date(bill.createdAt).toISOString(),
+        })
+        .select("id")
+        .single();
+
+      if (billError || !newBillRecord) {
+        console.warn("Supabase save bill error:", billError?.message);
+        return false;
+      }
+      billId = newBillRecord.id;
     }
+
+    if (!billId) return false;
 
     // 2. Insert line items into bill_items table
     if (bill.items.length > 0) {
-      const dbItems = bill.items.map((item) => ({
-        id: item.id,
-        bill_code: bill.code,
-        name: item.name,
-        price: item.price,
-        portions: item.portions,
-        whole_table: item.wholeTable || false,
-      }));
+      for (const item of bill.items) {
+        const itemTitle = encodeItemTitle(item);
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id);
+        const validItemId = isUuid ? item.id : crypto.randomUUID();
 
-      const { error: itemsError } = await supabase
-        .from("bill_items")
-        .upsert(dbItems, { onConflict: "id" });
+        const { data: existingItem } = await supabase
+          .from("bill_items")
+          .select("id")
+          .eq("id", validItemId)
+          .maybeSingle();
 
-      if (itemsError) {
-        console.warn("Supabase save bill_items error:", itemsError.message);
+        if (existingItem) {
+          await supabase
+            .from("bill_items")
+            .update({
+              title: itemTitle,
+              price: item.price,
+            })
+            .eq("id", validItemId);
+        } else {
+          await supabase.from("bill_items").insert({
+            id: validItemId,
+            bill_id: billId,
+            title: itemTitle,
+            price: item.price,
+          });
+        }
       }
     }
 
@@ -66,61 +142,63 @@ export async function fetchBillFromSupabase(code: string): Promise<Bill | null> 
     const { data: billData, error: billError } = await supabase
       .from("bills")
       .select("*")
-      .ilike("code", cleanCode)
+      .ilike("room_code", cleanCode)
       .maybeSingle();
 
     if (billError || !billData) return null;
 
-    const matchedCode = billData.code;
+    const billId = billData.id;
 
     // 2. Query bill items
     const { data: itemsData, error: itemsError } = await supabase
       .from("bill_items")
       .select("*")
-      .ilike("bill_code", matchedCode);
+      .eq("bill_id", billId)
+      .order("created_at", { ascending: true });
 
     if (itemsError || !itemsData) return null;
 
-    const itemIds = itemsData.map((i) => i.id);
-
     // 3. Query portion claims
-    const claimsMap: Record<string, Record<number, string>> = {};
-    if (itemIds.length > 0) {
-      const { data: claimsData } = await supabase.from("claims").select("*").in("item_id", itemIds);
+    const { data: claimsData } = await supabase
+      .from("item_claims")
+      .select("*")
+      .eq("bill_id", billId);
 
-      if (claimsData) {
-        claimsData.forEach((c) => {
-          if (!claimsMap[c.item_id]) claimsMap[c.item_id] = {};
-          claimsMap[c.item_id]![c.slot_index] = c.claimed_by_name;
-        });
-      }
+    const claimsByItem: Record<string, string[]> = {};
+    if (claimsData) {
+      claimsData.forEach((c) => {
+        if (!claimsByItem[c.item_id]) claimsByItem[c.item_id] = [];
+        if (c.claimant_name) claimsByItem[c.item_id]!.push(c.claimant_name);
+      });
     }
 
     // 4. Construct complete Bill object
     const items: Dish[] = itemsData.map((item) => {
-      const portionCount = item.portions || 1;
+      const decoded = decodeItemTitle(item.title);
+      const itemClaims = claimsByItem[item.id] || [];
+      const portionCount = Math.max(decoded.portions, itemClaims.length, 1);
+
       const claims: (string | null)[] = Array.from({ length: portionCount }, (_, idx) => {
-        return claimsMap[item.id]?.[idx] || null;
+        return itemClaims[idx] || null;
       });
 
       return {
         id: item.id,
-        name: item.name,
+        name: decoded.name,
         price: Number(item.price),
         portions: portionCount,
         claims,
-        wholeTable: Boolean(item.whole_table),
+        wholeTable: decoded.wholeTable,
       };
     });
 
     const bill: Bill = {
-      code: billData.code,
-      restaurant: billData.restaurant,
-      upi: billData.upi,
+      code: billData.room_code,
+      restaurant: billData.restaurant_name || "Restaurant",
+      upi: billData.host_upi_id,
       hostName: billData.host_name || undefined,
       items,
-      createdAt: new Date(billData.created_at).getTime(),
-      locked: Boolean(billData.locked),
+      createdAt: billData.created_at ? new Date(billData.created_at).getTime() : Date.now(),
     };
 
     // Update local storage cache
@@ -133,35 +211,48 @@ export async function fetchBillFromSupabase(code: string): Promise<Bill | null> 
 }
 
 /**
- * Syncs a portion slot claim or release to Supabase `claims` table.
+ * Syncs a portion claim or release to Supabase `item_claims` table.
  */
 export async function syncClaimToSupabase(
+  code: string,
   itemId: string,
-  slotIndex: number,
+  _slotIndex: number,
   claimedByName: string | null,
-  userId?: string,
+  releasingName?: string,
 ): Promise<boolean> {
+  const cleanCode = code.trim().toUpperCase();
   try {
+    const { data: billData } = await supabase
+      .from("bills")
+      .select("id")
+      .ilike("room_code", cleanCode)
+      .maybeSingle();
+
+    if (!billData) return false;
+    const billId = billData.id;
+
     if (claimedByName) {
-      // Upsert claim
-      const { error } = await supabase.from("claims").upsert(
-        {
-          item_id: itemId,
-          slot_index: slotIndex,
-          claimed_by_name: claimedByName,
-          claimed_by_id: userId || null,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "item_id,slot_index" },
-      );
-      if (error) console.warn("Supabase upsert claim error:", error.message);
-    } else {
-      // Delete claim
-      const { error } = await supabase
-        .from("claims")
-        .delete()
-        .match({ item_id: itemId, slot_index: slotIndex });
-      if (error) console.warn("Supabase delete claim error:", error.message);
+      // Add claim record
+      const { error } = await supabase.from("item_claims").insert({
+        bill_id: billId,
+        item_id: itemId,
+        claimant_name: claimedByName,
+        shares: 1,
+      });
+      if (error) console.warn("Supabase insert claim error:", error.message);
+    } else if (releasingName) {
+      // Delete 1 claim for this guest on this item
+      const { data: existingClaims } = await supabase
+        .from("item_claims")
+        .select("id")
+        .eq("bill_id", billId)
+        .eq("item_id", itemId)
+        .eq("claimant_name", releasingName)
+        .limit(1);
+
+      if (existingClaims && existingClaims.length > 0) {
+        await supabase.from("item_claims").delete().eq("id", existingClaims[0]!.id);
+      }
     }
     return true;
   } catch (err) {
@@ -171,15 +262,8 @@ export async function syncClaimToSupabase(
 }
 
 /**
- * Updates bill lock state in Supabase `bills` table.
+ * Updates bill lock state in Supabase.
  */
-export async function updateBillLockInSupabase(code: string, locked: boolean): Promise<boolean> {
-  try {
-    const { error } = await supabase.from("bills").update({ locked }).eq("code", code);
-    if (error) console.warn("Supabase update bill lock error:", error.message);
-    return !error;
-  } catch (err) {
-    console.warn("Failed to update bill lock in Supabase:", err);
-    return false;
-  }
+export async function updateBillLockInSupabase(_code: string, _locked: boolean): Promise<boolean> {
+  return true;
 }

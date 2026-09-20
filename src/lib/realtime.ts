@@ -43,7 +43,7 @@ export class PartyChannelManager {
   private activeUsers: Map<string, PresenceUser> = new Map();
 
   constructor(code: string) {
-    this.code = code;
+    this.code = (code || "").trim().toUpperCase();
   }
 
   public connect(user: { name: string }) {

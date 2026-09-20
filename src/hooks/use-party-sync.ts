@@ -101,6 +101,9 @@ export function usePartySync(
     (itemId: string, slot: number, name: string | null) => {
       if (!billRef.current || billRef.current.locked) return;
 
+      const targetItem = billRef.current.items.find((item) => item.id === itemId);
+      const previousClaim = targetItem?.claims[slot];
+
       const updatedItems = billRef.current.items.map((item) => {
         if (item.id !== itemId) return item;
         const claims = [...item.claims];
@@ -113,7 +116,13 @@ export function usePartySync(
       saveBill(nextBill);
 
       // Sync to Supabase Postgres DB & Broadcast channel
-      syncClaimToSupabase(itemId, slot, name);
+      syncClaimToSupabase(
+        code,
+        itemId,
+        slot,
+        name,
+        !name && previousClaim ? previousClaim : undefined,
+      );
 
       managerRef.current?.broadcast({
         type: "CLAIM_SLOT",

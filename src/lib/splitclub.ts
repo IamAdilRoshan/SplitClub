@@ -25,8 +25,8 @@ export type Profile = {
 
 export const GST_RATE = 0.05;
 
-const billKey = (code: string) => `splitclub:bill:${code}`;
-const nameKey = (code: string) => `splitclub:name:${code}`;
+const billKey = (code: string) => `splitclub:bill:${(code || "").trim().toUpperCase()}`;
+const nameKey = (code: string) => `splitclub:name:${(code || "").trim().toUpperCase()}`;
 const PROFILE_KEY = "splitclub:profile";
 
 export function makeRoomCode() {
