@@ -35,7 +35,7 @@ function Landing() {
       setError("Room codes are exactly 6 digits.");
       return;
     }
-    navigate({ to: "/bill/$code", params: { code: value } });
+    navigate({ to: "/bill/$code", params: { code: value }, search: { host: undefined } });
   };
 
   const simulateScan = () => {
