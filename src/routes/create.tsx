@@ -1,7 +1,15 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { ArrowLeft, Camera, Plus, Trash2, Rocket, UtensilsCrossed } from "lucide-react";
-import { makeRoomCode, saveBill, setGuestName, inr, type Dish } from "@/lib/splitclub";
+import { useEffect, useState } from "react";
+import { ArrowLeft, Camera, Minus, Plus, Trash2, Rocket, Users, UtensilsCrossed } from "lucide-react";
+import {
+  getProfile,
+  makeRoomCode,
+  saveBill,
+  saveProfile,
+  setGuestName,
+  inr,
+  type Dish,
+} from "@/lib/splitclub";
 
 export const Route = createFileRoute("/create")({
   head: () => ({
@@ -142,22 +150,65 @@ function CreateBill() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">Portions</span>
-          {[1, 2, 4].map((p) => (
+        <div className={`space-y-3 ${wholeTable ? "pointer-events-none opacity-40" : ""}`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">Split into</span>
+            {[1, 2, 4].map((p) => (
+              <button
+                key={p}
+                onClick={() => setPortions(p)}
+                className={`rounded-lg border px-3 py-1.5 text-sm transition ${
+                  portions === p
+                    ? "border-neon bg-neon/15 text-neon"
+                    : "border-border text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {p === 1 ? "Whole (1)" : p === 2 ? "Half (2)" : "Quarters (4)"}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-3">
             <button
-              key={p}
-              onClick={() => setPortions(p)}
-              className={`rounded-lg border px-3 py-1.5 text-sm transition ${
-                portions === p
-                  ? "border-neon bg-neon/15 text-neon"
-                  : "border-border text-muted-foreground hover:text-foreground"
-              }`}
+              onClick={() => setPortions((p) => Math.max(1, p - 1))}
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-border text-lg transition hover:border-neon/50 disabled:opacity-40"
+              disabled={portions <= 1}
+              aria-label="Fewer shares"
             >
-              {p === 1 ? "Whole" : p === 2 ? "Halves" : "Quarters"}
+              <Minus className="h-4 w-4" />
             </button>
-          ))}
+            <span className="min-w-28 rounded-lg border border-border px-4 py-2 text-center text-sm">
+              {portions} share{portions > 1 ? "s" : ""}
+            </span>
+            <button
+              onClick={() => setPortions((p) => Math.min(12, p + 1))}
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-border text-lg transition hover:border-neon/50 disabled:opacity-40"
+              disabled={portions >= 12}
+              aria-label="More shares"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+            <span className="text-xs text-muted-foreground">up to 12 equal slots</span>
+          </div>
         </div>
+
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3">
+          <input
+            type="checkbox"
+            checked={wholeTable}
+            onChange={(e) => setWholeTable(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-[var(--neon)]"
+          />
+          <span className="text-sm">
+            <span className="flex items-center gap-2 font-medium">
+              <Users className="h-4 w-4 text-neon" /> Split across whole table
+            </span>
+            <span className="text-xs text-muted-foreground">
+              For water, sides, or anything everyone shares — cost divides by head count automatically.
+            </span>
+          </span>
+        </label>
+
 
         <button
           onClick={addDish}
