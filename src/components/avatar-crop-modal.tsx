@@ -1,6 +1,17 @@
 import { useState, useRef, useEffect } from "react";
 import { Check, Loader2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 
+const APERTURE_SIZE = 240;
+
+const createImage = (url: string): Promise<HTMLImageElement> =>
+  new Promise((resolve, reject) => {
+    const image = new Image();
+    image.addEventListener("load", () => resolve(image));
+    image.addEventListener("error", (error) => reject(error));
+    image.setAttribute("crossOrigin", "anonymous");
+    image.src = url;
+  });
+
 export function AvatarCropModal({
   imageSrc,
   onCropSave,
@@ -15,6 +26,7 @@ export function AvatarCropModal({
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [saving, setSaving] = useState(false);
+  const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
 
   const imageRef = useRef<HTMLImageElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -23,6 +35,7 @@ export function AvatarCropModal({
   useEffect(() => {
     setPan({ x: 0, y: 0 });
     setZoom(1);
+    setNaturalSize(null);
   }, [imageSrc]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
@@ -48,13 +61,15 @@ export function AvatarCropModal({
     }
   };
 
-  const handleApply = async () => {
-    const img = imageRef.current;
-    if (!img) return;
+  const baseScale = naturalSize
+    ? Math.max(APERTURE_SIZE / naturalSize.width, APERTURE_SIZE / naturalSize.height)
+    : 1;
 
+  const handleApply = async () => {
     setSaving(true);
     try {
-      // Create offscreen 400x400 canvas
+      const img = await createImage(imageSrc);
+
       const canvas = document.createElement("canvas");
       canvas.width = 400;
       canvas.height = 400;
@@ -64,37 +79,44 @@ export function AvatarCropModal({
         throw new Error("Could not initialize 2D canvas context.");
       }
 
-      // Crop calculation based on aperture viewport (240x240)
-      const APERTURE_SIZE = 240;
-
-      // Draw background
-      ctx.fillStyle = "#12161F";
+      // Ensure white background to prevent black rendering artifacts
+      ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, 400, 400);
 
-      // Save context state for transform mapping
-      ctx.save();
-      // Center canvas origin
-      ctx.translate(200, 200);
-      ctx.scale(zoom, zoom);
-      ctx.translate(pan.x * (400 / APERTURE_SIZE), pan.y * (400 / APERTURE_SIZE));
+      // Crop calculation based on aperture viewport (240x240)
+      const curBaseScale = Math.max(
+        APERTURE_SIZE / img.naturalWidth,
+        APERTURE_SIZE / img.naturalHeight
+      );
+      const effectiveScale = curBaseScale * zoom;
 
-      // Calculate rendered scale to fit image into 400x400 base
-      const scale = Math.max(400 / img.naturalWidth, 400 / img.naturalHeight);
-      const drawW = img.naturalWidth * scale;
-      const drawH = img.naturalHeight * scale;
+      const cropWidthInSource = APERTURE_SIZE / effectiveScale;
+      const cropHeightInSource = APERTURE_SIZE / effectiveScale;
+      const centerX = img.naturalWidth / 2 - pan.x / effectiveScale;
+      const centerY = img.naturalHeight / 2 - pan.y / effectiveScale;
 
-      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
-      ctx.restore();
+      let sx = Math.round(centerX - cropWidthInSource / 2);
+      let sy = Math.round(centerY - cropHeightInSource / 2);
+      let sw = Math.round(cropWidthInSource);
+      let sh = Math.round(cropHeightInSource);
 
-      // Convert to compressed WebP blob (400x400, ~40KB file size)
+      // Clamp coordinates strictly within source image dimensions
+      sx = Math.max(0, Math.min(sx, img.naturalWidth - 1));
+      sy = Math.max(0, Math.min(sy, img.naturalHeight - 1));
+      sw = Math.min(sw, img.naturalWidth - sx);
+      sh = Math.min(sh, img.naturalHeight - sy);
+
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 400, 400);
+
+      // Convert to compressed JPEG blob (400x400, quality 0.88)
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(
           (b) => {
             if (b) resolve(b);
             else reject(new Error("Canvas blob conversion failed."));
           },
-          "image/webp",
-          0.85,
+          "image/jpeg",
+          0.88
         );
       });
 
@@ -130,15 +152,22 @@ export function AvatarCropModal({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className="relative h-64 w-64 overflow-hidden rounded-full border-4 border-neon/60 bg-black/80 shadow-neon cursor-grab active:cursor-grabbing touch-none select-none flex items-center justify-center"
+            className="relative h-64 w-64 overflow-hidden rounded-full border-4 border-neon/60 bg-neutral-900 shadow-neon cursor-grab active:cursor-grabbing touch-none select-none flex items-center justify-center"
           >
             <img
               ref={imageRef}
               src={imageSrc}
               alt="Crop target"
               draggable={false}
+              crossOrigin="anonymous"
+              onLoad={(e) => {
+                const img = e.currentTarget;
+                setNaturalSize({ width: img.naturalWidth, height: img.naturalHeight });
+              }}
               className="max-h-none max-w-none transition-transform duration-75 pointer-events-none"
               style={{
+                width: naturalSize ? `${naturalSize.width * baseScale}px` : "auto",
+                height: naturalSize ? `${naturalSize.height * baseScale}px` : "auto",
                 transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
               }}
             />
@@ -236,3 +265,4 @@ export function AvatarCropModal({
     </div>
   );
 }
+

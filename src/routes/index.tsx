@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowRight,
-  ArrowUpRight,
   Camera,
   CheckCircle2,
+  ChevronRight,
   CreditCard,
   LogIn,
   LogOut,
@@ -14,20 +14,17 @@ import {
   Plus,
   QrCode,
   Receipt,
-  Settings2,
   ShieldCheck,
   Sparkles,
   Trash2,
-  TrendingUp,
   User as UserIcon,
-  Utensils,
-  Wallet,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   buildLedger,
   getProfile,
+  guestTotals,
   inr,
   listBills,
   saveProfile,
@@ -38,11 +35,16 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { deleteBillFromSupabase } from "@/lib/db";
 import { SettingsModal } from "@/components/settings-modal";
+import { TopNav } from "@/components/top-nav";
+import { HeroBento } from "@/components/hero-bento";
+import { SpendingAnalyticsCard } from "@/components/spending-analytics-card";
+import { FloatingDock } from "@/components/floating-dock";
+import { ReceiptScanner } from "@/components/receipt-scanner";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "SplitClub — Finance Dashboard & Dining Ledger" },
+      { title: "SplitClub — Neo-Tactile Finance Dashboard & Dining Ledger" },
       {
         name: "description",
         content:
@@ -74,10 +76,10 @@ function Home() {
     monthSpend: number;
   }>({ owedToMe: [], iOwe: [], monthSpend: 0 });
 
-  // UI state
-  const [dockOpen, setDockOpen] = useState(false);
+  // UI state modals
   const [joinOpen, setJoinOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [scanModalOpen, setScanModalOpen] = useState(false);
   const [deleteCode, setDeleteCode] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -101,12 +103,6 @@ function Home() {
     refreshData();
     setReady(true);
   }, [authProfile]);
-
-  const persist = (next: Profile) => {
-    saveProfile(next);
-    setProfile(next);
-    setLedger(buildLedger(next.name));
-  };
 
   const handleGoogleSignIn = async () => {
     try {
@@ -143,64 +139,54 @@ function Home() {
     setDeleting(false);
     setDeleteCode(null);
     refreshData();
-    toast.success("Bill deleted successfully.");
+    toast.success("Bill room deleted successfully.");
   };
 
-  const capPct = Math.min(
-    100,
-    profile.monthlyCap ? (ledger.monthSpend / profile.monthlyCap) * 100 : 0,
-  );
-  const overCap = ledger.monthSpend > profile.monthlyCap;
   const totalOwed = ledger.owedToMe.reduce((s, e) => s + e.amount, 0);
-  const initials = (profile.name || user?.email?.split("@")[0] || "You")
-    .split(" ")
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+  const totalIOwe = ledger.iOwe.reduce((s, e) => s + e.amount, 0);
 
-  if (!ready) return <div className="min-h-screen bg-background" />;
+  if (!ready) return <div className="min-h-screen bg-[#121316]" />;
 
   // 1. Auth Gateway Screen (if unauthenticated and guest mode not toggled)
   if (!user && !isGuestMode) {
     return (
-      <main className="relative mx-auto flex min-h-screen w-full max-w-md flex-col justify-between px-6 py-12">
-        <div className="pointer-events-none absolute -top-32 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-neon/20 blur-[120px]" />
+      <main className="relative mx-auto flex min-h-screen w-full max-w-md flex-col justify-between px-6 py-12 bg-[#121316] text-white">
+        <div className="pointer-events-none absolute -top-32 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-[#CCFF00]/10 blur-[120px]" />
 
         {/* Brand Header */}
         <div className="space-y-3 text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-neon/40 bg-neon/10 text-neon shadow-neon">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-[#CCFF00]/40 bg-[#CCFF00]/10 text-[#CCFF00] shadow-[0_0_20px_rgba(204,255,0,0.15)]">
             <Sparkles className="h-8 w-8" />
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight">
-            Split<span className="text-neon">Club</span>
+          <h1 className="text-3xl font-extrabold tracking-tight font-display">
+            Split<span className="text-[#CCFF00]">Club</span>
           </h1>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Your dining money &amp; group bill tracker, settled effortlessly.
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            Neo-tactile dining money &amp; group bill tracker, settled effortlessly.
           </p>
         </div>
 
-        {/* Auth Gateway Form */}
-        <div className="glass-card my-8 space-y-5 rounded-2xl border border-neon/30 p-6 shadow-2xl">
+        {/* Auth Gateway Form Container */}
+        <div className="bento-card my-8 space-y-5 rounded-[28px] border border-white/10 bg-[#18191D] p-6 shadow-2xl">
           <div className="text-center space-y-1">
-            <h2 className="text-lg font-bold">Sign In or Create Account</h2>
-            <p className="text-[11px] text-muted-foreground">
+            <h2 className="text-lg font-bold text-white">Sign In or Create Account</h2>
+            <p className="text-[11px] text-zinc-400">
               Sync restaurant bills &amp; UPI settlements across all your devices
             </p>
           </div>
 
           {sentMagicLink ? (
-            <div className="glass-card space-y-3 p-4 text-center border-neon/40 bg-neon/10">
-              <CheckCircle2 className="mx-auto h-8 w-8 text-neon" />
-              <h3 className="text-sm font-semibold">Check your email</h3>
-              <p className="text-xs text-muted-foreground">
+            <div className="rounded-2xl border border-[#CCFF00]/40 bg-[#CCFF00]/10 p-4 text-center space-y-3">
+              <CheckCircle2 className="mx-auto h-8 w-8 text-[#CCFF00]" />
+              <h3 className="text-sm font-semibold text-white">Check your email</h3>
+              <p className="text-xs text-zinc-300">
                 We sent a magic sign-in link to{" "}
-                <span className="font-semibold text-foreground">{email}</span>.
+                <span className="font-semibold text-white">{email}</span>.
               </p>
               <button
                 type="button"
                 onClick={() => setSentMagicLink(false)}
-                className="text-xs text-neon underline underline-offset-4 hover:brightness-110"
+                className="text-xs text-[#CCFF00] underline underline-offset-4 hover:brightness-110"
               >
                 Use another sign in method
               </button>
@@ -212,7 +198,7 @@ function Home() {
                 type="button"
                 onClick={handleGoogleSignIn}
                 disabled={authLoading}
-                className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-card py-3 px-4 text-xs font-semibold shadow-sm transition hover:border-neon/50 hover:bg-muted/50 disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-3 rounded-2xl border border-zinc-700 bg-zinc-800 py-3.5 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-zinc-700 disabled:opacity-60"
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24">
                   <path
@@ -235,19 +221,19 @@ function Home() {
                 Continue with Google
               </button>
 
-              <div className="relative py-1 text-center text-[10px] text-muted-foreground">
-                <span className="relative z-10 bg-card px-2 font-mono tracking-wider">
+              <div className="relative py-1 text-center text-[10px] text-zinc-500">
+                <span className="relative z-10 bg-[#18191D] px-2 font-mono tracking-wider">
                   OR EMAIL MAGIC LINK
                 </span>
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-border" />
+                  <div className="w-full border-t border-zinc-800" />
                 </div>
               </div>
 
               {/* Email Form */}
               <form onSubmit={handleMagicLinkSignIn} className="space-y-2.5">
                 <div className="relative">
-                  <Mail className="absolute left-3.5 top-3.5 h-3.5 w-3.5 text-muted-foreground" />
+                  <Mail className="absolute left-3.5 top-3.5 h-3.5 w-3.5 text-zinc-500" />
                   <input
                     type="email"
                     value={email}
@@ -260,7 +246,7 @@ function Home() {
                 <button
                   type="submit"
                   disabled={authLoading}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-neon py-3 font-semibold text-xs text-neon-foreground shadow-neon transition hover:brightness-110 disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#CCFF00] py-3.5 font-bold text-xs text-zinc-950 shadow-lg shadow-[#CCFF00]/15 transition hover:bg-[#b8e600] disabled:opacity-60"
                 >
                   Send Magic Link <ArrowRight className="h-3.5 w-3.5" />
                 </button>
@@ -268,11 +254,11 @@ function Home() {
             </div>
           )}
 
-          <div className="border-t border-border pt-3 text-center">
+          <div className="border-t border-zinc-800/80 pt-3 text-center">
             <button
               type="button"
               onClick={() => setIsGuestMode(true)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-neon transition"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-[#CCFF00] transition"
             >
               <UserIcon className="h-3.5 w-3.5" /> Continue as Guest
             </button>
@@ -280,211 +266,150 @@ function Home() {
         </div>
 
         <footer className="text-center space-y-1">
-          <p className="flex items-center justify-center gap-1 text-[10px] text-muted-foreground">
-            <ShieldCheck className="h-3 w-3 text-neon" /> Protected by Supabase Row Level Security
+          <p className="flex items-center justify-center gap-1 text-[10px] text-zinc-500">
+            <ShieldCheck className="h-3 w-3 text-[#CCFF00]" /> Protected by Supabase Row Level Security
           </p>
         </footer>
       </main>
     );
   }
 
-  // 2. Finance Dashboard UI View
+  // Helper function to pick room category emoji
+  const getRoomEmoji = (title: string, index: number) => {
+    const t = (title || "").toLowerCase();
+    if (t.includes("pizza") || t.includes("italian")) return "🍕";
+    if (t.includes("beer") || t.includes("bar") || t.includes("pub") || t.includes("drink")) return "🍸";
+    if (t.includes("uber") || t.includes("taxi") || t.includes("cab") || t.includes("trip")) return "🚕";
+    if (t.includes("coffee") || t.includes("cafe") || t.includes("starbucks")) return "☕";
+    if (t.includes("burger") || t.includes("mcdonald")) return "🍔";
+    const fallbacks = ["🍝", "🍣", "🌮", "🥂", "🍿", "🍱"];
+    return fallbacks[index % fallbacks.length];
+  };
+
+  // 2. Neo-Tactile Finance Dashboard UI View
   return (
-    <main className="relative mx-auto min-h-screen w-full max-w-xl px-5 pb-40 pt-6">
-      <div className="pointer-events-none absolute -top-32 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-neon/15 blur-[120px]" />
+    <main className="relative mx-auto min-h-screen w-full max-w-xl px-5 pb-36 pt-4 bg-[#121316] text-white">
+      {/* Subtle top ambient ambient aura */}
+      <div className="pointer-events-none absolute -top-32 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-[#7C3AED]/15 blur-[140px]" />
 
-      {/* Modern Dashboard Header */}
-      <header className="relative flex items-center justify-between gap-4 border-b border-border/60 pb-5">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl border border-neon/40 bg-neon/10 text-sm font-bold text-neon shadow-neon transition hover:scale-105"
-            aria-label="Profile settings"
-          >
-            {authProfile?.avatarUrl ? (
-              authProfile.avatarUrl.length <= 4 ? (
-                <span className="text-xl">{authProfile.avatarUrl}</span>
-              ) : (
-                <img
-                  src={authProfile.avatarUrl}
-                  alt={profile.name}
-                  className="h-full w-full object-cover"
-                />
-              )
-            ) : (
-              initials
-            )}
-          </button>
+      {/* Top App Bar Component */}
+      <TopNav />
 
-          <div>
-            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-              {greeting()}, <span className="font-semibold text-foreground">{profile.name || "friend"}</span>
-            </p>
-            <h1 className="text-xl font-bold tracking-tight">
-              Finance <span className="text-neon">Ledger</span>
-            </h1>
+      <div className="mt-5 space-y-6">
+        {/* 3. Hero Bento Section (Electric Violet Metric Card) */}
+        <HeroBento toCollect={totalOwed} toPay={totalIOwe} />
+
+        {/* 4. Primary Quick Actions (Bento Grid) */}
+        <div className="space-y-2.5">
+          <div className="grid grid-cols-2 gap-3">
+            {/* Action 1 (Primary - Scan Receipt OCR) */}
+            <button
+              type="button"
+              onClick={() => setScanModalOpen(true)}
+              className="rounded-2xl bg-[#CCFF00] p-4 flex items-center justify-center gap-3 font-bold text-zinc-950 hover:bg-[#b8e600] transition active:scale-[0.98] shadow-lg shadow-[#CCFF00]/10"
+            >
+              <Camera className="h-5 w-5" />
+              <span className="text-sm tracking-tight">Scan Receipt OCR</span>
+            </button>
+
+            {/* Action 2 (Secondary - Quick Split Manual) */}
+            <button
+              type="button"
+              onClick={() => navigate({ to: "/create" })}
+              className="rounded-2xl bg-zinc-900/90 border border-zinc-800/80 p-4 flex items-center justify-center gap-3 font-bold text-zinc-100 hover:bg-zinc-800 transition active:scale-[0.98]"
+            >
+              <Plus className="h-5 w-5 text-[#CCFF00]" />
+              <span className="text-sm tracking-tight">Quick Split Manual</span>
+            </button>
+          </div>
+
+          {/* Secondary micro-link centered underneath */}
+          <div className="text-center pt-1">
+            <button
+              type="button"
+              onClick={() => setJoinOpen(true)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-[#CCFF00] transition group"
+            >
+              <QrCode className="h-3.5 w-3.5 text-[#CCFF00] transition group-hover:scale-110" />
+              <span>Join via 6-letter Room Code</span>
+            </button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {user ? (
-            <button
-              type="button"
-              onClick={() => signOut()}
-              className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:border-danger/40 hover:text-danger transition"
-              title="Sign out"
-            >
-              <LogOut className="h-3.5 w-3.5" /> Sign Out
-            </button>
+        {/* 5. Live Rooms Section ("Active Sessions") */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-lg font-bold text-white font-display tracking-tight">Live Rooms</h2>
+              <span className="rounded-full bg-[#CCFF00]/10 border border-[#CCFF00]/30 px-2.5 py-0.5 text-xs font-bold text-[#CCFF00]">
+                {bills.length} ACTIVE
+              </span>
+            </div>
+            <span className="text-xs text-zinc-500 font-mono">Realtime Sync</span>
+          </div>
+
+          {bills.length === 0 ? (
+            <div className="bento-card p-6 text-center space-y-2 bg-[#18191D] border border-white/5 rounded-[28px]">
+              <Receipt className="mx-auto h-8 w-8 text-zinc-600" />
+              <p className="text-xs text-zinc-400 font-medium">
+                No active room sessions. Click "Scan Receipt OCR" or "Quick Split" to launch a table bill.
+              </p>
+            </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => setIsGuestMode(false)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-neon/40 bg-neon/15 px-3 py-1.5 text-xs font-semibold text-neon shadow-neon hover:bg-neon/25 transition"
-            >
-              <LogIn className="h-3.5 w-3.5" /> Sign In
-            </button>
-          )}
-        </div>
-      </header>
+            <div className="space-y-2.5">
+              {bills.map((b, idx) => {
+                const isHost = b.hostName === profile.name;
+                const emoji = getRoomEmoji(b.restaurant, idx);
+                const grandTotal =
+                  b.items.reduce((sum, item) => sum + item.price, 0) +
+                  (b.taxAmount || 0) +
+                  (b.serviceCharge || 0);
 
-      {/* Finance Summary Cards (3 Columns) */}
-      <section className="mt-5 grid grid-cols-3 gap-3">
-        {/* Card 1: Monthly Spend */}
-        <div className="glass-card space-y-1.5 p-3.5 border-neon/30">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              SPENT THIS MONTH
-            </span>
-            <TrendingUp className="h-3.5 w-3.5 text-neon" />
-          </div>
-          <p className="text-base font-extrabold text-foreground">
-            <span className={overCap ? "text-danger" : "text-neon"}>{inr(ledger.monthSpend)}</span>
-          </p>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className={`h-full rounded-full transition-all ${overCap ? "bg-danger" : "bg-neon"}`}
-              style={{ width: `${Math.max(capPct, 4)}%` }}
-            />
-          </div>
-          <span className="text-[9px] text-muted-foreground block truncate">
-            {overCap ? "Cap exceeded" : `Cap: ${inr(profile.monthlyCap)}`}
-          </span>
-        </div>
+                // Settlement status for current user
+                const userTotals = guestTotals(b, profile.name);
+                const isUserPaid = userTotals.isPaid;
 
-        {/* Card 2: Active Bills */}
-        <div className="glass-card space-y-1.5 p-3.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              ACTIVE BILLS
-            </span>
-            <Receipt className="h-3.5 w-3.5 text-neon" />
-          </div>
-          <p className="text-base font-extrabold text-foreground">{bills.length}</p>
-          <span className="text-[9px] text-muted-foreground block truncate">
-            {bills.filter((b) => !b.locked).length} open rooms
-          </span>
-        </div>
+                let amountDisplay = inr(grandTotal);
+                let badgeText = "ACTIVE";
+                let badgeStyle = "bg-zinc-800 text-zinc-300 border-zinc-700";
+                let amountStyle = "text-white font-mono";
 
-        {/* Card 3: To Collect via UPI */}
-        <div className="glass-card space-y-1.5 p-3.5 border-neon/30 bg-neon/5">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              TO COLLECT
-            </span>
-            <Wallet className="h-3.5 w-3.5 text-neon" />
-          </div>
-          <p className="text-base font-extrabold text-neon">{inr(totalOwed)}</p>
-          <span className="text-[9px] text-muted-foreground block truncate">From friends</span>
-        </div>
-      </section>
+                if (isHost) {
+                  const owedToHost = b.items.reduce((sum, item) => {
+                    const claimants = item.claims.filter(Boolean);
+                    if (claimants.length > 0 && !claimants.includes(profile.name)) {
+                      return sum + item.price;
+                    }
+                    return sum;
+                  }, 0);
 
-      {/* Primary Action CTA: Scan Receipt / Create Bill */}
-      <section className="mt-5">
-        <button
-          type="button"
-          onClick={() => navigate({ to: "/create" })}
-          className="group relative flex w-full items-center justify-between overflow-hidden rounded-2xl bg-neon p-5 font-bold text-neon-foreground shadow-neon transition hover:brightness-110"
-        >
-          <div className="space-y-0.5 text-left">
-            <span className="flex items-center gap-2 text-lg">
-              <Camera className="h-5 w-5" /> Scan Receipt &amp; Launch Room
-            </span>
-            <p className="text-xs font-normal opacity-85">
-              Gemini AI auto-detects line items, GST &amp; restaurant name
-            </p>
-          </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/10 transition group-hover:translate-x-1">
-            <ArrowRight className="h-5 w-5" />
-          </div>
-        </button>
-      </section>
+                  if (owedToHost > 0) {
+                    amountDisplay = `+${inr(owedToHost)}`;
+                    badgeText = "YOU GET BACK";
+                    badgeStyle = "bg-[#34D399]/15 text-[#34D399] border-[#34D399]/30";
+                    amountStyle = "text-[#34D399] font-mono font-bold";
+                  } else {
+                    badgeText = "HOST";
+                    badgeStyle = "bg-violet-500/15 text-violet-300 border-violet-500/30";
+                  }
+                } else if (userTotals.total > 0) {
+                  if (isUserPaid) {
+                    amountDisplay = inr(0);
+                    badgeText = "SETTLED";
+                    badgeStyle = "bg-zinc-800 text-zinc-400 border-zinc-700";
+                    amountStyle = "text-zinc-400 font-mono";
+                  } else {
+                    amountDisplay = `-${inr(userTotals.total)}`;
+                    badgeText = "YOU OWE";
+                    badgeStyle = "bg-[#F87171]/15 text-[#F87171] border-[#F87171]/30";
+                    amountStyle = "text-[#F87171] font-mono font-bold";
+                  }
+                }
 
-      {/* People Who Owe You Ledger Section */}
-      {ledger.owedToMe.length > 0 && (
-        <section className="glass-card mt-5 space-y-3 p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold">
-              <ArrowDownLeft className="h-4 w-4 text-neon" /> Outstanding Friend Claims
-            </h2>
-            <span className="text-xs font-semibold text-neon">{inr(totalOwed)}</span>
-          </div>
-
-          <div className="space-y-2">
-            {ledger.owedToMe.map((e) => (
-              <div key={`${e.code}-${e.person}`} className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/50 p-2.5 text-xs">
-                <div>
-                  <p className="font-semibold text-foreground">{e.person}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {e.restaurant} · room <span className="font-mono text-neon">{e.code}</span>
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-neon">{inr(e.amount)}</span>
-                  <a
-                    href={`https://wa.me/?text=${encodeURIComponent(
-                      `Hey ${e.person}! Your share of ${e.restaurant} comes to ${inr(e.amount)}. Settle up on SplitClub room ${e.code}?`,
-                    )}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium transition hover:border-neon/50"
-                  >
-                    <MessageCircle className="h-3 w-3 text-neon" /> Remind
-                  </a>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Recent Bills / Room History Section */}
-      <section className="glass-card mt-5 space-y-3 p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-semibold text-sm">
-            <CreditCard className="h-4 w-4 text-neon" /> Recent &amp; Active Table Bills
-          </h2>
-          <span className="text-xs text-muted-foreground font-mono">{bills.length} saved</span>
-        </div>
-
-        {bills.length === 0 ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">
-            No active or past bills yet. Click "Scan Receipt" or scan a QR code to begin.
-          </p>
-        ) : (
-          <div className="space-y-2.5">
-            {bills.map((b) => {
-              const isHost = b.hostName === profile.name;
-              const grandTotal = b.items.reduce((sum, item) => sum + item.price, 0) + (b.taxAmount || 0) + (b.serviceCharge || 0);
-
-              return (
-                <div
-                  key={b.code}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card/60 p-3 text-left transition hover:border-neon/50"
-                >
-                  <button
-                    type="button"
+                return (
+                  <div
+                    key={b.code}
+                    className="bento-card bg-[#18191D] border border-white/5 p-4 rounded-2xl flex items-center justify-between hover:border-zinc-700 transition cursor-pointer group"
                     onClick={() =>
                       navigate({
                         to: "/bill/$code",
@@ -492,113 +417,134 @@ function Home() {
                         search: { host: isHost ? 1 : undefined },
                       })
                     }
-                    className="flex-1 space-y-1"
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-foreground text-sm">{b.restaurant || "Restaurant Bill"}</span>
-                      <span className="rounded bg-neon/10 border border-neon/30 px-1.5 py-0.5 font-mono text-[10px] text-neon">
-                        #{b.code}
-                      </span>
+                    <div className="flex items-center gap-3.5">
+                      {/* Emoji Icon Chip */}
+                      <div className="h-11 w-11 rounded-xl bg-zinc-800/90 border border-zinc-700/60 flex items-center justify-center text-xl shrink-0 shadow-inner">
+                        {emoji}
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-bold text-white text-sm group-hover:text-[#CCFF00] transition">
+                            {b.restaurant || "Restaurant Room"}
+                          </h3>
+                          <span className="font-mono text-[10px] text-[#CCFF00] bg-[#CCFF00]/10 border border-[#CCFF00]/25 px-1.5 py-0.5 rounded">
+                            #{b.code}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 text-xs text-zinc-400">
+                          <span>{b.items.length} items</span>
+                          <span>·</span>
+                          <span>
+                            {new Date(b.createdAt).toLocaleDateString("en-IN", {
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </span>
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                      <span>
-                        {new Date(b.createdAt).toLocaleDateString("en-IN", {
-                          month: "short",
-                          day: "numeric",
-                        })}
-                      </span>
-                      <span>·</span>
-                      <span className="font-semibold text-foreground">{inr(grandTotal)}</span>
-                      <span>·</span>
-                      <span>{b.items.length} item{b.items.length === 1 ? "" : "s"}</span>
+                    <div className="flex items-center gap-3 text-right">
+                      <div>
+                        <p className={`text-sm font-extrabold ${amountStyle} tabular-nums`}>
+                          {amountDisplay}
+                        </p>
+                        <span
+                          className={`inline-block border px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${badgeStyle}`}
+                        >
+                          {badgeText}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteCode(b.code);
+                        }}
+                        className="p-1.5 rounded-lg text-zinc-500 hover:text-[#F87171] hover:bg-zinc-800 transition"
+                        title="Delete Room"
+                        aria-label="Delete Room"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </div>
-                  </button>
-
-                  <div className="flex items-center gap-2">
-                    {b.status === "closed" ? (
-                      <span className="rounded-full bg-muted border border-border px-2 py-0.5 text-[9px] font-semibold text-muted-foreground">
-                        Closed
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-neon/10 border border-neon/30 px-2 py-0.5 text-[9px] font-semibold text-neon">
-                        Active
-                      </span>
-                    )}
-
-                    {isHost && (
-                      <span className="rounded-full bg-neon/10 border border-neon/30 px-2 py-0.5 text-[9px] font-semibold text-neon">
-                        Host
-                      </span>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => setDeleteCode(b.code)}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:border-danger/40 hover:bg-danger/10 hover:text-danger transition"
-                      title="Delete from History"
-                      aria-label="Delete from History"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
-      {/* Floating Action Dock */}
-      <div className="fixed bottom-6 right-1/2 z-40 flex translate-x-1/2 flex-col items-end gap-3 sm:right-[calc(50%-14rem)]">
-        {dockOpen && (
-          <div className="flex flex-col items-end gap-2">
-            <DockAction
-              icon={<Receipt className="h-4 w-4" />}
-              label="Host New Bill"
-              onClick={() => navigate({ to: "/create" })}
-            />
-            <DockAction
-              icon={<QrCode className="h-4 w-4" />}
-              label="Scan / Join Table Code"
-              onClick={() => {
-                setDockOpen(false);
-                setJoinOpen(true);
-              }}
-            />
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={() => setDockOpen((v) => !v)}
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-neon text-neon-foreground shadow-neon transition hover:brightness-110"
-          aria-label={dockOpen ? "Close actions" : "Open actions"}
-        >
-          {dockOpen ? <X className="h-6 w-6" /> : <Plus className="h-6 w-6" />}
-        </button>
+        {/* 6. Spending Analytics Card (Smooth Dual-Wave Bezier SVG Graph) */}
+        <SpendingAnalyticsCard monthSpend={ledger.monthSpend} monthlyCap={profile.monthlyCap} />
       </div>
 
+      {/* 7. Floating Bottom Navigation Dock (Fixed at bottom) */}
+      <FloatingDock
+        activeTab="home"
+        onOpenScan={() => setScanModalOpen(true)}
+        onOpenJoin={() => setJoinOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
+
+      {/* Modals & Sheets */}
       {joinOpen && <JoinSheet onClose={() => setJoinOpen(false)} />}
       <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
+      {/* Scan Receipt Modal */}
+      {scanModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bento-card relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[28px] border border-white/10 bg-[#18191D] p-6 shadow-2xl">
+            <header className="mb-4 flex items-center justify-between border-b border-zinc-800/80 pb-3">
+              <div className="flex items-center gap-2">
+                <Camera className="h-5 w-5 text-[#CCFF00]" />
+                <h2 className="text-lg font-bold text-white">Scan Receipt with Gemini AI</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setScanModalOpen(false)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white transition"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </header>
+
+            <ReceiptScanner
+              onAddItems={(dishes) => {
+                setScanModalOpen(false);
+                toast.success(`Extracted ${dishes.length} line items! Launching bill room…`);
+                navigate({ to: "/create" });
+              }}
+              onDetectTax={() => {
+                /* Handled inside create page */
+              }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Bill Delete Confirmation Modal */}
       {deleteCode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
-          <div className="glass-card max-w-sm space-y-4 rounded-2xl border border-danger/40 p-6 text-center shadow-2xl">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/30">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="bento-card max-w-sm space-y-4 rounded-[28px] border border-[#F87171]/40 bg-[#18191D] p-6 text-center shadow-2xl">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F87171]/10 text-[#F87171] border border-[#F87171]/30">
               <Trash2 className="h-6 w-6" />
             </div>
             <div className="space-y-1">
-              <h2 className="text-xl font-bold">Delete this bill?</h2>
-              <p className="text-xs text-muted-foreground">
-                This will permanently remove bill room <span className="font-mono text-neon">{deleteCode}</span> and all associated item claims. This cannot be undone.
+              <h2 className="text-xl font-bold text-white">Delete this room?</h2>
+              <p className="text-xs text-zinc-400">
+                This will permanently remove room <span className="font-mono text-[#CCFF00]">{deleteCode}</span> and all claims. This action cannot be undone.
               </p>
             </div>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setDeleteCode(null)}
-                className="flex-1 rounded-xl border border-border py-2.5 text-xs font-semibold hover:bg-muted transition"
+                className="flex-1 rounded-2xl border border-zinc-700 bg-zinc-800 py-3 text-xs font-bold text-zinc-300 hover:bg-zinc-700 transition"
               >
                 Cancel
               </button>
@@ -606,54 +552,15 @@ function Home() {
                 type="button"
                 onClick={handleDeleteBill}
                 disabled={deleting}
-                className="flex-1 rounded-xl bg-danger py-2.5 text-xs font-semibold text-white shadow-sm hover:brightness-110 disabled:opacity-60 transition"
+                className="flex-1 rounded-2xl bg-[#F87171] py-3 text-xs font-bold text-white shadow-sm hover:brightness-110 disabled:opacity-60 transition"
               >
-                {deleting ? "Deleting…" : "Delete Bill"}
+                {deleting ? "Deleting…" : "Delete Room"}
               </button>
             </div>
           </div>
         </div>
       )}
     </main>
-  );
-}
-
-function greeting() {
-  const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  return "Good evening";
-}
-
-function DockAction({
-  icon,
-  label,
-  onClick,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-3 text-xs font-medium shadow-lg transition hover:border-neon/50"
-    >
-      <span className="text-neon">{icon}</span>
-      {label}
-    </button>
-  );
-}
-
-function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/80 backdrop-blur-sm sm:items-center">
-      <button type="button" className="absolute inset-0" aria-label="Close" onClick={onClose} />
-      <div className="glass-card relative w-full max-w-sm space-y-4 rounded-b-none p-6 sm:rounded-b-2xl">
-        {children}
-      </div>
-    </div>
   );
 }
 
@@ -669,6 +576,7 @@ function JoinSheet({ onClose }: { onClose: () => void }) {
       setError("Room codes are 6 characters (e.g. EMP789).");
       return;
     }
+    onClose();
     navigate({ to: "/bill/$code", params: { code: value }, search: { host: undefined } });
   };
 
@@ -684,120 +592,45 @@ function JoinSheet({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Sheet onClose={onClose}>
-      <h2 className="text-xl font-semibold">Join a table</h2>
-      <input
-        value={code}
-        onChange={(e) => {
-          setCode(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 6));
-          setError("");
-        }}
-        autoCapitalize="characters"
-        placeholder="e.g. EMP789"
-        className="input-base text-center text-2xl font-mono tracking-[0.3em] uppercase"
-      />
-      {error && <p className="text-sm text-danger">{error}</p>}
-      <button
-        type="button"
-        onClick={() => join(code)}
-        className="w-full rounded-xl bg-neon py-3 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110"
-      >
-        Join Bill
-      </button>
-      <button
-        type="button"
-        onClick={scan}
-        disabled={scanning}
-        className="flex w-full items-center justify-center gap-2 rounded-xl border border-border py-3 text-xs transition hover:border-neon/50 disabled:opacity-60"
-      >
-        {scanning ? (
-          <>
-            <Camera className="h-4 w-4 animate-pulse text-neon" /> Scanning table QR…
-          </>
-        ) : (
-          <>
-            <QrCode className="h-4 w-4 text-neon" /> Scan Table QR
-          </>
-        )}
-      </button>
-    </Sheet>
-  );
-}
-
-function ProfileSheet({
-  profile,
-  onSave,
-  onClose,
-}: {
-  profile: Profile;
-  onSave: (p: Profile) => void;
-  onClose: () => void;
-}) {
-  const { user, updateProfile, signOut } = useAuth();
-  const [name, setName] = useState(profile.name);
-  const [cap, setCap] = useState(String(profile.monthlyCap));
-  const [upi, setUpi] = useState(profile.upi ?? "");
-
-  const handleSave = () => {
-    if (!name.trim()) return;
-    const nextCap = Number(cap) || 6000;
-    onSave({ name: name.trim(), monthlyCap: nextCap, upi: upi.trim() });
-    if (user) {
-      updateProfile({
-        displayName: name.trim(),
-        upiId: upi.trim(),
-        monthlyCap: nextCap,
-      });
-    }
-  };
-
-  return (
-    <Sheet onClose={onClose}>
-      <h2 className="flex items-center gap-2 text-xl font-semibold">
-        <Utensils className="h-5 w-5 text-neon" /> Your profile
-      </h2>
-      <p className="text-xs text-muted-foreground">
-        Your name links you to tables you host or join, so the ledger stays accurate.
-      </p>
-      <input
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        placeholder="Your name"
-        className="input-base text-xs"
-      />
-      <input
-        value={upi}
-        onChange={(e) => setUpi(e.target.value)}
-        placeholder="Your default UPI ID (e.g. name@upi)"
-        className="input-base text-xs"
-      />
-      <input
-        value={cap}
-        onChange={(e) => setCap(e.target.value.replace(/[^\d]/g, ""))}
-        inputMode="numeric"
-        placeholder="Monthly dining cap"
-        className="input-base text-xs"
-      />
-      <button
-        type="button"
-        onClick={handleSave}
-        className="w-full rounded-xl bg-neon py-3 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110 text-xs"
-      >
-        Save profile
-      </button>
-
-      {user && (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 backdrop-blur-sm sm:items-center p-4">
+      <button type="button" className="absolute inset-0" aria-label="Close" onClick={onClose} />
+      <div className="bento-card relative w-full max-w-sm space-y-4 rounded-[28px] bg-[#18191D] border border-white/10 p-6 text-white shadow-2xl">
+        <h2 className="text-xl font-bold font-display">Join a Table Room</h2>
+        <input
+          value={code}
+          onChange={(e) => {
+            setCode(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 6));
+            setError("");
+          }}
+          autoCapitalize="characters"
+          placeholder="e.g. EMP789"
+          className="input-base text-center text-2xl font-mono tracking-[0.3em] uppercase text-[#CCFF00]"
+        />
+        {error && <p className="text-xs text-[#F87171]">{error}</p>}
         <button
           type="button"
-          onClick={() => {
-            signOut();
-            onClose();
-          }}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-danger/40 bg-danger/10 py-2.5 text-xs font-semibold text-danger transition hover:bg-danger/20"
+          onClick={() => join(code)}
+          className="w-full rounded-2xl bg-[#CCFF00] py-3.5 font-bold text-xs text-zinc-950 shadow-lg shadow-[#CCFF00]/15 transition hover:bg-[#b8e600]"
         >
-          <LogOut className="h-4 w-4" /> Sign out of account
+          Join Room
         </button>
-      )}
-    </Sheet>
+        <button
+          type="button"
+          onClick={scan}
+          disabled={scanning}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-800 py-3 text-xs font-bold text-zinc-300 transition hover:bg-zinc-700 disabled:opacity-60"
+        >
+          {scanning ? (
+            <>
+              <Camera className="h-4 w-4 animate-pulse text-[#CCFF00]" /> Scanning table QR…
+            </>
+          ) : (
+            <>
+              <QrCode className="h-4 w-4 text-[#CCFF00]" /> Scan Table QR
+            </>
+          )}
+        </button>
+      </div>
+    </div>
   );
 }

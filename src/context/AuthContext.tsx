@@ -232,18 +232,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const uploadAvatarBlob = async (blob: Blob): Promise<string> => {
     if (!user) throw new Error("You must be signed in to upload a profile picture.");
-    const path = `${user.id}/avatar.webp`;
+    const path = `${user.id}/avatar.jpg`;
 
     const { error: uploadErr } = await supabase.storage
       .from("avatars")
-      .upload(path, blob, { contentType: "image/webp", upsert: true });
+      .upload(path, blob, { contentType: "image/jpeg", upsert: true });
 
     if (uploadErr) {
       throw new Error(uploadErr.message || "Failed to upload avatar to Supabase storage.");
     }
 
-    const { data: publicUrlData } = supabase.storage.from("avatars").getPublicUrl(`${path}?t=${Date.now()}`);
-    const publicUrl = publicUrlData.publicUrl;
+    const { data: publicUrlData } = supabase.storage.from("avatars").getPublicUrl(path);
+    const publicUrl = `${publicUrlData.publicUrl}?t=${Date.now()}`;
 
     await updateProfile({ avatarUrl: publicUrl });
     return publicUrl;
