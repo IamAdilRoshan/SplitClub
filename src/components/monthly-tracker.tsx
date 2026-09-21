@@ -124,8 +124,8 @@ export function MonthlyTracker({ monthSpend = 0, monthlyCap = 6000 }: MonthlyTra
   // Active point
   const activePt = points[activeIdx] || points[points.length - 1]!;
 
-  // Tooltip horizontal clamping (minimum 55px padding from SVG edges)
-  const clampedX = Math.max(55, Math.min(activePt.x, svgWidth - 55));
+  // Tooltip horizontal clamping (minimum 50px padding from SVG edges)
+  const clampedX = Math.max(50, Math.min(activePt.x, svgWidth - 50));
 
   return (
     <div className="bento-card relative space-y-4 p-5 bg-[#16171C] border border-white/10 rounded-[28px] shadow-2xl">
@@ -150,7 +150,7 @@ export function MonthlyTracker({ monthSpend = 0, monthlyCap = 6000 }: MonthlyTra
         </div>
       </div>
 
-      {/* 2. SVG Interactive Bezier Spline Container with Locked Tooltip inside SVG Coordinate Space */}
+      {/* 2. SVG Interactive Bezier Spline Container with Dynamic Y-Scaling */}
       <div className="relative h-44 w-full overflow-visible rounded-2xl bg-[#0E0F12]/90 p-2 border border-white/5 select-none my-3">
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
@@ -255,34 +255,45 @@ export function MonthlyTracker({ monthSpend = 0, monthlyCap = 6000 }: MonthlyTra
             style={{ transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)" }}
           />
 
-          {/* Locked SVG Tooltip Pill Group Sharing Exact SVG Coordinate Space (x, y) */}
+          {/* Embedded SVG Tooltip Group directly anchored to (clampedX, activePt.y) */}
           {activePt && (
             <g
-              className="pointer-events-none transition-all duration-300 ease-out"
-              transform={`translate(${clampedX},${Math.max(34, activePt.y - 12)})`}
+              className="pointer-events-none transition-transform duration-150 ease-out"
+              transform={`translate(${clampedX}, ${activePt.y})`}
             >
-              <g transform="translate(-48, -26)">
+              {/* Vertical pointer line from curve to bubble */}
+              <line
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="-16"
+                stroke="#D4FF00"
+                strokeWidth="1.5"
+                strokeDasharray="2 2"
+                opacity="0.8"
+              />
+
+              {/* Center-anchored Pill Container */}
+              <g transform="translate(-48, -44)">
                 <rect
                   width="96"
-                  height="24"
-                  rx="12"
+                  height="26"
+                  rx="13"
                   fill="#D4FF00"
-                  className="drop-shadow-[0_0_12px_rgba(212,255,0,0.5)]"
+                  filter="drop-shadow(0px 0px 8px rgba(212, 255, 0, 0.45))"
                 />
                 <text
                   x="48"
-                  y="16"
+                  y="17"
                   textAnchor="middle"
                   fill="#000000"
                   fontSize="11"
-                  fontWeight="700"
+                  fontWeight="800"
                   fontFamily="monospace"
                 >
                   {`₹${activePt.value.toLocaleString()}`}
                 </text>
               </g>
-              {/* Downward pointer triangle */}
-              <polygon points="-4,-2 4,-2 0,3" fill="#D4FF00" />
             </g>
           )}
         </svg>
