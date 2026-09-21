@@ -23,6 +23,7 @@ type AuthContextType = {
   signInWithGoogle: () => Promise<void>;
   sendMagicLink: (email: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
+  fetchProfile: (userId: string) => Promise<void>;
   updateProfile: (data: Partial<UserProfile>) => Promise<void>;
   uploadAvatar: (file: File) => Promise<string>;
   uploadAvatarBlob: (blob: Blob) => Promise<string>;
@@ -36,13 +37,69 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const fetchProfile = async (userId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", userId)
+        .maybeSingle();
+
+      if (error) {
+        console.error("Profile fetch error:", error);
+        return;
+      }
+
+      if (data) {
+        const userMeta = (user?.user_metadata || {}) as Record<string, string | undefined>;
+        const metaName =
+          userMeta["full_name"] || userMeta["name"] || user?.email?.split("@")[0] || "";
+        const metaAvatar = userMeta["avatar_url"] || "";
+
+        const fetchedProfile: UserProfile = {
+          id: data.id || userId,
+          email: user?.email || data.email || "",
+          displayName: data.full_name || data.display_name || metaName || "User",
+          avatarUrl: data.avatar_url || metaAvatar || "",
+          upiId: data.upi_vpa || data.upi_id || "",
+          monthlyCap: data.monthly_budget
+            ? Number(data.monthly_budget)
+            : data.monthly_cap
+              ? Number(data.monthly_cap)
+              : 6000,
+          defaultTipPercent:
+            typeof data.default_tip_percent === "number" ? data.default_tip_percent : 0,
+          roundingEnabled:
+            typeof data.rounding_enabled === "boolean" ? data.rounding_enabled : true,
+          defaultSplitMode:
+            data.split_preference || data.default_split_mode || "itemized",
+        };
+
+        setProfile(fetchedProfile);
+        saveLocalProfile({
+          name: fetchedProfile.displayName,
+          monthlyCap: fetchedProfile.monthlyCap || 6000,
+          upi: fetchedProfile.upiId,
+          avatarUrl: fetchedProfile.avatarUrl,
+          defaultTipPercent: fetchedProfile.defaultTipPercent,
+          roundingEnabled: fetchedProfile.roundingEnabled,
+          defaultSplitMode: fetchedProfile.defaultSplitMode,
+        });
+      }
+    } catch (err) {
+      console.error("Profile fetch exception:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     // Initial session fetch
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
-        syncProfile(session.user);
+        fetchProfile(session.user.id);
       } else {
         setLoading(false);
       }
@@ -55,7 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
-        syncProfile(session.user);
+        fetchProfile(session.user.id);
       } else {
         setProfile(null);
         setLoading(false);
@@ -307,6 +364,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signInWithGoogle,
         sendMagicLink,
         signOut,
+        fetchProfile,
         updateProfile,
         uploadAvatar,
         uploadAvatarBlob,

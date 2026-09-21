@@ -15,10 +15,11 @@ import {
 import { toast } from "sonner";
 import { useAuth, type UserProfile } from "@/context/AuthContext";
 import { getProfile, saveProfile as saveLocalProfile } from "@/lib/splitclub";
+import { supabase } from "@/lib/supabase";
 import { AvatarCropModal } from "./avatar-crop-modal";
 
 export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
-  const { user, profile: authProfile, updateProfile, uploadAvatarBlob, signOut } = useAuth();
+  const { user, profile: authProfile, fetchProfile, uploadAvatarBlob, signOut } = useAuth();
   const local = getProfile();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -39,6 +40,7 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
   );
 
   const [uploading, setUploading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [selectedCropImage, setSelectedCropImage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -115,30 +117,63 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
       toast.error("Please enter a display name.");
       return;
     }
-    const capNum = Number(monthlyCap) || 6000;
-    const patch: Partial<UserProfile> = {
-      displayName: displayName.trim(),
-      upiId: upiId.trim() || undefined,
-      avatarUrl: avatarUrl.trim() || undefined,
-      defaultTipPercent,
-      roundingEnabled,
-      defaultSplitMode,
-      monthlyCap: capNum,
-    };
+    setIsSaving(true);
+    try {
+      const {
+        data: { user: currentUser },
+      } = await supabase.auth.getUser();
 
-    saveLocalProfile({
-      name: displayName.trim(),
-      monthlyCap: capNum,
-      upi: patch.upiId,
-      avatarUrl: patch.avatarUrl,
-      defaultTipPercent: patch.defaultTipPercent,
-      roundingEnabled: patch.roundingEnabled,
-      defaultSplitMode: patch.defaultSplitMode,
-    });
+      const targetUser = currentUser || user;
+      if (!targetUser) {
+        toast.error("Please sign in to save profile preferences.");
+        setIsSaving(false);
+        return;
+      }
 
-    await updateProfile(patch);
-    toast.success("Profile & preferences saved!");
-    if (onSuccess) onSuccess();
+      const budgetNum = Number(monthlyCap) || 6000;
+
+      const { error } = await supabase.from("profiles").upsert({
+        id: targetUser.id,
+        full_name: displayName.trim(),
+        display_name: displayName.trim(),
+        avatar_url: avatarUrl,
+        upi_vpa: upiId.trim(),
+        upi_id: upiId.trim(),
+        monthly_budget: budgetNum,
+        monthly_cap: budgetNum,
+        split_preference: defaultSplitMode,
+        default_split_mode: defaultSplitMode,
+        default_tip_percent: defaultTipPercent,
+        rounding_enabled: roundingEnabled,
+        updated_at: new Date().toISOString(),
+      });
+
+      if (error) {
+        console.error("Failed to save profile:", error);
+        toast.error(`Database error: ${error.message}`);
+        setIsSaving(false);
+        return;
+      }
+
+      saveLocalProfile({
+        name: displayName.trim(),
+        monthlyCap: budgetNum,
+        upi: upiId.trim(),
+        avatarUrl: avatarUrl,
+        defaultTipPercent,
+        roundingEnabled,
+        defaultSplitMode,
+      });
+
+      await fetchProfile(targetUser.id);
+      toast.success("Profile & preferences saved!");
+      setIsSaving(false);
+      if (onSuccess) onSuccess();
+    } catch (err) {
+      console.error("Failed to save profile:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to save profile.");
+      setIsSaving(false);
+    }
   };
 
   const email = user?.email || authProfile?.email || "Guest Session";
@@ -423,9 +458,18 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
       <button
         type="button"
         onClick={handleSave}
-        className="w-full flex items-center justify-center gap-2 rounded-2xl bg-[#CCFF00] py-3.5 font-bold text-xs text-zinc-950 shadow-lg shadow-[#CCFF00]/15 hover:bg-[#b8e600] transition active:scale-[0.98]"
+        disabled={isSaving}
+        className="w-full flex items-center justify-center gap-2 rounded-2xl bg-[#CCFF00] py-3.5 font-bold text-xs text-zinc-950 shadow-lg shadow-[#CCFF00]/15 hover:bg-[#b8e600] transition active:scale-[0.98] disabled:opacity-60 cursor-pointer"
       >
-        <Check className="h-4 w-4 stroke-[2.5]" /> Save Profile &amp; Preferences
+        {isSaving ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin text-zinc-950" /> Saving Preferences…
+          </>
+        ) : (
+          <>
+            <Check className="h-4 w-4 stroke-[2.5]" /> Save Profile &amp; Preferences
+          </>
+        )}
       </button>
 
       {user && (
