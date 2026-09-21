@@ -63,12 +63,38 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
     }
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setSelectedCropImage(reader.result);
-      }
+      if (typeof reader.result !== "string") return;
+      const rawDataUrl = reader.result;
+      const img = new Image();
+      img.onload = () => {
+        const MAX_DIM = 1200;
+        let w = img.width;
+        let h = img.height;
+        if (w > MAX_DIM || h > MAX_DIM) {
+          if (w > h) {
+            h = Math.round((h * MAX_DIM) / w);
+            w = MAX_DIM;
+          } else {
+            w = Math.round((w * MAX_DIM) / h);
+            h = MAX_DIM;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, w, h);
+            setSelectedCropImage(canvas.toDataURL("image/jpeg", 0.92));
+            return;
+          }
+        }
+        setSelectedCropImage(rawDataUrl);
+      };
+      img.src = rawDataUrl;
     };
     reader.readAsDataURL(file);
   };
+
 
   const handleCropSave = async (blob: Blob) => {
     setUploading(true);

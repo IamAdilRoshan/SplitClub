@@ -31,7 +31,16 @@ export function AvatarCropModal({
   const imageRef = useRef<HTMLImageElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Reset pan & zoom when image changes
+  // Lock background scrolling on body while modal is open
+  useEffect(() => {
+    const originalStyle = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = originalStyle;
+    };
+  }, []);
+
+  // Reset pan & zoom when image source changes
   useEffect(() => {
     setPan({ x: 0, y: 0 });
     setZoom(1);
@@ -61,7 +70,7 @@ export function AvatarCropModal({
     }
   };
 
-  // Base scale fits the image to the aperture
+  // Base scale fits the full image into the aperture (objectFit="contain" behavior)
   const baseScale = naturalSize
     ? Math.min(APERTURE_SIZE / naturalSize.width, APERTURE_SIZE / naturalSize.height)
     : 1;
@@ -90,7 +99,7 @@ export function AvatarCropModal({
       );
       const effectiveScale = curBaseScale * zoom;
 
-      // Draw centered image on 400x400 canvas based on scale and pan offsets
+      // Draw centered image on 400x400 output canvas based on scale and pan offsets
       const scaledWidth = img.naturalWidth * effectiveScale * (400 / APERTURE_SIZE);
       const scaledHeight = img.naturalHeight * effectiveScale * (400 / APERTURE_SIZE);
 
@@ -106,8 +115,8 @@ export function AvatarCropModal({
             if (b) resolve(b);
             else reject(new Error("Canvas blob conversion failed."));
           },
-          "image/webp",
-          0.9
+          "image/jpeg",
+          0.92
         );
       });
 
@@ -120,8 +129,8 @@ export function AvatarCropModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bento-card relative w-full max-w-md space-y-5 rounded-[28px] border border-white/10 bg-[#18191D] p-6 text-white shadow-2xl animate-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 h-[100dvh] overflow-hidden flex items-center justify-center bg-black/85 p-4 backdrop-blur-md animate-in fade-in duration-150">
+      <div className="bento-card relative w-full max-w-md space-y-5 rounded-[28px] border border-white/10 bg-[#18191D] p-6 text-white shadow-2xl animate-in zoom-in-95 duration-150">
         <header className="flex items-center justify-between border-b border-zinc-800 pb-3">
           <h2 className="text-lg font-bold text-white font-display">Frame &amp; Zoom Photo</h2>
           <button
@@ -167,8 +176,8 @@ export function AvatarCropModal({
             <div className="pointer-events-none absolute inset-0 rounded-full border border-white/20" />
           </div>
 
-          <p className="text-[11px] text-zinc-400 font-medium">
-            Drag to reposition &amp; zoom out down to 0.3x to frame head completely
+          <p className="text-[11px] text-zinc-400 font-medium text-center">
+            Drag photo &amp; zoom down to 0.1x to fit full head &amp; shoulders in circle
           </p>
         </div>
 
@@ -184,7 +193,7 @@ export function AvatarCropModal({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.max(0.3, Number((z - 0.1).toFixed(2))))}
+              onClick={() => setZoom((z) => Math.max(0.1, Number((z - 0.1).toFixed(2))))}
               className="text-zinc-400 hover:text-[#CCFF00] p-1"
               title="Zoom out"
             >
@@ -193,9 +202,9 @@ export function AvatarCropModal({
 
             <input
               type="range"
-              min="0.3"
+              min="0.1"
               max="3"
-              step="0.05"
+              step="0.02"
               value={zoom}
               onChange={(e) => setZoom(Number(e.target.value))}
               className="h-1.5 flex-1 cursor-pointer rounded-lg bg-zinc-800 accent-[#CCFF00]"
@@ -247,7 +256,7 @@ export function AvatarCropModal({
               </>
             ) : (
               <>
-                <Check className="h-4 w-4" /> Save Photo
+                <Check className="h-4 w-4 stroke-[2.5]" /> Save Photo
               </>
             )}
           </button>
@@ -256,5 +265,3 @@ export function AvatarCropModal({
     </div>
   );
 }
-
-

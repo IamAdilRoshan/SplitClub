@@ -232,7 +232,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const uploadAvatarBlob = async (blob: Blob): Promise<string> => {
     if (!user) throw new Error("You must be signed in to upload a profile picture.");
-    const path = `${user.id}/avatar.jpg`;
+    const path = `${user.id}/${Date.now()}.jpg`;
 
     const { error: uploadErr } = await supabase.storage
       .from("avatars")
@@ -243,11 +243,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const { data: publicUrlData } = supabase.storage.from("avatars").getPublicUrl(path);
-    const publicUrl = `${publicUrlData.publicUrl}?t=${Date.now()}`;
+    const publicUrl = publicUrlData.publicUrl;
+
+    try {
+      await supabase
+        .from("profiles")
+        .update({ avatar_url: publicUrl, updated_at: new Date().toISOString() })
+        .eq("id", user.id);
+    } catch {
+      /* ignore DB missing errors */
+    }
 
     await updateProfile({ avatarUrl: publicUrl });
     return publicUrl;
   };
+
 
   return (
     <AuthContext.Provider
