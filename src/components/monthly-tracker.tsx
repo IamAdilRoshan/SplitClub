@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { TrendingUp, Calendar, Zap } from "lucide-react";
+import { TrendingUp, Calendar } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 
@@ -124,8 +124,8 @@ export function MonthlyTracker({ monthSpend = 0, monthlyCap = 6000 }: MonthlyTra
   // Active point
   const activePt = points[activeIdx] || points[points.length - 1]!;
 
-  // Tooltip horizontal clamping (minimum 52px padding from card edges)
-  const clampedX = Math.max(52, Math.min(activePt.x, svgWidth - 52));
+  // Tooltip horizontal clamping (minimum 55px padding from SVG edges)
+  const clampedX = Math.max(55, Math.min(activePt.x, svgWidth - 55));
 
   return (
     <div className="bento-card relative space-y-4 p-5 bg-[#16171C] border border-white/10 rounded-[28px] shadow-2xl">
@@ -150,7 +150,7 @@ export function MonthlyTracker({ monthSpend = 0, monthlyCap = 6000 }: MonthlyTra
         </div>
       </div>
 
-      {/* 2. SVG Interactive Bezier Spline Container with Dynamic Y-Scaling */}
+      {/* 2. SVG Interactive Bezier Spline Container with Locked Tooltip inside SVG Coordinate Space */}
       <div className="relative h-44 w-full overflow-visible rounded-2xl bg-[#0E0F12]/90 p-2 border border-white/5 select-none my-3">
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
@@ -254,23 +254,38 @@ export function MonthlyTracker({ monthSpend = 0, monthlyCap = 6000 }: MonthlyTra
             className="animate-ping"
             style={{ transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)" }}
           />
-        </svg>
 
-        {/* 3. Floating Clamped Volt Lime Tooltip Pill Centered Directly Over Active Dot */}
-        <div
-          className="absolute pointer-events-none transition-all duration-300 ease-out z-20"
-          style={{
-            left: `${(clampedX / svgWidth) * 100}%`,
-            top: `${(activePt.y / svgHeight) * 100}%`,
-            transform: "translate(-50%, -100%)",
-          }}
-        >
-          <div className="flex items-center gap-1.5 rounded-full bg-[#D4FF00] px-3 py-1 font-mono text-[11px] font-extrabold text-black shadow-xl shadow-[#D4FF00]/20 whitespace-nowrap mb-1">
-            <Zap className="h-3 w-3 text-black fill-black" />
-            <span>₹{activePt.value.toLocaleString()}</span>
-          </div>
-          <div className="mx-auto -mt-1.5 h-1.5 w-1.5 rotate-45 bg-[#D4FF00]" />
-        </div>
+          {/* Locked SVG Tooltip Pill Group Sharing Exact SVG Coordinate Space (x, y) */}
+          {activePt && (
+            <g
+              className="pointer-events-none transition-all duration-300 ease-out"
+              transform={`translate(${clampedX},${Math.max(34, activePt.y - 12)})`}
+            >
+              <g transform="translate(-48, -26)">
+                <rect
+                  width="96"
+                  height="24"
+                  rx="12"
+                  fill="#D4FF00"
+                  className="drop-shadow-[0_0_12px_rgba(212,255,0,0.5)]"
+                />
+                <text
+                  x="48"
+                  y="16"
+                  textAnchor="middle"
+                  fill="#000000"
+                  fontSize="11"
+                  fontWeight="700"
+                  fontFamily="monospace"
+                >
+                  {`₹${activePt.value.toLocaleString()}`}
+                </text>
+              </g>
+              {/* Downward pointer triangle */}
+              <polygon points="-4,-2 4,-2 0,3" fill="#D4FF00" />
+            </g>
+          )}
+        </svg>
       </div>
 
       {/* Month Labels Axis */}
