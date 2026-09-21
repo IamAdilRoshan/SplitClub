@@ -174,7 +174,7 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
         {/* Avatar Container with Absolute Badge */}
         <div className="relative mx-auto my-4 h-28 w-28">
           {/* Round Image Frame */}
-          <div className="relative h-full w-full overflow-hidden rounded-full border-2 border-zinc-700 bg-zinc-800/90 shadow-xl">
+          <div className="h-full w-full overflow-hidden rounded-full border-2 border-zinc-700 bg-zinc-800">
             {uploading ? (
               <div className="flex h-full w-full items-center justify-center">
                 <Loader2 className="h-8 w-8 animate-spin text-[#CCFF00]" />
@@ -182,24 +182,22 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
             ) : avatarUrl ? (
               <img
                 src={avatarUrl}
-                alt={displayName || "Profile"}
-                className="block h-full w-full rounded-full object-cover object-center"
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                alt="Avatar"
+                className="h-full w-full object-cover object-center"
               />
             ) : (
-              <div className="flex h-full w-full items-center justify-center text-3xl font-bold uppercase text-zinc-300 font-mono">
-                {initials}
+              <div className="flex h-full w-full items-center justify-center text-3xl font-bold uppercase text-zinc-300">
+                {authProfile?.displayName?.charAt(0) || user?.email?.charAt(0) || "U"}
               </div>
             )}
           </div>
 
-          {/* Floating Edit Badge (Outside the overflow-hidden boundary) */}
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
             aria-label="Upload photo"
-            className="absolute bottom-0 right-0 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[#CCFF00] text-zinc-950 shadow-lg ring-4 ring-[#18191D] transition-transform hover:scale-110 active:scale-95 cursor-pointer disabled:opacity-50"
+            className="absolute bottom-0 right-0 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[#CCFF00] text-zinc-950 shadow-md transition hover:scale-105 active:scale-95 cursor-pointer disabled:opacity-50"
           >
             <Camera className="h-4 w-4 stroke-[2.5]" />
           </button>

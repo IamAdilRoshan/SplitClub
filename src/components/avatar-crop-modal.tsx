@@ -1,16 +1,51 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useCallback, useEffect } from "react";
+import Cropper, { type Area, type Point } from "react-easy-crop";
 import { Check, Loader2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 
-const APERTURE_SIZE = 240;
-
-const createImage = (url: string): Promise<HTMLImageElement> =>
-  new Promise((resolve, reject) => {
-    const image = new Image();
-    image.addEventListener("load", () => resolve(image));
-    image.addEventListener("error", (error) => reject(error));
-    image.setAttribute("crossOrigin", "anonymous");
-    image.src = url;
+export const createCroppedImageBlob = async (
+  imageSrc: string,
+  pixelCrop: { x: number; y: number; width: number; height: number }
+): Promise<Blob> => {
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = reject;
+    image.src = imageSrc;
   });
+
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("No 2d context");
+
+  // Set export dimensions to standard clean avatar size
+  const targetSize = 400;
+  canvas.width = targetSize;
+  canvas.height = targetSize;
+
+  ctx.drawImage(
+    image,
+    pixelCrop.x,
+    pixelCrop.y,
+    pixelCrop.width,
+    pixelCrop.height,
+    0,
+    0,
+    targetSize,
+    targetSize
+  );
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("Canvas export failed"));
+      },
+      "image/jpeg",
+      0.9
+    );
+  });
+};
 
 export function AvatarCropModal({
   imageSrc,
@@ -21,15 +56,10 @@ export function AvatarCropModal({
   onCropSave: (blob: Blob) => Promise<void>;
   onClose: () => void;
 }) {
+  const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
   const [saving, setSaving] = useState(false);
-  const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
-
-  const imageRef = useRef<HTMLImageElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
 
   // Lock background scrolling on body while modal is open
   useEffect(() => {
@@ -40,86 +70,15 @@ export function AvatarCropModal({
     };
   }, []);
 
-  // Reset pan & zoom when image source changes
-  useEffect(() => {
-    setPan({ x: 0, y: 0 });
-    setZoom(1);
-    setNaturalSize(null);
-  }, [imageSrc]);
-
-  const handlePointerDown = (e: React.PointerEvent) => {
-    setIsDragging(true);
-    setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
-    if (e.currentTarget) {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    }
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!isDragging) return;
-    setPan({
-      x: e.clientX - dragStart.x,
-      y: e.clientY - dragStart.y,
-    });
-  };
-
-  const handlePointerUp = (e: React.PointerEvent) => {
-    setIsDragging(false);
-    if (e.currentTarget && e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-  };
-
-  // Base scale fits the full image into the aperture (objectFit="contain" behavior)
-  const baseScale = naturalSize
-    ? Math.min(APERTURE_SIZE / naturalSize.width, APERTURE_SIZE / naturalSize.height)
-    : 1;
+  const onCropComplete = useCallback((_croppedArea: Area, croppedPixels: Area) => {
+    setCroppedAreaPixels(croppedPixels);
+  }, []);
 
   const handleApply = async () => {
+    if (!croppedAreaPixels) return;
     setSaving(true);
     try {
-      const img = await createImage(imageSrc);
-
-      const canvas = document.createElement("canvas");
-      canvas.width = 400;
-      canvas.height = 400;
-      const ctx = canvas.getContext("2d");
-
-      if (!ctx) {
-        throw new Error("Could not initialize 2D canvas context.");
-      }
-
-      // Dark tactile background fill matching app canvas
-      ctx.fillStyle = "#18191D";
-      ctx.fillRect(0, 0, 400, 400);
-
-      const curBaseScale = Math.min(
-        APERTURE_SIZE / img.naturalWidth,
-        APERTURE_SIZE / img.naturalHeight
-      );
-      const effectiveScale = curBaseScale * zoom;
-
-      // Draw centered image on 400x400 output canvas based on scale and pan offsets
-      const scaledWidth = img.naturalWidth * effectiveScale * (400 / APERTURE_SIZE);
-      const scaledHeight = img.naturalHeight * effectiveScale * (400 / APERTURE_SIZE);
-
-      const drawX = 200 - scaledWidth / 2 + pan.x * (400 / APERTURE_SIZE);
-      const drawY = 200 - scaledHeight / 2 + pan.y * (400 / APERTURE_SIZE);
-
-      ctx.drawImage(img, drawX, drawY, scaledWidth, scaledHeight);
-
-      // Export as compressed WebP/JPEG blob (400x400)
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob(
-          (b) => {
-            if (b) resolve(b);
-            else reject(new Error("Canvas blob conversion failed."));
-          },
-          "image/jpeg",
-          0.92
-        );
-      });
-
+      const blob = await createCroppedImageBlob(imageSrc, croppedAreaPixels);
       await onCropSave(blob);
     } catch (err) {
       console.error("Crop error:", err);
@@ -129,10 +88,10 @@ export function AvatarCropModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 h-[100dvh] overflow-hidden flex items-center justify-center bg-black/85 p-4 backdrop-blur-md animate-in fade-in duration-150">
-      <div className="bento-card relative w-full max-w-md space-y-5 rounded-[28px] border border-white/10 bg-[#18191D] p-6 text-white shadow-2xl animate-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md animate-in fade-in duration-150">
+      <div className="bento-card relative w-full max-w-md space-y-4 rounded-[28px] border border-white/10 bg-[#18191D] p-6 text-white shadow-2xl animate-in zoom-in-95 duration-150">
         <header className="flex items-center justify-between border-b border-zinc-800 pb-3">
-          <h2 className="text-lg font-bold text-white font-display">Frame &amp; Zoom Photo</h2>
+          <h2 className="text-lg font-bold text-white font-display">Crop Profile Photo</h2>
           <button
             type="button"
             onClick={onClose}
@@ -144,44 +103,25 @@ export function AvatarCropModal({
           </button>
         </header>
 
-        {/* Circular Mask Crop Viewport */}
-        <div className="flex flex-col items-center space-y-4">
-          <div
-            ref={containerRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            className="relative h-64 w-64 overflow-hidden rounded-full border-4 border-[#CCFF00] bg-[#121316] shadow-lg shadow-[#CCFF00]/10 cursor-grab active:cursor-grabbing touch-none select-none flex items-center justify-center"
-          >
-            <img
-              ref={imageRef}
-              src={imageSrc}
-              alt="Crop target"
-              draggable={false}
-              crossOrigin="anonymous"
-              onLoad={(e) => {
-                const img = e.currentTarget;
-                setNaturalSize({ width: img.naturalWidth, height: img.naturalHeight });
-              }}
-              className="max-h-none max-w-none transition-transform duration-75 pointer-events-none"
-              style={{
-                width: naturalSize ? `${naturalSize.width * baseScale}px` : "auto",
-                height: naturalSize ? `${naturalSize.height * baseScale}px` : "auto",
-                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-              }}
-            />
-
-            {/* Subtle Overlay Guide Ring */}
-            <div className="pointer-events-none absolute inset-0 rounded-full border border-white/20" />
-          </div>
-
-          <p className="text-[11px] text-zinc-400 font-medium text-center">
-            Drag photo &amp; zoom down to 0.1x to fit full head &amp; shoulders in circle
-          </p>
+        {/* Cropper Frame */}
+        <div className="relative h-72 w-full overflow-hidden rounded-2xl bg-zinc-950 border border-white/10 shadow-inner">
+          <Cropper
+            image={imageSrc}
+            crop={crop}
+            zoom={zoom}
+            aspect={1}
+            cropShape="round"
+            showGrid={false}
+            minZoom={1}
+            maxZoom={3}
+            restrictPosition={true}
+            onCropChange={setCrop}
+            onZoomChange={setZoom}
+            onCropComplete={onCropComplete}
+          />
         </div>
 
-        {/* Zoom Controls Slider */}
+        {/* Zoom Controls */}
         <div className="space-y-2 rounded-2xl border border-zinc-800/80 p-3.5 bg-zinc-900/60">
           <div className="flex items-center justify-between text-xs text-zinc-400 font-medium">
             <span className="flex items-center gap-1.5">
@@ -193,7 +133,7 @@ export function AvatarCropModal({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.max(0.1, Number((z - 0.1).toFixed(2))))}
+              onClick={() => setZoom((z) => Math.max(1, Number((z - 0.1).toFixed(2))))}
               className="text-zinc-400 hover:text-[#CCFF00] p-1"
               title="Zoom out"
             >
@@ -202,7 +142,7 @@ export function AvatarCropModal({
 
             <input
               type="range"
-              min="0.1"
+              min="1"
               max="3"
               step="0.02"
               value={zoom}
@@ -223,7 +163,7 @@ export function AvatarCropModal({
               type="button"
               onClick={() => {
                 setZoom(1);
-                setPan({ x: 0, y: 0 });
+                setCrop({ x: 0, y: 0 });
               }}
               className="text-zinc-400 hover:text-white text-xs ml-1"
               title="Reset position"
@@ -233,8 +173,8 @@ export function AvatarCropModal({
           </div>
         </div>
 
-        {/* Actions */}
-        <div className="grid grid-cols-2 gap-3 pt-2">
+        {/* Modal Actions */}
+        <div className="grid grid-cols-2 gap-3 pt-1">
           <button
             type="button"
             onClick={onClose}
@@ -247,7 +187,7 @@ export function AvatarCropModal({
           <button
             type="button"
             onClick={handleApply}
-            disabled={saving}
+            disabled={saving || !croppedAreaPixels}
             className="flex items-center justify-center gap-2 rounded-2xl bg-[#CCFF00] py-3 text-xs font-bold text-zinc-950 shadow-lg shadow-[#CCFF00]/15 hover:bg-[#b8e600] transition disabled:opacity-60"
           >
             {saving ? (
