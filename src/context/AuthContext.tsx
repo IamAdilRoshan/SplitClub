@@ -87,38 +87,56 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         defaultSplitMode: local.defaultSplitMode ?? "itemized",
       };
 
-      // Try fetching from database if Supabase is connected
+      // Query profiles table directly on mount/signin
       const { data, error } = await supabase
         .from("profiles")
         .select("*")
         .eq("id", currentUser.id)
         .single();
 
+      if (error && error.code !== "PGRST116") {
+        console.error("Supabase profile fetch error:", error);
+      }
+
       if (data && !error) {
         fetchedProfile = {
           id: currentUser.id,
           email: currentUser.email || "",
-          displayName: data.display_name || metaName,
+          displayName: data.full_name || data.display_name || metaName,
           avatarUrl: data.avatar_url || metaAvatar || local.avatarUrl,
-          upiId: data.upi_id || local.upi || "",
-          monthlyCap: data.monthly_cap ? Number(data.monthly_cap) : local.monthlyCap || 6000,
-          defaultTipPercent: typeof data.default_tip_percent === "number" ? data.default_tip_percent : local.defaultTipPercent || 0,
-          roundingEnabled: typeof data.rounding_enabled === "boolean" ? data.rounding_enabled : local.roundingEnabled ?? true,
-          defaultSplitMode: data.default_split_mode || local.defaultSplitMode || "itemized",
+          upiId: data.upi_vpa || data.upi_id || local.upi || "",
+          monthlyCap: data.monthly_budget
+            ? Number(data.monthly_budget)
+            : data.monthly_cap
+              ? Number(data.monthly_cap)
+              : local.monthlyCap || 6000,
+          defaultTipPercent:
+            typeof data.default_tip_percent === "number"
+              ? data.default_tip_percent
+              : local.defaultTipPercent || 0,
+          roundingEnabled:
+            typeof data.rounding_enabled === "boolean"
+              ? data.rounding_enabled
+              : local.roundingEnabled ?? true,
+          defaultSplitMode:
+            data.split_preference || data.default_split_mode || local.defaultSplitMode || "itemized",
         };
       } else {
-        // Fallback sync: if no row exists in profiles, insert a record using user_metadata
+        // Fallback sync: if no row exists in profiles, insert initial record
         try {
           await supabase.from("profiles").upsert({
             id: currentUser.id,
             display_name: metaName,
+            full_name: metaName,
             avatar_url: metaAvatar,
             upi_id: local.upi || undefined,
+            upi_vpa: local.upi || undefined,
             monthly_cap: local.monthlyCap || 6000,
+            monthly_budget: local.monthlyCap || 6000,
             updated_at: new Date().toISOString(),
           });
-        } catch {
-          /* ignore DB upsert errors */
+        } catch (upsertErr) {
+          console.error("Supabase profile initial upsert error:", upsertErr);
         }
       }
 
@@ -132,7 +150,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         roundingEnabled: fetchedProfile.roundingEnabled,
         defaultSplitMode: fetchedProfile.defaultSplitMode,
       });
-    } catch {
+    } catch (err) {
+      console.error("Profile sync exception:", err);
       /* fallback to local storage */
       const local = getProfile();
       const fallbackProfile: UserProfile = {
@@ -179,8 +198,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateProfile = async (data: Partial<UserProfile>) => {
     if (!profile) return;
     const updated: UserProfile = { ...profile, ...data };
-    setProfile(updated);
 
+    if (user) {
+      const payload: Record<string, unknown> = {
+        id: user.id,
+        display_name: updated.displayName,
+        full_name: updated.displayName,
+        avatar_url: updated.avatarUrl,
+        upi_id: updated.upiId,
+        upi_vpa: updated.upiId,
+        monthly_cap: updated.monthlyCap,
+        monthly_budget: updated.monthlyCap,
+        default_split_mode: updated.defaultSplitMode,
+        split_preference: updated.defaultSplitMode,
+        default_tip_percent: updated.defaultTipPercent,
+        rounding_enabled: updated.roundingEnabled,
+        updated_at: new Date().toISOString(),
+      };
+
+      const { error } = await supabase.from("profiles").upsert(payload);
+      if (error) {
+        console.error("Supabase profile save error:", error);
+        // Retry with core standard columns if any custom schema column missing
+        const fallbackPayload = {
+          id: user.id,
+          display_name: updated.displayName,
+          avatar_url: updated.avatarUrl,
+          upi_id: updated.upiId,
+          monthly_cap: updated.monthlyCap,
+          updated_at: new Date().toISOString(),
+        };
+        const { error: fallbackErr } = await supabase.from("profiles").upsert(fallbackPayload);
+        if (fallbackErr) {
+          console.error("Supabase profile fallback save error:", fallbackErr);
+          throw new Error(fallbackErr.message || "Failed to save profile in database");
+        }
+      }
+    }
+
+    setProfile(updated);
     saveLocalProfile({
       name: updated.displayName,
       monthlyCap: updated.monthlyCap || 6000,
@@ -190,24 +246,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       roundingEnabled: updated.roundingEnabled,
       defaultSplitMode: updated.defaultSplitMode,
     });
-
-    if (user) {
-      try {
-        await supabase.from("profiles").upsert({
-          id: user.id,
-          display_name: updated.displayName,
-          upi_id: updated.upiId,
-          monthly_cap: updated.monthlyCap,
-          avatar_url: updated.avatarUrl,
-          default_tip_percent: updated.defaultTipPercent,
-          rounding_enabled: updated.roundingEnabled,
-          default_split_mode: updated.defaultSplitMode,
-          updated_at: new Date().toISOString(),
-        });
-      } catch {
-        /* ignore column missing errors */
-      }
-    }
   };
 
   const uploadAvatar = async (file: File): Promise<string> => {

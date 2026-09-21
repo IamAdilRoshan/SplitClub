@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Home, Receipt, Plus, TrendingUp, User, Camera, QrCode } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 
-export type NavTab = "home" | "rooms" | "analytics" | "profile";
+export type NavTab = "home" | "rooms" | "analytics" | "profile" | "vault";
 
 interface FloatingDockProps {
   activeTab?: NavTab;
@@ -23,8 +23,9 @@ export function FloatingDock({
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
 
   const handleTabClick = (tab: NavTab) => {
-    if (tab === "profile") {
+    if (tab === "profile" || tab === "vault") {
       if (onOpenSettings) onOpenSettings();
+      if (onTabChange) onTabChange("vault");
     } else if (onTabChange) {
       onTabChange(tab);
     }
@@ -137,9 +138,11 @@ export function FloatingDock({
         {/* Item 5: Vault / Profile */}
         <button
           type="button"
-          onClick={() => handleTabClick("profile")}
+          onClick={() => handleTabClick("vault")}
           className={`flex flex-col items-center justify-center p-1.5 rounded-full transition ${
-            activeTab === "profile" ? "text-[#CCFF00]" : "text-zinc-400 hover:text-zinc-200"
+            activeTab === "profile" || activeTab === "vault"
+              ? "text-[#CCFF00]"
+              : "text-zinc-400 hover:text-zinc-200"
           }`}
           aria-label="Profile Settings"
         >

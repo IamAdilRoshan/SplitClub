@@ -153,6 +153,25 @@ function Home() {
     toast.success("Bill room deleted successfully.");
   };
 
+  const handleOpenProfile = () => {
+    setSettingsOpen(true);
+    setActiveTab("vault");
+  };
+
+  const handleCloseProfile = () => {
+    setSettingsOpen(false);
+    setActiveTab("home");
+  };
+
+  const handleTabChange = (tab: NavTab) => {
+    if (tab === "vault" || tab === "profile") {
+      handleOpenProfile();
+    } else {
+      setSettingsOpen(false);
+      setActiveTab(tab);
+    }
+  };
+
   const totalOwed = ledger.owedToMe.reduce((s, e) => s + e.amount, 0);
   const totalIOwe = ledger.iOwe.reduce((s, e) => s + e.amount, 0);
 
@@ -324,7 +343,7 @@ function Home() {
       <div className="pointer-events-none absolute -top-32 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-[#7C3AED]/15 blur-[140px]" />
 
       {/* Top App Bar Component */}
-      <TopNav />
+      <TopNav onOpenSettings={handleOpenProfile} />
 
       {/* VIEW 1: HOME TAB */}
       {activeTab === "home" && (
@@ -363,7 +382,7 @@ function Home() {
                 onClick={() => setJoinOpen(true)}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-[#CCFF00] transition group"
               >
-                <QrCode className="h-3.5 w-3.5 text-[#CCFF00] transition group-hover:scale-110" />
+                <QrCode className="h-3.5 w-3.5 text-[#CCFF00]" />
                 <span>Join via 6-letter Room Code</span>
               </button>
             </div>
@@ -585,15 +604,15 @@ function Home() {
       {/* Floating Bottom Navigation Dock */}
       <FloatingDock
         activeTab={activeTab}
-        onTabChange={(tab) => setActiveTab(tab)}
+        onTabChange={handleTabChange}
         onOpenScan={() => setScanModalOpen(true)}
         onOpenJoin={() => setJoinOpen(true)}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={handleOpenProfile}
       />
 
-      {/* Modals & Sheets */}
+      {/* Single Unified Modals & Sheets */}
       {joinOpen && <JoinSheet onClose={() => setJoinOpen(false)} />}
-      <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsModal isOpen={settingsOpen} onClose={handleCloseProfile} />
 
       {/* Scan Receipt Modal */}
       {scanModalOpen && (

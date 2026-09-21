@@ -4,9 +4,13 @@ import { LogIn } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { SettingsModal } from "./settings-modal";
 
-export function TopNav() {
+interface TopNavProps {
+  onOpenSettings?: () => void;
+}
+
+export function TopNav({ onOpenSettings }: TopNavProps) {
   const { user, profile, signInWithGoogle } = useAuth();
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [localSettingsOpen, setLocalSettingsOpen] = useState(false);
 
   const displayName = profile?.displayName || "User";
   const avatarUrl = profile?.avatarUrl || "";
@@ -16,6 +20,14 @@ export function TopNav() {
     .join("")
     .slice(0, 2)
     .toUpperCase();
+
+  const handleAvatarClick = () => {
+    if (onOpenSettings) {
+      onOpenSettings();
+    } else {
+      setLocalSettingsOpen(true);
+    }
+  };
 
   return (
     <>
@@ -32,8 +44,8 @@ export function TopNav() {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="relative h-10 w-10 overflow-hidden rounded-full border-2 border-zinc-700 bg-zinc-800 transition hover:border-zinc-500 shrink-0"
+            onClick={handleAvatarClick}
+            className="relative h-10 w-10 overflow-hidden rounded-full border-2 border-zinc-700 bg-zinc-800 transition hover:border-zinc-500 shrink-0 cursor-pointer"
             aria-label="Profile settings"
           >
             {avatarUrl ? (
@@ -50,8 +62,6 @@ export function TopNav() {
             )}
           </button>
 
-
-
           {!user ? (
             <button
               type="button"
@@ -64,7 +74,12 @@ export function TopNav() {
         </div>
       </header>
 
-      <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      {!onOpenSettings && (
+        <SettingsModal
+          isOpen={localSettingsOpen}
+          onClose={() => setLocalSettingsOpen(false)}
+        />
+      )}
     </>
   );
 }
