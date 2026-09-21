@@ -171,7 +171,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         upi_vpa: updated.upiId,
         monthly_budget: updated.monthlyCap,
         split_preference: updated.defaultSplitMode,
-      });
+      } as any);
 
       if (res.error) {
         console.error("Supabase profile save error:", res.error);
