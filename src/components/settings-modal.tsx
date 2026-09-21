@@ -170,33 +170,41 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
       />
 
       {/* Professional Avatar Header */}
-      <div className="flex flex-col items-center justify-center text-center space-y-3 p-5 rounded-[28px] border border-white/5 bg-[#121316]/60 backdrop-blur">
-        <div className="relative mx-auto h-24 w-24">
-          <div className="h-full w-full rounded-full overflow-hidden border-2 border-zinc-700 bg-zinc-800 flex items-center justify-center shadow-xl">
+      <div className="flex flex-col items-center justify-center text-center space-y-3 pb-2 border-b border-white/5">
+        {/* Avatar Container with Absolute Badge */}
+        <div className="relative mx-auto my-4 h-28 w-28">
+          {/* Round Image Frame */}
+          <div className="relative h-full w-full overflow-hidden rounded-full border-2 border-zinc-700 bg-zinc-800/90 shadow-xl">
             {uploading ? (
-              <Loader2 className="h-8 w-8 animate-spin text-[#CCFF00]" />
-            ) : avatarUrl && avatarUrl.length > 4 ? (
+              <div className="flex h-full w-full items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-[#CCFF00]" />
+              </div>
+            ) : avatarUrl ? (
               <img
                 src={avatarUrl}
-                alt={displayName || "Avatar"}
-                className="h-full w-full object-cover rounded-full"
+                alt={displayName || "Profile"}
+                className="block h-full w-full rounded-full object-cover object-center"
+                style={{ width: "100%", height: "100%", objectFit: "cover" }}
               />
             ) : (
-              <span className="font-mono text-2xl font-bold text-white">{initials}</span>
+              <div className="flex h-full w-full items-center justify-center text-3xl font-bold uppercase text-zinc-300 font-mono">
+                {initials}
+              </div>
             )}
           </div>
 
+          {/* Floating Edit Badge (Outside the overflow-hidden boundary) */}
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#CCFF00] text-zinc-950 shadow-md hover:scale-105 transition disabled:opacity-50"
-            title="Upload photo"
             aria-label="Upload photo"
+            className="absolute bottom-0 right-0 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[#CCFF00] text-zinc-950 shadow-lg ring-4 ring-[#18191D] transition-transform hover:scale-110 active:scale-95 cursor-pointer disabled:opacity-50"
           >
             <Camera className="h-4 w-4 stroke-[2.5]" />
           </button>
         </div>
+
 
 
         {/* Clean Avatar Action Pills */}
