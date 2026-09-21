@@ -31,34 +31,56 @@ type AuthContextType = {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+export type ProfileUpsertData = {
+  displayName?: string;
+  display_name?: string;
+  fullName?: string;
+  full_name?: string;
+  avatarUrl?: string;
+  avatar_url?: string;
+  upiId?: string;
+  upi_vpa?: string;
+  upi_id?: string;
+  monthlyCap?: number;
+  monthly_budget?: number;
+  monthly_cap?: number;
+  defaultSplitMode?: string;
+  split_preference?: string;
+  default_split_mode?: string;
+  defaultTipPercent?: number;
+  default_tip_percent?: number;
+  roundingEnabled?: boolean;
+  rounding_enabled?: boolean;
+};
+
 export async function upsertProfileRow(
   userId: string,
-  data: {
-    displayName: string;
-    avatarUrl?: string;
-    upiId?: string;
-    monthlyCap?: number;
-    defaultSplitMode?: string;
-    defaultTipPercent?: number;
-    roundingEnabled?: boolean;
-  }
+  data: ProfileUpsertData
 ): Promise<{ error: Error | null }> {
   const now = new Date().toISOString();
+
+  const name = data.display_name || data.full_name || data.displayName || data.fullName || "";
+  const avatar = data.avatar_url ?? data.avatarUrl;
+  const upi = data.upi_vpa || data.upi_id || data.upiId || null;
+  const budget = data.monthly_budget ?? data.monthly_cap ?? data.monthlyCap ?? 6000;
+  const split = data.split_preference || data.default_split_mode || data.defaultSplitMode || "itemized";
+  const tip = data.default_tip_percent ?? data.defaultTipPercent ?? 0;
+  const rounding = data.rounding_enabled ?? data.roundingEnabled ?? true;
 
   // Dual column mapping payload (both display_name and full_name)
   const fullPayload: Record<string, unknown> = {
     id: userId,
-    full_name: data.displayName,
-    display_name: data.displayName,
-    avatar_url: data.avatarUrl || null,
-    upi_vpa: data.upiId || null,
-    upi_id: data.upiId || null,
-    monthly_budget: data.monthlyCap || 6000,
-    monthly_cap: data.monthlyCap || 6000,
-    split_preference: data.defaultSplitMode || "itemized",
-    default_split_mode: data.defaultSplitMode || "itemized",
-    default_tip_percent: data.defaultTipPercent || 0,
-    rounding_enabled: data.roundingEnabled ?? true,
+    full_name: name,
+    display_name: name,
+    avatar_url: avatar || null,
+    upi_vpa: upi,
+    upi_id: upi,
+    monthly_budget: budget,
+    monthly_cap: budget,
+    split_preference: split,
+    default_split_mode: split,
+    default_tip_percent: tip,
+    rounding_enabled: rounding,
     updated_at: now,
   };
 
@@ -68,11 +90,11 @@ export async function upsertProfileRow(
   // Variant A: full_name, upi_vpa, monthly_budget, split_preference
   const payloadA: Record<string, unknown> = {
     id: userId,
-    full_name: data.displayName,
-    avatar_url: data.avatarUrl || null,
-    upi_vpa: data.upiId || null,
-    monthly_budget: data.monthlyCap || 6000,
-    split_preference: data.defaultSplitMode || "itemized",
+    full_name: name,
+    avatar_url: avatar || null,
+    upi_vpa: upi,
+    monthly_budget: budget,
+    split_preference: split,
     updated_at: now,
   };
   const { error: errA } = await supabase.from("profiles").upsert(payloadA);
@@ -81,11 +103,11 @@ export async function upsertProfileRow(
   // Variant B: display_name, upi_id, monthly_cap, default_split_mode
   const payloadB: Record<string, unknown> = {
     id: userId,
-    display_name: data.displayName,
-    avatar_url: data.avatarUrl || null,
-    upi_id: data.upiId || null,
-    monthly_cap: data.monthlyCap || 6000,
-    default_split_mode: data.defaultSplitMode || "itemized",
+    display_name: name,
+    avatar_url: avatar || null,
+    upi_id: upi,
+    monthly_cap: budget,
+    default_split_mode: split,
     updated_at: now,
   };
   const { error: errB } = await supabase.from("profiles").upsert(payloadB);
@@ -94,8 +116,8 @@ export async function upsertProfileRow(
   // Variant C: Minimal full_name
   const payloadC: Record<string, unknown> = {
     id: userId,
-    full_name: data.displayName,
-    avatar_url: data.avatarUrl || null,
+    full_name: name,
+    avatar_url: avatar || null,
     updated_at: now,
   };
   const { error: errC } = await supabase.from("profiles").upsert(payloadC);
@@ -104,8 +126,8 @@ export async function upsertProfileRow(
   // Variant D: Minimal display_name
   const payloadD: Record<string, unknown> = {
     id: userId,
-    display_name: data.displayName,
-    avatar_url: data.avatarUrl || null,
+    display_name: name,
+    avatar_url: avatar || null,
     updated_at: now,
   };
   const { error: errD } = await supabase.from("profiles").upsert(payloadD);
@@ -232,13 +254,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     if (user) {
       const res = await upsertProfileRow(user.id, {
-        displayName: updated.displayName,
-        avatarUrl: updated.avatarUrl,
-        upiId: updated.upiId,
-        monthlyCap: updated.monthlyCap,
-        defaultSplitMode: updated.defaultSplitMode,
-        defaultTipPercent: updated.defaultTipPercent,
-        roundingEnabled: updated.roundingEnabled,
+        display_name: updated.displayName,
+        full_name: updated.displayName,
+        avatar_url: updated.avatarUrl,
+        upi_vpa: updated.upiId,
+        monthly_budget: updated.monthlyCap,
+        split_preference: updated.defaultSplitMode,
       });
 
       if (res.error) {
@@ -248,15 +269,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     setProfile(updated);
-    saveLocalProfile({
-      name: updated.displayName,
-      monthlyCap: updated.monthlyCap || 6000,
-      upi: updated.upiId,
-      avatarUrl: updated.avatarUrl,
-      defaultTipPercent: updated.defaultTipPercent,
-      roundingEnabled: updated.roundingEnabled,
-      defaultSplitMode: updated.defaultSplitMode,
-    });
   };
 
   const uploadAvatar = async (file: File): Promise<string> => {
