@@ -338,7 +338,7 @@ function Home() {
 
   // 2. Neo-Tactile Finance Dashboard UI View
   return (
-    <main className="relative mx-auto min-h-screen w-full max-w-xl px-5 pb-28 md:pb-16 pt-4 bg-[#0E0F12] text-white">
+    <main className="relative mx-auto min-h-screen w-full max-w-xl px-5 pb-32 md:pb-16 pt-4 bg-[#0E0F12] text-white">
       {/* Ambient Top Glow */}
       <div className="pointer-events-none absolute -top-32 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-[#7C3AED]/15 blur-[140px]" />
 

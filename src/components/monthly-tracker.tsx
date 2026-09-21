@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { inr } from "@/lib/splitclub";
 import { TrendingUp, Calendar, Zap } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
@@ -78,21 +77,26 @@ export function MonthlyTracker({ monthSpend = 0, monthlyCap = 6000 }: MonthlyTra
     value: monthlyValues[idx] || 0,
   }));
 
-  // Dynamic vertical chart bounds calculation
-  const maxVal = Math.max(...monthlyValues, effectiveCap) * 1.25;
+  // Initial active month hover/touch selection
+  const [activeIdx, setActiveIdx] = useState<number>(rawPoints.length - 1);
+  const activeVal = rawPoints[activeIdx]?.value || 0;
 
-  // SVG dimensions with minimum 32px vertical padding
+  // Dynamic Y-axis height scaling based on active point and overall monthly values
+  const maxVal = Math.max(...monthlyValues, activeVal * 1.15, effectiveCap);
+  const dynamicCeiling = maxVal * 1.25;
+
+  // SVG dimensions
   const svgWidth = 380;
   const svgHeight = 150;
   const paddingX = 30;
-  const paddingY = 32; // Minimum 32px top and bottom padding
+  const paddingY = 32;
   const graphWidth = svgWidth - paddingX * 2;
   const graphHeight = svgHeight - paddingY * 2;
 
-  // Map data points to SVG coordinates
+  // Map data points to SVG coordinates using dynamicCeiling
   const points = rawPoints.map((p, idx) => {
     const x = paddingX + (idx / (rawPoints.length - 1)) * graphWidth;
-    const norm = maxVal > 0 ? p.value / maxVal : 0;
+    const norm = dynamicCeiling > 0 ? p.value / dynamicCeiling : 0;
     const y = svgHeight - paddingY - norm * graphHeight;
     return { ...p, x: Math.round(x), y: Math.round(y) };
   });
@@ -115,44 +119,38 @@ export function MonthlyTracker({ monthSpend = 0, monthlyCap = 6000 }: MonthlyTra
   const areaSplinePath = `${splinePath} L ${lastPt.x} ${svgHeight - paddingY} L ${firstPt.x} ${svgHeight - paddingY} Z`;
 
   // Secondary projected budget ceiling line
-  const budgetY = Math.round(svgHeight - paddingY - (effectiveCap / maxVal) * graphHeight);
+  const budgetY = Math.round(svgHeight - paddingY - (effectiveCap / dynamicCeiling) * graphHeight);
 
-  // Interactive Hover / Touch state
-  const [activeIdx, setActiveIdx] = useState<number>(points.length - 1); // Default to current active month
+  // Active point
   const activePt = points[activeIdx] || points[points.length - 1]!;
 
-  // Tooltip positioning anchored directly to active point with clamped horizontal offset
-  const clampedX = Math.max(48, Math.min(activePt.x, svgWidth - 48));
-  const tooltipTop = activePt.y - 36;
+  // Tooltip horizontal clamping (minimum 52px padding from card edges)
+  const clampedX = Math.max(52, Math.min(activePt.x, svgWidth - 52));
 
   return (
     <div className="bento-card relative space-y-4 p-5 bg-[#16171C] border border-white/10 rounded-[28px] shadow-2xl">
-      {/* Top Header & Spend Ratio with Mobile Spacing Fix */}
-      <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-[#D4FF00]" />
-            <h3 className="text-sm font-bold text-white tracking-tight font-display">
-              Monthly Tracker
-            </h3>
+      {/* 1. Header Spend Cap Layout (Single Non-wrapping Flex Row) */}
+      <div className="flex items-start justify-between gap-2 mb-3">
+        <div>
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300">
+            <TrendingUp className="w-3.5 h-3.5 text-[#D4FF00]" />
+            Monthly Tracker
           </div>
-          <p className="text-xs text-zinc-400">Interactive velocity spline vs budget</p>
+          <p className="text-[11px] text-zinc-500">Interactive velocity spline vs budget</p>
         </div>
-
-        <div className="text-right">
-          <p className="font-mono text-base font-extrabold text-white tabular-nums">
-            <span className={pctUsed > 100 ? "text-[#F87171]" : "text-[#D4FF00]"}>
-              {inr(monthSpend)}
-            </span>
-            <span className="text-xs text-zinc-500 font-normal"> / {inr(effectiveCap)}</span>
-          </p>
-          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block font-mono">
-            {pctUsed > 100 ? "Cap Exceeded" : "Spend Cap"}
+        <div className="text-right shrink-0">
+          <div className="flex items-baseline justify-end gap-1 font-mono text-xs whitespace-nowrap">
+            <span className="font-bold text-[#D4FF00]">₹{monthSpend.toLocaleString()}</span>
+            <span className="text-zinc-600">/</span>
+            <span className="text-zinc-400">₹{effectiveCap.toLocaleString()}</span>
+          </div>
+          <span className="block text-[9px] font-semibold tracking-wider text-zinc-500 uppercase">
+            SPEND CAP
           </span>
         </div>
       </div>
 
-      {/* SVG Interactive Bezier Spline Container */}
+      {/* 2. SVG Interactive Bezier Spline Container with Dynamic Y-Scaling */}
       <div className="relative h-44 w-full overflow-visible rounded-2xl bg-[#0E0F12]/90 p-2 border border-white/5 select-none my-3">
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
@@ -186,7 +184,11 @@ export function MonthlyTracker({ monthSpend = 0, monthlyCap = 6000 }: MonthlyTra
           <line x1={paddingX} y1={svgHeight - paddingY} x2={svgWidth - paddingX} y2={svgHeight - paddingY} stroke="rgba(255,255,255,0.04)" strokeDasharray="3 3" />
 
           {/* Translucent Fill beneath Volt Lime Spline */}
-          <path d={areaSplinePath} fill="url(#wave-area-fill)" />
+          <path
+            d={areaSplinePath}
+            fill="url(#wave-area-fill)"
+            style={{ transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)" }}
+          />
 
           {/* Path 2: Subdued Budget Ceiling */}
           <line
@@ -197,9 +199,10 @@ export function MonthlyTracker({ monthSpend = 0, monthlyCap = 6000 }: MonthlyTra
             stroke="url(#budget-stroke-slate)"
             strokeWidth="1.5"
             strokeDasharray="4 4"
+            style={{ transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)" }}
           />
 
-          {/* Path 1: Primary Volt Lime Spline */}
+          {/* Path 1: Primary Volt Lime Spline with Smooth Cubic Transition */}
           <path
             d={splinePath}
             fill="none"
@@ -207,9 +210,7 @@ export function MonthlyTracker({ monthSpend = 0, monthlyCap = 6000 }: MonthlyTra
             strokeWidth="3.5"
             strokeLinecap="round"
             style={{
-              strokeDasharray: 1000,
-              strokeDashoffset: 0,
-              transition: "stroke-dashoffset 1.5s ease-in-out",
+              transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
             }}
           />
 
@@ -223,6 +224,7 @@ export function MonthlyTracker({ monthSpend = 0, monthlyCap = 6000 }: MonthlyTra
             strokeOpacity="0.4"
             strokeWidth="1.5"
             strokeDasharray="2 2"
+            style={{ transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)" }}
           />
 
           {/* All Data Points on Spline */}
@@ -250,22 +252,24 @@ export function MonthlyTracker({ monthSpend = 0, monthlyCap = 6000 }: MonthlyTra
             stroke="#D4FF00"
             strokeOpacity="0.4"
             className="animate-ping"
+            style={{ transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)" }}
           />
         </svg>
 
-        {/* Floating Clamped Volt Lime Tooltip Pill */}
+        {/* 3. Floating Clamped Volt Lime Tooltip Pill Centered Directly Over Active Dot */}
         <div
-          className="absolute pointer-events-none transition-all duration-200 -translate-x-1/2 -translate-y-full z-20"
+          className="absolute pointer-events-none transition-all duration-300 ease-out z-20"
           style={{
             left: `${(clampedX / svgWidth) * 100}%`,
-            top: `${(tooltipTop / svgHeight) * 100}%`,
+            top: `${(activePt.y / svgHeight) * 100}%`,
+            transform: "translate(-50%, -100%)",
           }}
         >
-          <div className="flex items-center gap-1.5 rounded-full bg-[#D4FF00] px-3 py-1 font-mono text-[11px] font-extrabold text-black shadow-xl shadow-[#D4FF00]/20 whitespace-nowrap">
+          <div className="flex items-center gap-1.5 rounded-full bg-[#D4FF00] px-3 py-1 font-mono text-[11px] font-extrabold text-black shadow-xl shadow-[#D4FF00]/20 whitespace-nowrap mb-1">
             <Zap className="h-3 w-3 text-black fill-black" />
-            <span>{inr(activePt.value)}</span>
+            <span>₹{activePt.value.toLocaleString()}</span>
           </div>
-          <div className="mx-auto -mt-0.5 h-1.5 w-1.5 rotate-45 bg-[#D4FF00]" />
+          <div className="mx-auto -mt-1.5 h-1.5 w-1.5 rotate-45 bg-[#D4FF00]" />
         </div>
       </div>
 
@@ -285,7 +289,7 @@ export function MonthlyTracker({ monthSpend = 0, monthlyCap = 6000 }: MonthlyTra
         ))}
       </div>
 
-      {/* Sub-stats Row (Mobile Spacing Fix) */}
+      {/* Sub-stats Row */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
         {/* % Used Pill Badge */}
         <div className="flex-1 flex items-center justify-between rounded-2xl bg-zinc-900/80 p-3 border border-white/5">
