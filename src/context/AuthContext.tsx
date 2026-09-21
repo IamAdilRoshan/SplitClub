@@ -31,109 +31,20 @@ type AuthContextType = {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export type ProfileUpsertData = {
-  displayName?: string;
+export type ProfileUpsertPayload = {
   display_name?: string;
-  fullName?: string;
   full_name?: string;
-  avatarUrl?: string;
   avatar_url?: string;
-  upiId?: string;
   upi_vpa?: string;
-  upi_id?: string;
-  monthlyCap?: number;
   monthly_budget?: number;
-  monthly_cap?: number;
-  defaultSplitMode?: string;
   split_preference?: string;
-  default_split_mode?: string;
-  defaultTipPercent?: number;
-  default_tip_percent?: number;
-  roundingEnabled?: boolean;
-  rounding_enabled?: boolean;
+  [key: string]: any;
 };
 
-export async function upsertProfileRow(
-  userId: string,
-  data: ProfileUpsertData
-): Promise<{ error: Error | null }> {
-  const now = new Date().toISOString();
-
-  const name = data.display_name || data.full_name || data.displayName || data.fullName || "";
-  const avatar = data.avatar_url ?? data.avatarUrl;
-  const upi = data.upi_vpa || data.upi_id || data.upiId || null;
-  const budget = data.monthly_budget ?? data.monthly_cap ?? data.monthlyCap ?? 6000;
-  const split = data.split_preference || data.default_split_mode || data.defaultSplitMode || "itemized";
-  const tip = data.default_tip_percent ?? data.defaultTipPercent ?? 0;
-  const rounding = data.rounding_enabled ?? data.roundingEnabled ?? true;
-
-  // Dual column mapping payload (both display_name and full_name)
-  const fullPayload: Record<string, unknown> = {
-    id: userId,
-    full_name: name,
-    display_name: name,
-    avatar_url: avatar || null,
-    upi_vpa: upi,
-    upi_id: upi,
-    monthly_budget: budget,
-    monthly_cap: budget,
-    split_preference: split,
-    default_split_mode: split,
-    default_tip_percent: tip,
-    rounding_enabled: rounding,
-    updated_at: now,
-  };
-
-  const { error: errPrimary } = await supabase.from("profiles").upsert(fullPayload);
-  if (!errPrimary) return { error: null };
-
-  // Variant A: full_name, upi_vpa, monthly_budget, split_preference
-  const payloadA: Record<string, unknown> = {
-    id: userId,
-    full_name: name,
-    avatar_url: avatar || null,
-    upi_vpa: upi,
-    monthly_budget: budget,
-    split_preference: split,
-    updated_at: now,
-  };
-  const { error: errA } = await supabase.from("profiles").upsert(payloadA);
-  if (!errA) return { error: null };
-
-  // Variant B: display_name, upi_id, monthly_cap, default_split_mode
-  const payloadB: Record<string, unknown> = {
-    id: userId,
-    display_name: name,
-    avatar_url: avatar || null,
-    upi_id: upi,
-    monthly_cap: budget,
-    default_split_mode: split,
-    updated_at: now,
-  };
-  const { error: errB } = await supabase.from("profiles").upsert(payloadB);
-  if (!errB) return { error: null };
-
-  // Variant C: Minimal full_name
-  const payloadC: Record<string, unknown> = {
-    id: userId,
-    full_name: name,
-    avatar_url: avatar || null,
-    updated_at: now,
-  };
-  const { error: errC } = await supabase.from("profiles").upsert(payloadC);
-  if (!errC) return { error: null };
-
-  // Variant D: Minimal display_name
-  const payloadD: Record<string, unknown> = {
-    id: userId,
-    display_name: name,
-    avatar_url: avatar || null,
-    updated_at: now,
-  };
-  const { error: errD } = await supabase.from("profiles").upsert(payloadD);
-  if (!errD) return { error: null };
-
-  return { error: (errA || errB || errC || errD || errPrimary) as Error };
+export async function upsertProfileRow(userId: string, payload: ProfileUpsertPayload) {
+  return await supabase
+    .from("profiles")
+    .upsert({ id: userId, updated_at: new Date().toISOString(), ...payload }, { onConflict: "id" });
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
