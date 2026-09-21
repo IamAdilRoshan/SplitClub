@@ -142,7 +142,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const fetchedProfile: UserProfile = {
           id: data.id || userId,
           email: user?.email || data.email || "",
-          displayName: data.full_name || data.display_name || metaName || "User",
+          displayName: data.display_name || data.full_name || metaName || "User",
           avatarUrl: data.avatar_url || metaAvatar || "",
           upiId: data.upi_vpa || data.upi_id || "",
           monthlyCap: data.monthly_budget
@@ -159,15 +159,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
 
         setProfile(fetchedProfile);
-        saveLocalProfile({
-          name: fetchedProfile.displayName,
-          monthlyCap: fetchedProfile.monthlyCap || 6000,
-          upi: fetchedProfile.upiId,
-          avatarUrl: fetchedProfile.avatarUrl,
-          defaultTipPercent: fetchedProfile.defaultTipPercent,
-          roundingEnabled: fetchedProfile.roundingEnabled,
-          defaultSplitMode: fetchedProfile.defaultSplitMode,
-        });
       }
     } catch (err) {
       console.error("Profile fetch exception:", err);

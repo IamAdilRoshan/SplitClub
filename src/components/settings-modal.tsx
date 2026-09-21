@@ -20,23 +20,22 @@ import { AvatarCropModal } from "./avatar-crop-modal";
 
 export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
   const { user, profile: authProfile, fetchProfile, uploadAvatarBlob, signOut } = useAuth();
-  const local = getProfile();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [displayName, setDisplayName] = useState(authProfile?.displayName || local.name || "");
-  const [upiId, setUpiId] = useState(authProfile?.upiId || local.upi || "");
-  const [avatarUrl, setAvatarUrl] = useState(authProfile?.avatarUrl || local.avatarUrl || "");
+  const [displayName, setDisplayName] = useState(authProfile?.displayName || "");
+  const [upiId, setUpiId] = useState(authProfile?.upiId || "");
+  const [avatarUrl, setAvatarUrl] = useState(authProfile?.avatarUrl || "");
   const [defaultTipPercent, setDefaultTipPercent] = useState<number>(
-    authProfile?.defaultTipPercent ?? local.defaultTipPercent ?? 0
+    authProfile?.defaultTipPercent ?? 0
   );
   const [roundingEnabled, setRoundingEnabled] = useState<boolean>(
-    authProfile?.roundingEnabled ?? local.roundingEnabled ?? true
+    authProfile?.roundingEnabled ?? true
   );
   const [defaultSplitMode, setDefaultSplitMode] = useState<"itemized" | "equal">(
-    authProfile?.defaultSplitMode ?? local.defaultSplitMode ?? "itemized"
+    authProfile?.defaultSplitMode ?? "itemized"
   );
   const [monthlyCap, setMonthlyCap] = useState<string>(
-    String(authProfile?.monthlyCap || local.monthlyCap || 6000)
+    String(authProfile?.monthlyCap || 6000)
   );
 
   const [uploading, setUploading] = useState(false);
@@ -148,16 +147,6 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
         setIsSaving(false);
         return;
       }
-
-      saveLocalProfile({
-        name: displayName.trim(),
-        monthlyCap: budgetNum,
-        upi: upiId.trim(),
-        avatarUrl: avatarUrl,
-        defaultTipPercent,
-        roundingEnabled,
-        defaultSplitMode,
-      });
 
       await fetchProfile(targetUser.id);
       toast.success("Profile & preferences saved!");
