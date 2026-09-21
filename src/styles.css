@@ -43,28 +43,28 @@
   --color-tactile-card: #18191D;
   --color-tactile-card-alt: #1E1F24;
 
-  --font-display: "Plus Jakarta Sans", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", "Inter", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", sans-serif;
+  --font-sans: "Plus Jakarta Sans", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
 :root {
   --radius: 1.25rem;
-  /* Deep obsidian/charcoal base canvas */
-  --background: #0A0A0C;
+  /* Calibrated OLED-safe dark base canvas */
+  --background: #0E0F12;
   --foreground: #F4F4F5;
-  /* High-tactile card fill */
-  --surface: #18191D;
-  --card: #18191D;
+  /* High-tactile bento card fill */
+  --surface: #16171C;
+  --card: #16171C;
   --card-foreground: #F4F4F5;
-  --popover: #18191D;
+  --popover: #16171C;
   --popover-foreground: #F4F4F5;
   
   /* Volt Lime primary accent */
-  --neon: #CCFF00;
-  --neon-foreground: #09090B;
-  --primary: #CCFF00;
-  --primary-foreground: #09090B;
+  --neon: #D4FF00;
+  --neon-foreground: #000000;
+  --primary: #D4FF00;
+  --primary-foreground: #000000;
   
   /* Soft coral red for debts */
   --danger: #F87171;
@@ -77,16 +77,16 @@
   --muted-foreground: #A1A1AA;
   --accent: #27272A;
   --accent-foreground: #F4F4F5;
-  --border: rgba(255, 255, 255, 0.08);
+  --border: rgba(255, 255, 255, 0.07);
   --input: rgba(255, 255, 255, 0.1);
-  --ring: #CCFF00;
+  --ring: #D4FF00;
 }
 
 @utility input-base {
   width: 100%;
   border-radius: 1rem;
   border: 1px solid var(--input);
-  background-color: #18191D;
+  background-color: #16171C;
   padding: 0.75rem 1rem;
   color: var(--foreground);
   outline: none;
@@ -96,21 +96,21 @@
   }
 
   &:focus {
-    border-color: #CCFF00;
+    border-color: #D4FF00;
   }
 }
 
 @utility glass-card {
-  background-color: rgba(24, 25, 29, 0.6);
+  background-color: #16171C;
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(39, 39, 42, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 28px;
 }
 
 @utility bento-card {
-  background-color: rgba(24, 25, 29, 0.6);
+  background-color: #16171C;
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(39, 39, 42, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 28px;
   box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
 }
@@ -133,17 +133,20 @@
     border-color: var(--color-border);
   }
 
-  body {
-    background-color: #0A0A0C;
+  html,
+  body,
+  #root {
+    background-color: #0E0F12;
     color: var(--color-foreground);
-    font-family: var(--font-sans);
+    font-family: 'Plus Jakarta Sans', sans-serif;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
+    font-family: 'Plus Jakarta Sans', sans-serif;
     letter-spacing: -0.02em;
   }
 }

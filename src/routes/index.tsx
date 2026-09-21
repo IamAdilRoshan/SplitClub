@@ -175,12 +175,12 @@ function Home() {
   const totalOwed = ledger.owedToMe.reduce((s, e) => s + e.amount, 0);
   const totalIOwe = ledger.iOwe.reduce((s, e) => s + e.amount, 0);
 
-  if (!ready) return <div className="min-h-screen bg-[#0A0A0C]" />;
+  if (!ready) return <div className="min-h-screen bg-[#0E0F12]" />;
 
   // 1. Auth Gateway Screen (if unauthenticated and guest mode not toggled)
   if (!user && !isGuestMode) {
     return (
-      <main className="relative mx-auto flex min-h-screen w-full max-w-md flex-col justify-between px-6 py-12 bg-[#0A0A0C] text-white">
+      <main className="relative mx-auto flex min-h-screen w-full max-w-md flex-col justify-between px-6 py-12 bg-[#0E0F12] text-white">
         <div className="pointer-events-none absolute -top-32 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-[#CCFF00]/10 blur-[120px]" />
 
         {/* Brand Header */}
@@ -338,7 +338,7 @@ function Home() {
 
   // 2. Neo-Tactile Finance Dashboard UI View
   return (
-    <main className="relative mx-auto min-h-screen w-full max-w-xl px-5 pb-36 pt-4 bg-[#0A0A0C] text-white">
+    <main className="relative mx-auto min-h-screen w-full max-w-xl px-5 pb-28 md:pb-16 pt-4 bg-[#0E0F12] text-white">
       {/* Ambient Top Glow */}
       <div className="pointer-events-none absolute -top-32 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-[#7C3AED]/15 blur-[140px]" />
 

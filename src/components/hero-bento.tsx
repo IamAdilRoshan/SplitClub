@@ -9,7 +9,13 @@ export function HeroBento({ toCollect, toPay }: HeroBentoProps) {
   const netDues = toCollect - toPay;
 
   return (
-    <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#6D28D9]/90 via-[#5B21B6] to-[#4C1D95] p-6 text-white border border-white/10 shadow-[0_8px_32px_rgba(109,40,217,0.25)]">
+    <div
+      className="relative overflow-hidden rounded-[28px] p-6 text-white shadow-xl"
+      style={{
+        background: "linear-gradient(135deg, #6366F1 0%, #4F46E5 50%, #4338CA 100%)",
+        border: "1px solid rgba(255, 255, 255, 0.1)",
+      }}
+    >
       {/* Background ambient lighting subtle shapes */}
       <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl" />
       <div className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-purple-900/40 blur-3xl" />
