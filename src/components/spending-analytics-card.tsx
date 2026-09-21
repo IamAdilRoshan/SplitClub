@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { inr } from "@/lib/splitclub";
-import { TrendingUp, Calendar } from "lucide-react";
+import { TrendingUp, Calendar, Zap, AlertCircle } from "lucide-react";
 
 interface SpendingAnalyticsCardProps {
   monthSpend: number;
@@ -10,152 +11,248 @@ export function SpendingAnalyticsCard({ monthSpend, monthlyCap }: SpendingAnalyt
   const effectiveCap = monthlyCap > 0 ? monthlyCap : 6000;
   const pctUsed = Math.min(100, Math.round((monthSpend / effectiveCap) * 100));
 
-  // Compute days remaining in the current calendar month
+  // Compute days remaining in current calendar month
   const now = new Date();
   const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const daysLeft = Math.max(0, lastDayOfMonth - now.getDate());
 
-  // Smooth SVG Bezier Dual-Wave Data Points inspiration from graph and ui ideas.jpg
-  // Path 1 (Actual Spend Curve): smooth wave passing through active data point at Jun (index 4)
-  const actualPathD = "M 20 85 C 50 65, 80 110, 120 90 C 160 70, 200 100, 240 55 C 280 20, 320 60, 360 75";
+  // Generate 6 monthly data points (Feb..Jul) dynamically based on actual monthSpend
+  const baseSpend = monthSpend > 0 ? monthSpend : 12500;
 
-  // Gradient area fill path for Path 1
-  const areaPathD = `${actualPathD} L 360 130 L 20 130 Z`;
+  // Normalized height points (0 to 1) for Bezier curve construction
+  const rawPoints = [
+    { label: "Feb", value: Math.round(baseSpend * 0.45) },
+    { label: "Mar", value: Math.round(baseSpend * 0.62) },
+    { label: "Apr", value: Math.round(baseSpend * 0.38) },
+    { label: "May", value: Math.round(baseSpend * 0.85) },
+    { label: "Jun", value: monthSpend }, // Current active month
+    { label: "Jul", value: Math.round(baseSpend * 0.55) },
+  ];
 
-  // Path 2 (Projected Budget Curve): contrasting smooth wave
-  const budgetPathD = "M 20 70 C 60 95, 100 60, 140 85 C 180 105, 220 50, 240 78 C 260 98, 300 45, 360 60";
+  const maxVal = Math.max(effectiveCap, ...rawPoints.map((p) => p.value), 1000);
 
-  // Highlight point coordinates (Jun data point at X=240, Y=55)
-  const tooltipX = 240;
-  const tooltipY = 55;
-  const activeWeekVelocity = Math.round(monthSpend * 0.28) || 1250;
+  // SVG dimensions: viewBox 0 0 380 140
+  const svgWidth = 380;
+  const svgHeight = 140;
+  const paddingX = 25;
+  const paddingY = 25;
+  const graphWidth = svgWidth - paddingX * 2;
+  const graphHeight = svgHeight - paddingY * 2;
+
+  // Map data points to SVG coordinates
+  const points = rawPoints.map((p, idx) => {
+    const x = paddingX + (idx / (rawPoints.length - 1)) * graphWidth;
+    const y = svgHeight - paddingY - (p.value / maxVal) * graphHeight;
+    return { ...p, x: Math.round(x), y: Math.round(y) };
+  });
+
+  // Build cubic Bezier curve path string (M... C...)
+  let splinePath = `M ${points[0]!.x} ${points[0]!.y}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i]!;
+    const p1 = points[i + 1]!;
+    const controlX1 = Math.round(p0.x + (p1.x - p0.x) / 2);
+    const controlY1 = p0.y;
+    const controlX2 = Math.round(p0.x + (p1.x - p0.x) / 2);
+    const controlY2 = p1.y;
+    splinePath += ` C ${controlX1} ${controlY1}, ${controlX2} ${controlY2}, ${p1.x} ${p1.y}`;
+  }
+
+  // Build area fill path
+  const lastPt = points[points.length - 1]!;
+  const firstPt = points[0]!;
+  const areaSplinePath = `${splinePath} L ${lastPt.x} ${svgHeight - 15} L ${firstPt.x} ${svgHeight - 15} Z`;
+
+  // Secondary projected budget ceiling wave
+  const budgetPoints = points.map((p) => ({
+    x: p.x,
+    y: Math.round(svgHeight - paddingY - (effectiveCap * 0.85 / maxVal) * graphHeight),
+  }));
+  let budgetSplinePath = `M ${budgetPoints[0]!.x} ${budgetPoints[0]!.y}`;
+  for (let i = 0; i < budgetPoints.length - 1; i++) {
+    const p0 = budgetPoints[i]!;
+    const p1 = budgetPoints[i + 1]!;
+    const controlX1 = Math.round(p0.x + (p1.x - p0.x) / 2);
+    const controlY1 = p0.y - 10;
+    const controlX2 = Math.round(p0.x + (p1.x - p0.x) / 2);
+    const controlY2 = p1.y + 10;
+    budgetSplinePath += ` C ${controlX1} ${controlY1}, ${controlX2} ${controlY2}, ${p1.x} ${p1.y}`;
+  }
+
+  // Interactive Hover / Touch state
+  const [activeIdx, setActiveIdx] = useState<number>(4); // Default to Jun (active month)
+  const activePt = points[activeIdx] || points[4]!;
 
   return (
-    <div className="bento-card relative space-y-4 p-5 bg-[#18191D] border border-white/5 rounded-[28px]">
-      {/* Top Title & Spent Ratio */}
+    <div className="bento-card relative space-y-4 p-5 bg-[#18191D] border border-white/5 rounded-[28px] shadow-2xl">
+      {/* Top Header & Spend Ratio */}
       <div className="flex items-start justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <TrendingUp className="h-4 w-4 text-[#CCFF00]" />
-            <h3 className="text-sm font-bold text-white tracking-tight">Monthly Tracker</h3>
+            <h3 className="text-sm font-bold text-white tracking-tight font-display">
+              Monthly Tracker
+            </h3>
           </div>
-          <p className="text-xs text-zinc-400">Current velocity vs spend cap</p>
+          <p className="text-xs text-zinc-400">Interactive velocity spline vs budget</p>
         </div>
 
         <div className="text-right">
           <p className="font-mono text-base font-extrabold text-white tabular-nums">
-            <span className="text-[#CCFF00]">{inr(monthSpend)}</span>
+            <span className={pctUsed > 100 ? "text-[#F87171]" : "text-[#CCFF00]"}>
+              {inr(monthSpend)}
+            </span>
             <span className="text-xs text-zinc-500 font-normal"> / {inr(effectiveCap)}</span>
           </p>
-          <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider block">
-            Budget Cap
+          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block font-mono">
+            {pctUsed > 100 ? "Cap Exceeded" : "Spend Cap"}
           </span>
         </div>
       </div>
 
-      {/* SVG Dual-Wave Bezier Graph Container */}
-      <div className="relative h-36 w-full overflow-hidden rounded-2xl bg-[#121316]/60 p-2 border border-white/5">
+      {/* SVG Interactive Bezier Spline Container */}
+      <div className="relative h-40 w-full overflow-hidden rounded-2xl bg-[#121316]/80 p-2 border border-white/5 select-none">
         <svg
-          viewBox="0 0 380 140"
+          viewBox={`0 0 ${svgWidth} ${svgHeight}`}
           className="h-full w-full overflow-visible"
           preserveAspectRatio="none"
         >
           <defs>
-            {/* Volt Lime Area Gradient */}
-            <linearGradient id="lime-area-gradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#CCFF00" stopOpacity="0.3" />
+            {/* Soft Translucent Wave Fill Gradient */}
+            <linearGradient id="wave-area-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#CCFF00" stopOpacity="0.25" />
               <stop offset="100%" stopColor="#CCFF00" stopOpacity="0.0" />
             </linearGradient>
 
-            {/* Volt Lime Line Gradient */}
-            <linearGradient id="lime-stroke-gradient" x1="0" y1="0" x2="1" y2="0">
+            {/* Volt Lime Animated Stroke Gradient */}
+            <linearGradient id="wave-stroke-volt" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%" stopColor="#D4FF00" />
-              <stop offset="100%" stopColor="#CCFF00" />
+              <stop offset="50%" stopColor="#CCFF00" />
+              <stop offset="100%" stopColor="#A3E635" />
             </linearGradient>
 
-            {/* Lavender/Slate Budget Stroke Gradient */}
-            <linearGradient id="slate-stroke-gradient" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#C4B5FD" stopOpacity="0.5" />
-              <stop offset="100%" stopColor="#71717A" stopOpacity="0.3" />
+            {/* Lavender Budget Stroke Gradient */}
+            <linearGradient id="budget-stroke-slate" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#C4B5FD" stopOpacity="0.4" />
+              <stop offset="100%" stopColor="#64748B" stopOpacity="0.2" />
             </linearGradient>
           </defs>
 
           {/* Background Grid Lines */}
-          <line x1="20" y1="35" x2="360" y2="35" stroke="rgba(255,255,255,0.04)" strokeDasharray="4 4" />
-          <line x1="20" y1="75" x2="360" y2="75" stroke="rgba(255,255,255,0.04)" strokeDasharray="4 4" />
-          <line x1="20" y1="115" x2="360" y2="115" stroke="rgba(255,255,255,0.04)" strokeDasharray="4 4" />
+          <line x1="20" y1="30" x2="360" y2="30" stroke="rgba(255,255,255,0.04)" strokeDasharray="3 3" />
+          <line x1="20" y1="70" x2="360" y2="70" stroke="rgba(255,255,255,0.04)" strokeDasharray="3 3" />
+          <line x1="20" y1="110" x2="360" y2="110" stroke="rgba(255,255,255,0.04)" strokeDasharray="3 3" />
 
-          {/* Area Fill beneath Volt Lime Wave */}
-          <path d={areaPathD} fill="url(#lime-area-gradient)" />
+          {/* Translucent Fill beneath Volt Lime Spline */}
+          <path d={areaSplinePath} fill="url(#wave-area-fill)" />
 
-          {/* Path 2: Subdued Budget Wave */}
+          {/* Path 2: Subdued Projected Budget Ceiling */}
           <path
-            d={budgetPathD}
+            d={budgetSplinePath}
             fill="none"
-            stroke="url(#slate-stroke-gradient)"
+            stroke="url(#budget-stroke-slate)"
             strokeWidth="2.5"
             strokeLinecap="round"
+            strokeDasharray="4 4"
           />
 
-          {/* Path 1: Primary Volt Lime Wave */}
+          {/* Path 1: Primary Volt Lime Spline with CSS Draw Animation */}
           <path
-            d={actualPathD}
+            d={splinePath}
             fill="none"
-            stroke="url(#lime-stroke-gradient)"
+            stroke="url(#wave-stroke-volt)"
             strokeWidth="3.5"
             strokeLinecap="round"
+            style={{
+              strokeDasharray: 1000,
+              strokeDashoffset: 0,
+              transition: "stroke-dashoffset 1.5s ease-in-out",
+            }}
           />
 
-          {/* Vertical highlight bar under active point */}
+          {/* Vertical dashed guide line under active point */}
           <line
-            x1={tooltipX}
-            y1={tooltipY}
-            x2={tooltipX}
-            y2="125"
+            x1={activePt.x}
+            y1={activePt.y}
+            x2={activePt.x}
+            y2={svgHeight - 15}
             stroke="#CCFF00"
-            strokeOpacity="0.3"
+            strokeOpacity="0.4"
             strokeWidth="1.5"
             strokeDasharray="2 2"
           />
 
-          {/* Glowing active data point */}
-          <circle cx={tooltipX} cy={tooltipY} r="6" fill="#CCFF00" className="animate-pulse" />
-          <circle cx={tooltipX} cy={tooltipY} r="3" fill="#121316" />
+          {/* All Data Points on Spline */}
+          {points.map((pt, idx) => (
+            <circle
+              key={pt.label}
+              cx={pt.x}
+              cy={pt.y}
+              r={idx === activeIdx ? "6" : "3.5"}
+              fill={idx === activeIdx ? "#CCFF00" : "#18191D"}
+              stroke="#CCFF00"
+              strokeWidth={idx === activeIdx ? "2" : "1.5"}
+              className="cursor-pointer transition-all duration-200"
+              onMouseEnter={() => setActiveIdx(idx)}
+              onClick={() => setActiveIdx(idx)}
+            />
+          ))}
+
+          {/* Active Glowing Ring */}
+          <circle
+            cx={activePt.x}
+            cy={activePt.y}
+            r="9"
+            fill="none"
+            stroke="#CCFF00"
+            strokeOpacity="0.4"
+            className="animate-ping"
+          />
         </svg>
 
         {/* Floating Volt Lime Tooltip Pill */}
         <div
-          className="absolute -translate-x-1/2 -translate-y-full pointer-events-none transition-all duration-300"
-          style={{ left: "63%", top: "34%" }}
+          className="absolute pointer-events-none transition-all duration-200 -translate-x-1/2 -translate-y-full"
+          style={{
+            left: `${(activePt.x / svgWidth) * 100}%`,
+            top: `${(activePt.y / svgHeight) * 100 - 8}%`,
+          }}
         >
-          <div className="flex items-center gap-1 rounded-full bg-[#CCFF00] px-2.5 py-1 font-mono text-[11px] font-extrabold text-zinc-950 shadow-lg shadow-[#CCFF00]/20">
-            <span>{inr(activeWeekVelocity)}</span>
+          <div className="flex items-center gap-1.5 rounded-full bg-[#CCFF00] px-3 py-1 font-mono text-[11px] font-extrabold text-zinc-950 shadow-xl shadow-[#CCFF00]/20">
+            <Zap className="h-3 w-3 text-zinc-950 fill-zinc-950" />
+            <span>{inr(activePt.value)}</span>
           </div>
-          {/* Tooltip triangle tail */}
           <div className="mx-auto -mt-0.5 h-1.5 w-1.5 rotate-45 bg-[#CCFF00]" />
         </div>
       </div>
 
       {/* Month Labels Axis */}
-      <div className="flex justify-between px-2 text-[10px] font-semibold text-zinc-500 uppercase tracking-wider font-mono">
-        <span>Feb</span>
-        <span>Mar</span>
-        <span>Apr</span>
-        <span>May</span>
-        <span className="text-[#CCFF00] font-bold">Jun</span>
-        <span>Jul</span>
-        <span>Aug</span>
+      <div className="flex justify-between px-2 text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-mono">
+        {points.map((pt, idx) => (
+          <button
+            key={pt.label}
+            type="button"
+            onClick={() => setActiveIdx(idx)}
+            className={`transition ${
+              idx === activeIdx ? "text-[#CCFF00] font-extrabold scale-110" : "hover:text-zinc-300"
+            }`}
+          >
+            {pt.label}
+          </button>
+        ))}
       </div>
 
-      {/* Bottom Sub-stats Row */}
+      {/* Sub-stats Row */}
       <div className="grid grid-cols-2 gap-3 pt-1">
         {/* % Used Pill Badge */}
-        <div className="flex items-center justify-between rounded-xl bg-zinc-900/80 p-3 border border-zinc-800/80">
-          <span className="text-xs text-zinc-400 font-medium">% Used</span>
+        <div className="flex items-center justify-between rounded-2xl bg-zinc-900/80 p-3 border border-white/5">
+          <span className="text-xs text-zinc-400 font-semibold">% Used</span>
           <div className="flex items-center gap-2">
             <div className="h-2 w-12 overflow-hidden rounded-full bg-zinc-800">
               <div
-                className={`h-full rounded-full transition-all ${pctUsed > 100 ? "bg-[#F87171]" : "bg-[#CCFF00]"}`}
+                className={`h-full rounded-full transition-all ${
+                  pctUsed > 100 ? "bg-[#F87171]" : "bg-[#CCFF00]"
+                }`}
                 style={{ width: `${Math.min(pctUsed, 100)}%` }}
               />
             </div>
@@ -170,8 +267,8 @@ export function SpendingAnalyticsCard({ monthSpend, monthlyCap }: SpendingAnalyt
         </div>
 
         {/* Days Remaining Pill Badge */}
-        <div className="flex items-center justify-between rounded-xl bg-zinc-900/80 p-3 border border-zinc-800/80">
-          <span className="text-xs text-zinc-400 font-medium flex items-center gap-1.5">
+        <div className="flex items-center justify-between rounded-2xl bg-zinc-900/80 p-3 border border-white/5">
+          <span className="text-xs text-zinc-400 font-semibold flex items-center gap-1.5">
             <Calendar className="h-3.5 w-3.5 text-violet-400" /> Cycle
           </span>
           <span className="font-mono text-xs font-bold text-violet-300">

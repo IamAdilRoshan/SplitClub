@@ -31,7 +31,7 @@ export function AvatarCropModal({
   const imageRef = useRef<HTMLImageElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Reset pan when image changes
+  // Reset pan & zoom when image changes
   useEffect(() => {
     setPan({ x: 0, y: 0 });
     setZoom(1);
@@ -61,8 +61,9 @@ export function AvatarCropModal({
     }
   };
 
+  // Base scale fits the image to the aperture
   const baseScale = naturalSize
-    ? Math.max(APERTURE_SIZE / naturalSize.width, APERTURE_SIZE / naturalSize.height)
+    ? Math.min(APERTURE_SIZE / naturalSize.width, APERTURE_SIZE / naturalSize.height)
     : 1;
 
   const handleApply = async () => {
@@ -79,44 +80,34 @@ export function AvatarCropModal({
         throw new Error("Could not initialize 2D canvas context.");
       }
 
-      // Ensure white background to prevent black rendering artifacts
-      ctx.fillStyle = "#ffffff";
+      // Dark tactile background fill matching app canvas
+      ctx.fillStyle = "#18191D";
       ctx.fillRect(0, 0, 400, 400);
 
-      // Crop calculation based on aperture viewport (240x240)
-      const curBaseScale = Math.max(
+      const curBaseScale = Math.min(
         APERTURE_SIZE / img.naturalWidth,
         APERTURE_SIZE / img.naturalHeight
       );
       const effectiveScale = curBaseScale * zoom;
 
-      const cropWidthInSource = APERTURE_SIZE / effectiveScale;
-      const cropHeightInSource = APERTURE_SIZE / effectiveScale;
-      const centerX = img.naturalWidth / 2 - pan.x / effectiveScale;
-      const centerY = img.naturalHeight / 2 - pan.y / effectiveScale;
+      // Draw centered image on 400x400 canvas based on scale and pan offsets
+      const scaledWidth = img.naturalWidth * effectiveScale * (400 / APERTURE_SIZE);
+      const scaledHeight = img.naturalHeight * effectiveScale * (400 / APERTURE_SIZE);
 
-      let sx = Math.round(centerX - cropWidthInSource / 2);
-      let sy = Math.round(centerY - cropHeightInSource / 2);
-      let sw = Math.round(cropWidthInSource);
-      let sh = Math.round(cropHeightInSource);
+      const drawX = 200 - scaledWidth / 2 + pan.x * (400 / APERTURE_SIZE);
+      const drawY = 200 - scaledHeight / 2 + pan.y * (400 / APERTURE_SIZE);
 
-      // Clamp coordinates strictly within source image dimensions
-      sx = Math.max(0, Math.min(sx, img.naturalWidth - 1));
-      sy = Math.max(0, Math.min(sy, img.naturalHeight - 1));
-      sw = Math.min(sw, img.naturalWidth - sx);
-      sh = Math.min(sh, img.naturalHeight - sy);
+      ctx.drawImage(img, drawX, drawY, scaledWidth, scaledHeight);
 
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 400, 400);
-
-      // Convert to compressed JPEG blob (400x400, quality 0.88)
+      // Export as compressed WebP/JPEG blob (400x400)
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(
           (b) => {
             if (b) resolve(b);
             else reject(new Error("Canvas blob conversion failed."));
           },
-          "image/jpeg",
-          0.88
+          "image/webp",
+          0.9
         );
       });
 
@@ -130,14 +121,14 @@ export function AvatarCropModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="glass-card relative w-full max-w-md space-y-5 rounded-2xl border border-neon/40 p-6 shadow-2xl animate-in zoom-in-95 duration-200">
-        <header className="flex items-center justify-between border-b border-border/60 pb-3">
-          <h2 className="text-lg font-bold text-foreground">Adjust Profile Photo</h2>
+      <div className="bento-card relative w-full max-w-md space-y-5 rounded-[28px] border border-white/10 bg-[#18191D] p-6 text-white shadow-2xl animate-in zoom-in-95 duration-200">
+        <header className="flex items-center justify-between border-b border-zinc-800 pb-3">
+          <h2 className="text-lg font-bold text-white font-display">Frame &amp; Zoom Photo</h2>
           <button
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-card hover:text-foreground disabled:opacity-50"
+            className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-white disabled:opacity-50"
             aria-label="Close modal"
           >
             <X className="h-5 w-5" />
@@ -152,7 +143,7 @@ export function AvatarCropModal({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className="relative h-64 w-64 overflow-hidden rounded-full border-4 border-neon/60 bg-neutral-900 shadow-neon cursor-grab active:cursor-grabbing touch-none select-none flex items-center justify-center"
+            className="relative h-64 w-64 overflow-hidden rounded-full border-4 border-[#CCFF00] bg-[#121316] shadow-lg shadow-[#CCFF00]/10 cursor-grab active:cursor-grabbing touch-none select-none flex items-center justify-center"
           >
             <img
               ref={imageRef}
@@ -172,29 +163,29 @@ export function AvatarCropModal({
               }}
             />
 
-            {/* Subtle Overlay Guide Grid */}
+            {/* Subtle Overlay Guide Ring */}
             <div className="pointer-events-none absolute inset-0 rounded-full border border-white/20" />
           </div>
 
-          <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <span>Drag photo to reposition inside circular mask</span>
+          <p className="text-[11px] text-zinc-400 font-medium">
+            Drag to reposition &amp; zoom out down to 0.3x to frame head completely
           </p>
         </div>
 
         {/* Zoom Controls Slider */}
-        <div className="space-y-2 rounded-xl border border-border p-3 bg-background/50">
-          <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
-            <span className="flex items-center gap-1">
-              <ZoomOut className="h-3.5 w-3.5 text-neon" /> Zoom
+        <div className="space-y-2 rounded-2xl border border-zinc-800/80 p-3.5 bg-zinc-900/60">
+          <div className="flex items-center justify-between text-xs text-zinc-400 font-medium">
+            <span className="flex items-center gap-1.5">
+              <ZoomOut className="h-3.5 w-3.5 text-[#CCFF00]" /> Zoom Level
             </span>
-            <span className="font-mono text-neon font-bold">{zoom.toFixed(1)}x</span>
+            <span className="font-mono text-[#CCFF00] font-bold">{zoom.toFixed(2)}x</span>
           </div>
 
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.max(1, z - 0.2))}
-              className="text-muted-foreground hover:text-neon"
+              onClick={() => setZoom((z) => Math.max(0.3, Number((z - 0.1).toFixed(2))))}
+              className="text-zinc-400 hover:text-[#CCFF00] p-1"
               title="Zoom out"
             >
               <ZoomOut className="h-4 w-4" />
@@ -202,18 +193,18 @@ export function AvatarCropModal({
 
             <input
               type="range"
-              min="1"
+              min="0.3"
               max="3"
               step="0.05"
               value={zoom}
               onChange={(e) => setZoom(Number(e.target.value))}
-              className="h-1.5 flex-1 cursor-pointer rounded-lg bg-muted accent-[var(--neon)]"
+              className="h-1.5 flex-1 cursor-pointer rounded-lg bg-zinc-800 accent-[#CCFF00]"
             />
 
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.min(3, z + 0.2))}
-              className="text-muted-foreground hover:text-neon"
+              onClick={() => setZoom((z) => Math.min(3, Number((z + 0.1).toFixed(2))))}
+              className="text-zinc-400 hover:text-[#CCFF00] p-1"
               title="Zoom in"
             >
               <ZoomIn className="h-4 w-4" />
@@ -225,7 +216,7 @@ export function AvatarCropModal({
                 setZoom(1);
                 setPan({ x: 0, y: 0 });
               }}
-              className="text-muted-foreground hover:text-foreground text-xs ml-1"
+              className="text-zinc-400 hover:text-white text-xs ml-1"
               title="Reset position"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -239,7 +230,7 @@ export function AvatarCropModal({
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="rounded-xl border border-border bg-card py-3 text-xs font-semibold transition hover:border-neon/50 disabled:opacity-50"
+            className="rounded-2xl border border-zinc-700 bg-zinc-800 py-3 text-xs font-bold text-zinc-300 hover:bg-zinc-700 transition disabled:opacity-50"
           >
             Cancel
           </button>
@@ -248,15 +239,15 @@ export function AvatarCropModal({
             type="button"
             onClick={handleApply}
             disabled={saving}
-            className="flex items-center justify-center gap-2 rounded-xl bg-neon py-3 text-xs font-semibold text-neon-foreground shadow-neon transition hover:brightness-110 disabled:opacity-60"
+            className="flex items-center justify-center gap-2 rounded-2xl bg-[#CCFF00] py-3 text-xs font-bold text-zinc-950 shadow-lg shadow-[#CCFF00]/15 hover:bg-[#b8e600] transition disabled:opacity-60"
           >
             {saving ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Compress &amp; Save…
+                <Loader2 className="h-4 w-4 animate-spin" /> Saving Photo…
               </>
             ) : (
               <>
-                <Check className="h-4 w-4" /> Save &amp; Apply
+                <Check className="h-4 w-4" /> Save Photo
               </>
             )}
           </button>
@@ -265,4 +256,5 @@ export function AvatarCropModal({
     </div>
   );
 }
+
 

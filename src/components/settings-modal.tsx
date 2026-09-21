@@ -9,25 +9,13 @@ import {
   Sliders,
   ShieldCheck,
   User,
-  UtensilsCrossed,
-  Wallet,
   X,
+  RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth, type UserProfile } from "@/context/AuthContext";
 import { getProfile, saveProfile as saveLocalProfile } from "@/lib/splitclub";
 import { AvatarCropModal } from "./avatar-crop-modal";
-
-const PRESET_AVATARS = [
-  { emoji: "⚡", label: "Lightning" },
-  { emoji: "🚀", label: "Rocket" },
-  { emoji: "💎", label: "Diamond" },
-  { emoji: "🏆", label: "Settler" },
-  { emoji: "☕", label: "Coffee" },
-  { emoji: "🍕", label: "Pizza" },
-  { emoji: "🥑", label: "Avocado" },
-  { emoji: "🍩", label: "Donut" },
-];
 
 export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
   const { user, profile: authProfile, updateProfile, uploadAvatarBlob, signOut } = useAuth();
@@ -133,13 +121,20 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
   // Dynamic live UPI QR payload
   const cleanUpi = upiId.trim();
   const upiQrUrl = cleanUpi
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=180x180&bgcolor=12161F&color=00F5D4&data=${encodeURIComponent(
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=180x180&bgcolor=18191D&color=CCFF00&data=${encodeURIComponent(
         `upi://pay?pa=${cleanUpi}&pn=${encodeURIComponent(displayName || "Host")}&cu=INR`
       )}`
     : "";
 
+  const initials = (displayName || "User")
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-white">
       <input
         ref={fileInputRef}
         type="file"
@@ -148,20 +143,16 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
         className="hidden"
       />
 
-      {/* User Avatar Badge Header */}
-      <div className="flex flex-col items-center justify-center text-center space-y-3 p-4 rounded-2xl border border-neon/30 bg-background/60 backdrop-blur">
+      {/* Professional Avatar Header */}
+      <div className="flex flex-col items-center justify-center text-center space-y-3 p-5 rounded-[28px] border border-white/5 bg-[#121316]/60 backdrop-blur">
         <div className="relative group">
-          <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-3xl border-2 border-neon/50 bg-neon/10 text-3xl font-bold text-neon shadow-neon transition transform hover:scale-105">
+          <div className="h-24 w-24 rounded-full border-2 border-white/10 bg-zinc-800 shadow-xl overflow-hidden flex items-center justify-center relative">
             {uploading ? (
-              <Loader2 className="h-8 w-8 animate-spin text-neon" />
-            ) : avatarUrl ? (
-              avatarUrl.length <= 4 ? (
-                <span>{avatarUrl}</span>
-              ) : (
-                <img src={avatarUrl} alt={displayName} className="h-full w-full object-cover" />
-              )
+              <Loader2 className="h-8 w-8 animate-spin text-[#CCFF00]" />
+            ) : avatarUrl && avatarUrl.length > 4 ? (
+              <img src={avatarUrl} alt={displayName} className="h-full w-full object-cover" />
             ) : (
-              <span>{displayName.slice(0, 2).toUpperCase() || "SC"}</span>
+              <span className="font-mono text-2xl font-bold text-white">{initials}</span>
             )}
           </div>
 
@@ -169,141 +160,129 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-neon text-neon-foreground shadow transition hover:scale-110 disabled:opacity-50"
-            title="Upload photo to Supabase storage"
+            className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full bg-[#CCFF00] text-zinc-950 shadow-md hover:scale-105 transition disabled:opacity-50"
+            title="Upload photo"
             aria-label="Upload photo"
           >
-            <Camera className="h-3.5 w-3.5" />
+            <Camera className="h-4 w-4 stroke-[2.5]" />
           </button>
         </div>
 
-        <div className="space-y-1">
-          <h3 className="text-xl font-bold text-foreground">{displayName || "Your Name"}</h3>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-0.5 text-xs text-emerald-400 font-medium">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-            {email}
-          </div>
-        </div>
-      </div>
+        {/* Clean Avatar Action Pills */}
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="rounded-full border border-zinc-700 bg-zinc-800 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-zinc-700 transition"
+          >
+            Change Photo
+          </button>
 
-      {/* Avatar Presets & Custom Upload Button */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
-            Avatar &amp; Photo Options
-          </label>
-          {user && (
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="text-xs text-neon font-medium hover:underline flex items-center gap-1"
-            >
-              <Camera className="h-3 w-3" /> Upload Photo
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap gap-2">
           {googleAvatar && (
             <button
               type="button"
               onClick={() => setAvatarUrl(googleAvatar)}
-              className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                avatarUrl === googleAvatar
-                  ? "border-neon bg-neon/20 text-neon shadow-neon"
-                  : "border-border text-muted-foreground hover:text-foreground"
-              }`}
+              className="rounded-full border border-zinc-700 bg-zinc-800 px-3.5 py-1.5 text-xs font-bold text-zinc-300 hover:text-white transition flex items-center gap-1.5"
             >
-              <img src={googleAvatar} alt="Google" className="h-4 w-4 rounded-full object-cover" />
-              Google Photo
+              <img src={googleAvatar} alt="Google" className="h-3.5 w-3.5 rounded-full object-cover" />
+              Reset to Google
             </button>
           )}
 
-          {PRESET_AVATARS.map((item) => (
+          {avatarUrl && (
             <button
-              key={item.emoji}
               type="button"
-              onClick={() => setAvatarUrl(item.emoji)}
-              className={`flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
-                avatarUrl === item.emoji
-                  ? "border-neon bg-neon/20 text-neon shadow-neon"
-                  : "border-border text-muted-foreground hover:text-foreground"
-              }`}
+              onClick={() => setAvatarUrl("")}
+              className="rounded-full border border-zinc-800 bg-zinc-900/80 px-3.5 py-1.5 text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition"
             >
-              <span>{item.emoji}</span>
-              <span className="text-[11px]">{item.label}</span>
+              Remove
             </button>
-          ))}
+          )}
+        </div>
+
+        {/* Subtle Slate Email Tag */}
+        <div className="pt-1">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-3.5 py-1 text-xs font-mono text-zinc-300">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#34D399]" />
+            <span>{email}</span>
+          </div>
         </div>
       </div>
 
-      {/* Core Profile Inputs */}
+      {/* Modern Bento Input Cards */}
       <div className="space-y-4">
+        {/* Full Display Name */}
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
+          <label className="text-xs font-bold uppercase tracking-wider text-zinc-400 block font-mono">
             Full Display Name
           </label>
           <input
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
             placeholder="Rahul Sharma"
-            className="input-base"
+            className="input-base text-sm font-medium"
           />
         </div>
 
-        {/* Saved Payee UPI ID & Live Dynamic QR Code Preview */}
-        <div className="space-y-3 rounded-2xl border border-border p-3.5 bg-background/50">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
-              Saved Payee UPI VPA (Auto-fills on Bill Creation)
+        {/* Saved Payee UPI VPA Card */}
+        <div className="bento-card space-y-3 p-4 bg-[#18191D] border border-white/5 rounded-[28px]">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold uppercase tracking-wider text-zinc-400 block font-mono">
+              Payee UPI VPA
             </label>
-            <input
-              value={upiId}
-              onChange={(e) => setUpiId(e.target.value.trim())}
-              placeholder="rahul@oksbi"
-              className="input-base font-mono text-neon"
-            />
-            <p className="text-[11px] text-muted-foreground">
-              Your saved UPI ID automatically sets as the payee VPA whenever you host a room.
-            </p>
+            {cleanUpi && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#34D399] bg-[#34D399]/10 border border-[#34D399]/30 px-2 py-0.5 rounded-full">
+                <CheckCircle2 className="h-3 w-3" /> Verified UPI
+              </span>
+            )}
           </div>
 
-          {/* Dynamic Live UPI QR Code Verification Preview */}
+          <input
+            value={upiId}
+            onChange={(e) => setUpiId(e.target.value.trim())}
+            placeholder="rahul@oksbi"
+            className="input-base font-mono text-[#CCFF00] text-sm"
+          />
+          <p className="text-[11px] text-zinc-400 leading-normal">
+            Auto-fills as default payee whenever you host a room bill.
+          </p>
+
+          {/* Dark Substrate Live UPI QR Preview */}
           {cleanUpi ? (
-            <div className="glass-card flex items-center gap-4 p-3 border-neon/30 bg-card/60">
+            <div className="flex items-center gap-4 p-3 rounded-2xl bg-[#121316] border border-white/5 mt-2">
               <img
                 src={upiQrUrl}
                 alt={`UPI QR for ${cleanUpi}`}
-                className="h-24 w-24 rounded-xl border border-border bg-background p-1"
+                className="h-20 w-20 rounded-xl border border-zinc-800 bg-[#18191D] p-1 shrink-0"
               />
               <div className="space-y-1 text-xs">
-                <span className="flex items-center gap-1.5 font-bold text-neon uppercase tracking-wider text-[10px]">
-                  <QrCode className="h-3.5 w-3.5 text-neon" /> Verified Live UPI QR
+                <span className="flex items-center gap-1.5 font-bold text-[#CCFF00] uppercase tracking-wider text-[10px] font-mono">
+                  <QrCode className="h-3.5 w-3.5 text-[#CCFF00]" /> Verified Live UPI QR
                 </span>
-                <p className="font-mono text-foreground text-xs font-semibold break-all">
+                <p className="font-mono text-white text-xs font-bold break-all">
                   {cleanUpi}
                 </p>
-                <p className="text-[11px] text-muted-foreground">
-                  Scan this live test QR code using GPay, PhonePe, or Paytm to verify payments land in your account.
+                <p className="text-[10px] text-zinc-400">
+                  Scan via GPay, PhonePe, or Paytm to test direct settlements.
                 </p>
               </div>
             </div>
           ) : null}
         </div>
 
-        {/* Default Split Mode Selector */}
+        {/* Split Defaults Segmented Toggle Pills */}
         <div className="space-y-2">
-          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
+          <label className="text-xs font-bold uppercase tracking-wider text-zinc-400 block font-mono">
             Default Split Preference
           </label>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-zinc-900 p-1.5 border border-white/5">
             <button
               type="button"
               onClick={() => setDefaultSplitMode("itemized")}
-              className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-xs font-semibold transition ${
+              className={`rounded-xl py-2.5 px-3 text-xs font-bold transition ${
                 defaultSplitMode === "itemized"
-                  ? "border-neon bg-neon/20 text-neon shadow-neon"
-                  : "border-border text-muted-foreground hover:text-foreground"
+                  ? "bg-[#CCFF00] text-zinc-950 shadow-md"
+                  : "text-zinc-400 hover:text-white"
               }`}
             >
               Itemized Claiming
@@ -311,10 +290,10 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
             <button
               type="button"
               onClick={() => setDefaultSplitMode("equal")}
-              className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-xs font-semibold transition ${
+              className={`rounded-xl py-2.5 px-3 text-xs font-bold transition ${
                 defaultSplitMode === "equal"
-                  ? "border-neon bg-neon/20 text-neon shadow-neon"
-                  : "border-border text-muted-foreground hover:text-foreground"
+                  ? "bg-[#CCFF00] text-zinc-950 shadow-md"
+                  : "text-zinc-400 hover:text-white"
               }`}
             >
               Equal Split
@@ -322,11 +301,11 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
           </div>
         </div>
 
-        {/* Settlement Rounding & Default Tip */}
+        {/* Default Tip & Rounding Options */}
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
-              Default Service Tip
+            <label className="text-xs font-bold uppercase tracking-wider text-zinc-400 block font-mono">
+              Default Tip Rate
             </label>
             <div className="flex gap-1.5">
               {[0, 5, 10].map((pct) => (
@@ -334,10 +313,10 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
                   key={pct}
                   type="button"
                   onClick={() => setDefaultTipPercent(pct)}
-                  className={`flex-1 rounded-xl border py-2 text-xs font-semibold transition ${
+                  className={`flex-1 rounded-xl border py-2 text-xs font-bold transition ${
                     defaultTipPercent === pct
-                      ? "border-neon bg-neon/20 text-neon shadow-neon"
-                      : "border-border text-muted-foreground hover:text-foreground"
+                      ? "border-[#CCFF00] bg-[#CCFF00]/15 text-[#CCFF00]"
+                      : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
                   }`}
                 >
                   {pct}%
@@ -347,43 +326,69 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
-              Settlement Rounding
+            <label className="text-xs font-bold uppercase tracking-wider text-zinc-400 block font-mono">
+              Rounding Policy
             </label>
             <button
               type="button"
               onClick={() => setRoundingEnabled((v) => !v)}
-              className={`flex w-full items-center justify-center gap-2 rounded-xl border py-2 text-xs font-semibold transition ${
+              className={`w-full rounded-xl border py-2 px-2 text-xs font-bold transition ${
                 roundingEnabled
-                  ? "border-neon bg-neon/20 text-neon shadow-neon"
-                  : "border-border text-muted-foreground"
+                  ? "border-[#CCFF00] bg-[#CCFF00]/15 text-[#CCFF00]"
+                  : "border-zinc-800 bg-zinc-900 text-zinc-400"
               }`}
             >
-              {roundingEnabled ? "Round to nearest ₹1" : "Exact Decimals"}
+              {roundingEnabled ? "Round Nearest ₹1" : "Exact Decimals"}
             </button>
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
-            Monthly Spend Cap / Budget (₹)
+        {/* Monthly Spend Budget Card with INR prefix & preset pills */}
+        <div className="bento-card space-y-3 p-4 bg-[#18191D] border border-white/5 rounded-[28px]">
+          <label className="text-xs font-bold uppercase tracking-wider text-zinc-400 block font-mono">
+            Monthly Spend Cap / Budget
           </label>
-          <input
-            value={monthlyCap}
-            onChange={(e) => setMonthlyCap(e.target.value.replace(/[^\d]/g, ""))}
-            inputMode="numeric"
-            placeholder="6000"
-            className="input-base"
-          />
+          <div className="relative">
+            <span className="absolute left-3.5 top-3 text-sm font-bold text-[#CCFF00] font-mono">
+              ₹
+            </span>
+            <input
+              value={monthlyCap}
+              onChange={(e) => setMonthlyCap(e.target.value.replace(/[^\d]/g, ""))}
+              inputMode="numeric"
+              placeholder="6000"
+              className="input-base pl-8 font-mono text-sm font-bold text-white"
+            />
+          </div>
+
+          {/* Quick Preset Pills */}
+          <div className="flex items-center gap-2 pt-1">
+            <span className="text-[10px] text-zinc-400 font-mono">Presets:</span>
+            {[5000, 10000, 25000].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setMonthlyCap(String(preset))}
+                className={`rounded-full border px-3 py-1 text-[11px] font-mono font-bold transition ${
+                  Number(monthlyCap) === preset
+                    ? "border-[#CCFF00] bg-[#CCFF00]/15 text-[#CCFF00]"
+                    : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
+                }`}
+              >
+                ₹{preset.toLocaleString("en-IN")}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
+      {/* High-Tactile Volt Lime Save Button */}
       <button
         type="button"
         onClick={handleSave}
-        className="w-full flex items-center justify-center gap-2 rounded-xl bg-neon py-3.5 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110"
+        className="w-full flex items-center justify-center gap-2 rounded-2xl bg-[#CCFF00] py-3.5 font-bold text-xs text-zinc-950 shadow-lg shadow-[#CCFF00]/15 hover:bg-[#b8e600] transition active:scale-[0.98]"
       >
-        <Check className="h-4 w-4" /> Save Profile &amp; Preferences
+        <Check className="h-4 w-4 stroke-[2.5]" /> Save Profile &amp; Preferences
       </button>
 
       {user && (
@@ -393,7 +398,7 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
             signOut();
             if (onSuccess) onSuccess();
           }}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-danger/40 bg-danger/10 py-3 text-xs font-semibold text-danger transition hover:bg-danger/20"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#F87171]/40 bg-[#F87171]/10 py-3 text-xs font-bold text-[#F87171] transition hover:bg-[#F87171]/20"
         >
           <LogOut className="h-4 w-4" /> Sign Out of Account
         </button>
@@ -420,17 +425,17 @@ export function SettingsModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="glass-card relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-neon/40 p-6 shadow-2xl animate-in zoom-in-95 duration-200">
-        <header className="mb-5 flex items-center justify-between border-b border-border/60 pb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="bento-card relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[28px] border border-white/10 bg-[#18191D] p-6 text-white shadow-2xl animate-in zoom-in-95 duration-200">
+        <header className="mb-5 flex items-center justify-between border-b border-zinc-800 pb-4">
           <div className="flex items-center gap-2">
-            <Sliders className="h-5 w-5 text-neon" />
-            <h2 className="text-lg font-bold">User Settings &amp; Profile</h2>
+            <Sliders className="h-5 w-5 text-[#CCFF00]" />
+            <h2 className="text-lg font-bold font-display text-white">User Settings &amp; Profile</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-card hover:text-foreground"
+            className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
             aria-label="Close settings"
           >
             <X className="h-5 w-5" />
