@@ -33,23 +33,20 @@ export function TopNav() {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="h-10 w-10 rounded-full border-2 border-zinc-700 bg-zinc-800 overflow-hidden flex items-center justify-center text-xs font-bold text-white shadow-md hover:border-[#CCFF00] transition active:scale-95"
+            className="h-10 w-10 rounded-full border-2 border-zinc-700 bg-zinc-800 overflow-hidden flex items-center justify-center text-xs font-bold text-white shadow-md hover:border-[#CCFF00] transition active:scale-95 shrink-0"
             aria-label="Profile settings"
           >
-            {avatarUrl ? (
-              avatarUrl.length <= 4 ? (
-                <span className="text-base">{avatarUrl}</span>
-              ) : (
-                <img
-                  src={avatarUrl}
-                  alt={displayName}
-                  className="h-full w-full object-cover"
-                />
-              )
+            {avatarUrl && avatarUrl.length > 4 ? (
+              <img
+                src={avatarUrl}
+                alt={displayName || "Avatar"}
+                className="h-full w-full object-cover rounded-full"
+              />
             ) : (
               <span className="font-mono">{initials}</span>
             )}
           </button>
+
 
           {!user ? (
             <button
