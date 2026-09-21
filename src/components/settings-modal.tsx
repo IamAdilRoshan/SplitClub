@@ -13,7 +13,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth, type UserProfile } from "@/context/AuthContext";
+import { useAuth, upsertProfileRow, type UserProfile } from "@/context/AuthContext";
 import { getProfile, saveProfile as saveLocalProfile } from "@/lib/splitclub";
 import { supabase } from "@/lib/supabase";
 import { AvatarCropModal } from "./avatar-crop-modal";
@@ -132,25 +132,19 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
 
       const budgetNum = Number(monthlyCap) || 6000;
 
-      const { error } = await supabase.from("profiles").upsert({
-        id: targetUser.id,
-        full_name: displayName.trim(),
-        display_name: displayName.trim(),
-        avatar_url: avatarUrl,
-        upi_vpa: upiId.trim(),
-        upi_id: upiId.trim(),
-        monthly_budget: budgetNum,
-        monthly_cap: budgetNum,
-        split_preference: defaultSplitMode,
-        default_split_mode: defaultSplitMode,
-        default_tip_percent: defaultTipPercent,
-        rounding_enabled: roundingEnabled,
-        updated_at: new Date().toISOString(),
+      const res = await upsertProfileRow(targetUser.id, {
+        displayName: displayName.trim(),
+        avatarUrl: avatarUrl,
+        upiId: upiId.trim(),
+        monthlyCap: budgetNum,
+        defaultSplitMode: defaultSplitMode,
+        defaultTipPercent: defaultTipPercent,
+        roundingEnabled: roundingEnabled,
       });
 
-      if (error) {
-        console.error("Failed to save profile:", error);
-        toast.error(`Database error: ${error.message}`);
+      if (res.error) {
+        console.error("Failed to save profile:", res.error);
+        toast.error(`Database error: ${res.error.message}`);
         setIsSaving(false);
         return;
       }

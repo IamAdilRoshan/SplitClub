@@ -31,6 +31,89 @@ type AuthContextType = {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+export async function upsertProfileRow(
+  userId: string,
+  data: {
+    displayName: string;
+    avatarUrl?: string;
+    upiId?: string;
+    monthlyCap?: number;
+    defaultSplitMode?: string;
+    defaultTipPercent?: number;
+    roundingEnabled?: boolean;
+  }
+): Promise<{ error: Error | null }> {
+  const now = new Date().toISOString();
+
+  // Dual column mapping payload (both display_name and full_name)
+  const fullPayload: Record<string, unknown> = {
+    id: userId,
+    full_name: data.displayName,
+    display_name: data.displayName,
+    avatar_url: data.avatarUrl || null,
+    upi_vpa: data.upiId || null,
+    upi_id: data.upiId || null,
+    monthly_budget: data.monthlyCap || 6000,
+    monthly_cap: data.monthlyCap || 6000,
+    split_preference: data.defaultSplitMode || "itemized",
+    default_split_mode: data.defaultSplitMode || "itemized",
+    default_tip_percent: data.defaultTipPercent || 0,
+    rounding_enabled: data.roundingEnabled ?? true,
+    updated_at: now,
+  };
+
+  const { error: errPrimary } = await supabase.from("profiles").upsert(fullPayload);
+  if (!errPrimary) return { error: null };
+
+  // Variant A: full_name, upi_vpa, monthly_budget, split_preference
+  const payloadA: Record<string, unknown> = {
+    id: userId,
+    full_name: data.displayName,
+    avatar_url: data.avatarUrl || null,
+    upi_vpa: data.upiId || null,
+    monthly_budget: data.monthlyCap || 6000,
+    split_preference: data.defaultSplitMode || "itemized",
+    updated_at: now,
+  };
+  const { error: errA } = await supabase.from("profiles").upsert(payloadA);
+  if (!errA) return { error: null };
+
+  // Variant B: display_name, upi_id, monthly_cap, default_split_mode
+  const payloadB: Record<string, unknown> = {
+    id: userId,
+    display_name: data.displayName,
+    avatar_url: data.avatarUrl || null,
+    upi_id: data.upiId || null,
+    monthly_cap: data.monthlyCap || 6000,
+    default_split_mode: data.defaultSplitMode || "itemized",
+    updated_at: now,
+  };
+  const { error: errB } = await supabase.from("profiles").upsert(payloadB);
+  if (!errB) return { error: null };
+
+  // Variant C: Minimal full_name
+  const payloadC: Record<string, unknown> = {
+    id: userId,
+    full_name: data.displayName,
+    avatar_url: data.avatarUrl || null,
+    updated_at: now,
+  };
+  const { error: errC } = await supabase.from("profiles").upsert(payloadC);
+  if (!errC) return { error: null };
+
+  // Variant D: Minimal display_name
+  const payloadD: Record<string, unknown> = {
+    id: userId,
+    display_name: data.displayName,
+    avatar_url: data.avatarUrl || null,
+    updated_at: now,
+  };
+  const { error: errD } = await supabase.from("profiles").upsert(payloadD);
+  if (!errD) return { error: null };
+
+  return { error: (errA || errB || errC || errD || errPrimary) as Error };
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -125,107 +208,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const syncProfile = async (currentUser: User) => {
-    try {
-      const local = getProfile();
-      const userMeta = (currentUser.user_metadata || {}) as Record<string, string | undefined>;
-      const metaName =
-        userMeta["full_name"] || userMeta["name"] || currentUser.email?.split("@")[0] || "";
-      const metaAvatar = userMeta["avatar_url"] || "";
-
-      let fetchedProfile: UserProfile = {
-        id: currentUser.id,
-        email: currentUser.email || "",
-        displayName: local.name || metaName,
-        avatarUrl: local.avatarUrl || metaAvatar,
-        upiId: local.upi || "",
-        monthlyCap: local.monthlyCap || 6000,
-        defaultTipPercent: local.defaultTipPercent || 0,
-        roundingEnabled: local.roundingEnabled ?? true,
-        defaultSplitMode: local.defaultSplitMode ?? "itemized",
-      };
-
-      // Query profiles table directly on mount/signin
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", currentUser.id)
-        .single();
-
-      if (error && error.code !== "PGRST116") {
-        console.error("Supabase profile fetch error:", error);
-      }
-
-      if (data && !error) {
-        fetchedProfile = {
-          id: currentUser.id,
-          email: currentUser.email || "",
-          displayName: data.full_name || data.display_name || metaName,
-          avatarUrl: data.avatar_url || metaAvatar || local.avatarUrl,
-          upiId: data.upi_vpa || data.upi_id || local.upi || "",
-          monthlyCap: data.monthly_budget
-            ? Number(data.monthly_budget)
-            : data.monthly_cap
-              ? Number(data.monthly_cap)
-              : local.monthlyCap || 6000,
-          defaultTipPercent:
-            typeof data.default_tip_percent === "number"
-              ? data.default_tip_percent
-              : local.defaultTipPercent || 0,
-          roundingEnabled:
-            typeof data.rounding_enabled === "boolean"
-              ? data.rounding_enabled
-              : local.roundingEnabled ?? true,
-          defaultSplitMode:
-            data.split_preference || data.default_split_mode || local.defaultSplitMode || "itemized",
-        };
-      } else {
-        // Fallback sync: if no row exists in profiles, insert initial record
-        try {
-          await supabase.from("profiles").upsert({
-            id: currentUser.id,
-            display_name: metaName,
-            full_name: metaName,
-            avatar_url: metaAvatar,
-            upi_id: local.upi || undefined,
-            upi_vpa: local.upi || undefined,
-            monthly_cap: local.monthlyCap || 6000,
-            monthly_budget: local.monthlyCap || 6000,
-            updated_at: new Date().toISOString(),
-          });
-        } catch (upsertErr) {
-          console.error("Supabase profile initial upsert error:", upsertErr);
-        }
-      }
-
-      setProfile(fetchedProfile);
-      saveLocalProfile({
-        name: fetchedProfile.displayName,
-        monthlyCap: fetchedProfile.monthlyCap || 6000,
-        upi: fetchedProfile.upiId,
-        avatarUrl: fetchedProfile.avatarUrl,
-        defaultTipPercent: fetchedProfile.defaultTipPercent,
-        roundingEnabled: fetchedProfile.roundingEnabled,
-        defaultSplitMode: fetchedProfile.defaultSplitMode,
-      });
-    } catch (err) {
-      console.error("Profile sync exception:", err);
-      /* fallback to local storage */
-      const local = getProfile();
-      const fallbackProfile: UserProfile = {
-        id: currentUser.id,
-        email: currentUser.email || "",
-        displayName: local.name || currentUser.email?.split("@")[0] || "User",
-        monthlyCap: local.monthlyCap || 6000,
-        avatarUrl: local.avatarUrl,
-        defaultTipPercent: local.defaultTipPercent || 0,
-        roundingEnabled: local.roundingEnabled ?? true,
-        defaultSplitMode: local.defaultSplitMode ?? "itemized",
-        ...(local.upi ? { upiId: local.upi } : {}),
-      };
-      setProfile(fallbackProfile);
-    } finally {
-      setLoading(false);
-    }
+    fetchProfile(currentUser.id);
   };
 
   const signInWithGoogle = async () => {
@@ -257,39 +240,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const updated: UserProfile = { ...profile, ...data };
 
     if (user) {
-      const payload: Record<string, unknown> = {
-        id: user.id,
-        display_name: updated.displayName,
-        full_name: updated.displayName,
-        avatar_url: updated.avatarUrl,
-        upi_id: updated.upiId,
-        upi_vpa: updated.upiId,
-        monthly_cap: updated.monthlyCap,
-        monthly_budget: updated.monthlyCap,
-        default_split_mode: updated.defaultSplitMode,
-        split_preference: updated.defaultSplitMode,
-        default_tip_percent: updated.defaultTipPercent,
-        rounding_enabled: updated.roundingEnabled,
-        updated_at: new Date().toISOString(),
-      };
+      const res = await upsertProfileRow(user.id, {
+        displayName: updated.displayName,
+        avatarUrl: updated.avatarUrl,
+        upiId: updated.upiId,
+        monthlyCap: updated.monthlyCap,
+        defaultSplitMode: updated.defaultSplitMode,
+        defaultTipPercent: updated.defaultTipPercent,
+        roundingEnabled: updated.roundingEnabled,
+      });
 
-      const { error } = await supabase.from("profiles").upsert(payload);
-      if (error) {
-        console.error("Supabase profile save error:", error);
-        // Retry with core standard columns if any custom schema column missing
-        const fallbackPayload = {
-          id: user.id,
-          display_name: updated.displayName,
-          avatar_url: updated.avatarUrl,
-          upi_id: updated.upiId,
-          monthly_cap: updated.monthlyCap,
-          updated_at: new Date().toISOString(),
-        };
-        const { error: fallbackErr } = await supabase.from("profiles").upsert(fallbackPayload);
-        if (fallbackErr) {
-          console.error("Supabase profile fallback save error:", fallbackErr);
-          throw new Error(fallbackErr.message || "Failed to save profile in database");
-        }
+      if (res.error) {
+        console.error("Supabase profile save error:", res.error);
+        throw res.error;
       }
     }
 
