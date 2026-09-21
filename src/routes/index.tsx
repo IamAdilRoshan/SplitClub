@@ -175,12 +175,12 @@ function Home() {
   const totalOwed = ledger.owedToMe.reduce((s, e) => s + e.amount, 0);
   const totalIOwe = ledger.iOwe.reduce((s, e) => s + e.amount, 0);
 
-  if (!ready) return <div className="min-h-screen bg-[#121316]" />;
+  if (!ready) return <div className="min-h-screen bg-[#0A0A0C]" />;
 
   // 1. Auth Gateway Screen (if unauthenticated and guest mode not toggled)
   if (!user && !isGuestMode) {
     return (
-      <main className="relative mx-auto flex min-h-screen w-full max-w-md flex-col justify-between px-6 py-12 bg-[#121316] text-white">
+      <main className="relative mx-auto flex min-h-screen w-full max-w-md flex-col justify-between px-6 py-12 bg-[#0A0A0C] text-white">
         <div className="pointer-events-none absolute -top-32 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-[#CCFF00]/10 blur-[120px]" />
 
         {/* Brand Header */}
@@ -276,7 +276,7 @@ function Home() {
                 <button
                   type="submit"
                   disabled={authLoading}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#CCFF00] py-3.5 font-bold text-xs text-zinc-950 shadow-lg shadow-[#CCFF00]/15 transition hover:bg-[#b8e600] disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#D4FF00] py-3.5 font-bold text-xs text-black shadow-[0_0_20px_rgba(212,255,0,0.2)] transition hover:bg-[#c2eb00] disabled:opacity-60"
                 >
                   Send Magic Link <ArrowRight className="h-3.5 w-3.5" />
                 </button>
@@ -338,7 +338,7 @@ function Home() {
 
   // 2. Neo-Tactile Finance Dashboard UI View
   return (
-    <main className="relative mx-auto min-h-screen w-full max-w-xl px-5 pb-36 pt-4 bg-[#121316] text-white">
+    <main className="relative mx-auto min-h-screen w-full max-w-xl px-5 pb-36 pt-4 bg-[#0A0A0C] text-white">
       {/* Ambient Top Glow */}
       <div className="pointer-events-none absolute -top-32 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-[#7C3AED]/15 blur-[140px]" />
 
@@ -358,20 +358,20 @@ function Home() {
               <button
                 type="button"
                 onClick={() => setScanModalOpen(true)}
-                className="rounded-2xl bg-[#CCFF00] p-4 flex items-center justify-center gap-3 font-bold text-zinc-950 hover:bg-[#b8e600] transition active:scale-[0.98] shadow-lg shadow-[#CCFF00]/10"
+                className="rounded-2xl bg-[#D4FF00] text-black font-semibold shadow-[0_0_20px_rgba(212,255,0,0.2)] hover:bg-[#c2eb00] transition active:scale-[0.98] p-4 flex items-center justify-center gap-3"
               >
                 <Camera className="h-5 w-5" />
-                <span className="text-sm tracking-tight font-display">Scan Receipt OCR</span>
+                <span className="text-sm tracking-tight font-display font-semibold">Scan Receipt OCR</span>
               </button>
 
               {/* Action 2 (Secondary - Quick Split Manual) */}
               <button
                 type="button"
                 onClick={() => navigate({ to: "/create" })}
-                className="rounded-2xl bg-zinc-900/90 border border-zinc-800/80 p-4 flex items-center justify-center gap-3 font-bold text-zinc-100 hover:bg-zinc-800 transition active:scale-[0.98]"
+                className="rounded-2xl bg-zinc-900/80 border border-zinc-800 text-zinc-100 hover:bg-zinc-800/80 transition active:scale-[0.98] p-4 flex items-center justify-center gap-3 font-semibold"
               >
                 <Plus className="h-5 w-5 text-[#CCFF00]" />
-                <span className="text-sm tracking-tight font-display">Quick Split Manual</span>
+                <span className="text-sm tracking-tight font-display font-semibold">Quick Split Manual</span>
               </button>
             </div>
 

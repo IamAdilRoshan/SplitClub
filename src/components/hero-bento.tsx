@@ -9,7 +9,7 @@ export function HeroBento({ toCollect, toPay }: HeroBentoProps) {
   const netDues = toCollect - toPay;
 
   return (
-    <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#7C3AED] via-[#6D28D9] to-[#5B21B6] p-6 text-white shadow-xl border border-violet-500/20">
+    <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#6D28D9]/90 via-[#5B21B6] to-[#4C1D95] p-6 text-white border border-white/10 shadow-[0_8px_32px_rgba(109,40,217,0.25)]">
       {/* Background ambient lighting subtle shapes */}
       <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl" />
       <div className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-purple-900/40 blur-3xl" />
@@ -17,10 +17,10 @@ export function HeroBento({ toCollect, toPay }: HeroBentoProps) {
       <div className="relative z-10 space-y-4">
         {/* Top Header Label */}
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-violet-200">
+          <span className="text-[10px] font-semibold tracking-wider text-purple-200/80 uppercase font-display">
             Active Group Dues
           </span>
-          <span className="rounded-full bg-white/10 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-semibold text-violet-100">
+          <span className="rounded-full bg-white/10 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-purple-200/80 uppercase font-mono">
             Live Ledger
           </span>
         </div>

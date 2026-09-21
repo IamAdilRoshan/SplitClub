@@ -111,7 +111,7 @@ export function SpendingAnalyticsCard({ monthSpend, monthlyCap }: SpendingAnalyt
       </div>
 
       {/* SVG Interactive Bezier Spline Container */}
-      <div className="relative h-40 w-full overflow-hidden rounded-2xl bg-[#121316]/80 p-2 border border-white/5 select-none">
+      <div className="relative h-40 w-full overflow-hidden rounded-2xl bg-[#0A0A0C]/80 p-2 border border-white/5 select-none">
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
           className="h-full w-full overflow-visible"
