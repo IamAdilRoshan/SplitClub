@@ -255,453 +255,414 @@ function BillView() {
   const upiLink = `upi://pay?pa=${encodeURIComponent(bill.upi)}&am=${totals.total.toFixed(2)}&cu=INR`;
 
   return (
-    <main className="mx-auto w-full max-w-xl px-5 py-6 pb-40">
-      <TopNav />
-      <div className="mt-3">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-neon transition"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to Dashboard
-        </Link>
-      </div>
+    <main className="w-full max-w-md mx-auto min-h-screen bg-[#F8F9FA] px-4 pt-4 pb-28 overflow-x-hidden relative font-sans text-slate-900 antialiased selection:bg-lime-200 box-border">
+      {/* Diffuse Ambient Background Glows */}
+      <div className="pointer-events-none absolute -top-16 -left-16 h-80 w-80 rounded-full bg-[#D9F99D]/40 blur-[80px] z-0" />
+      <div className="pointer-events-none absolute top-36 -right-20 h-80 w-80 rounded-full bg-[#E0E7FF]/50 blur-[90px] z-0" />
 
-      <header className="mt-4 space-y-1">
-        <div className="flex items-center justify-between">
-          <h1 className="text-3xl font-bold">{bill.restaurant}</h1>
-          <div className="flex items-center gap-2">
-            {isHost && (
-              <div className="flex items-center gap-1.5">
-                {bill.status !== "closed" && (
+      <div className="relative z-10 space-y-4 max-w-full">
+        {/* Top Back Button */}
+        <div>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800 transition"
+          >
+            ← Back to Dashboard
+          </Link>
+        </div>
+
+        {/* Responsive Header Bar */}
+        <header className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">{bill.restaurant}</h1>
+            <div className="flex items-center gap-2">
+              {isHost && (
+                <div className="flex items-center gap-1.5">
+                  {bill.status !== "closed" && (
+                    <button
+                      type="button"
+                      onClick={handleCloseRoom}
+                      className="flex items-center gap-1 rounded-full border border-slate-200 bg-white/80 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+                      title="Close Split Session (Keeps Finance History)"
+                    >
+                      <Lock className="h-3 w-3 text-slate-500" /> Close Room
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={handleCloseRoom}
-                    className="flex items-center gap-1.5 rounded-lg border border-neon/40 bg-neon/10 px-2.5 py-1 text-xs font-semibold text-neon hover:bg-neon/20 transition"
-                    title="Close Split Session (Keeps Finance History)"
+                    onClick={() => setShowDeleteModal(true)}
+                    className="flex h-7 w-7 items-center justify-center rounded-full border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 transition"
+                    aria-label="Delete Room"
                   >
-                    <Lock className="h-3.5 w-3.5" /> Close Room
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteModal(true)}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-danger/40 bg-danger/10 text-danger hover:bg-danger/20 transition"
-                  title="Delete from History"
-                  aria-label="Delete from History"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-neon/40 bg-neon/10 px-3 py-1 text-xs font-semibold text-neon">
-              <Radio className="h-3 w-3 animate-pulse" /> {bill.status === "closed" ? "Closed Room" : "Realtime Party"}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <span className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs px-2.5 py-1 rounded-full font-medium">
+              🟢 Table Online
+            </span>
+            <span className="bg-slate-100 border border-slate-200 text-slate-700 text-xs px-2.5 py-1 rounded-full font-medium">
+              👑 {bill.hostName || "Adil Roshan"}
             </span>
           </div>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Room <span className="font-mono tracking-[0.3em] text-neon">{code}</span> · pays to{" "}
-          {bill.upi}
-        </p>
-      </header>
 
-      {/* Live Presence Bar */}
-      <section className="glass-card mt-4 flex items-center justify-between p-3.5 px-4 text-xs">
-        <div className="flex items-center gap-2">
-          <span className="relative flex h-2.5 w-2.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-neon opacity-75"></span>
-            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-neon"></span>
-          </span>
-          <span className="font-semibold text-foreground">Table Online</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <Users className="h-3.5 w-3.5 text-neon" />
-          <span className="text-muted-foreground">
-            {presenceUsers.length > 0 ? (
-              <span className="font-medium text-foreground">
-                {presenceUsers.map((u) => u.name || "Guest").join(", ")}
-              </span>
-            ) : (
-              <span>
-                {headCount} participant{headCount === 1 ? "" : "s"}
-              </span>
-            )}
-          </span>
-        </div>
-      </section>
+          <p className="text-xs text-slate-400 truncate max-w-full block pt-0.5">
+            Room {code} • pays to {bill.upi}
+          </p>
+        </header>
 
-      {/* Host Collection Dashboard (Prominent view for Host) */}
-      {isHost && (
-        <section className="glass-card mt-4 space-y-4 p-5 border-neon/30 bg-neon/5">
-          <div className="flex items-center justify-between border-b border-border pb-3">
-            <div>
-              <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
-                <Receipt className="h-5 w-5 text-neon" /> Host Collection Dashboard
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Track payments from friends &amp; table collection status
-              </p>
-            </div>
+        {/* Live Presence Bar */}
+        <section className="bg-white/80 backdrop-blur-xl border border-white/90 rounded-2xl p-3.5 px-4 text-xs flex items-center justify-between shadow-xs">
+          <div className="flex items-center gap-2">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+            </span>
+            <span className="font-bold text-slate-800">Active Participants</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Users className="h-3.5 w-3.5 text-slate-500" />
+            <span className="text-slate-600 font-semibold">
+              {presenceUsers.length > 0
+                ? presenceUsers.map((u) => u.name || "Guest").join(", ")
+                : `${headCount} participant${headCount === 1 ? "" : "s"}`}
+            </span>
+          </div>
+        </section>
 
-            <div className="flex items-center gap-2">
+        {/* Host Collection Dashboard Card */}
+        {isHost && (
+          <section className="bg-white/90 backdrop-blur-xl border border-white/90 rounded-3xl p-5 shadow-[0_12px_36px_rgba(0,0,0,0.03)] space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                  <Receipt className="h-4 w-4 text-lime-600" /> Host Collection Dashboard
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Track table collection &amp; tax shares
+                </p>
+              </div>
+
               <button
                 type="button"
                 onClick={handleShareWhatsApp}
-                className="flex items-center gap-1.5 rounded-xl border border-neon/40 bg-neon/10 px-3 py-1.5 text-xs font-semibold text-neon hover:bg-neon/20 transition shadow-sm"
+                className="flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-neon" /> Share Breakdown
+                <MessageCircle className="h-3.5 w-3.5 text-emerald-600" /> WhatsApp
               </button>
+            </div>
 
-              <span className="rounded-full bg-neon/15 px-3 py-1 text-xs font-semibold text-neon shadow-neon">
-                {breakdown.totalToCollect > 0 && breakdown.totalCollected >= breakdown.totalToCollect
-                  ? "All Collected ✓"
-                  : `${inr(breakdown.totalCollected)} / ${inr(breakdown.totalToCollect)}`}
-              </span>
+            {/* 3-Column Financial Metrics Strip */}
+            <div className="grid grid-cols-3 gap-2 text-center text-xs">
+              <div className="rounded-2xl border border-slate-200/70 bg-slate-50/80 p-2.5">
+                <span className="text-slate-400 block text-[10px] font-bold tracking-wider uppercase">TOTAL BILL</span>
+                <span className="font-bold text-slate-900 text-xs sm:text-sm">{inr(breakdown.roundedGrandTotal)}</span>
+              </div>
+              <div className="rounded-2xl border border-slate-200/70 bg-slate-50/80 p-2.5">
+                <span className="text-slate-400 block text-[10px] font-bold tracking-wider uppercase">YOUR SHARE</span>
+                <span className="font-bold text-slate-900 text-xs sm:text-sm">{inr(breakdown.participants[0]?.total || 0)}</span>
+              </div>
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-2.5">
+                <span className="text-emerald-700 block text-[10px] font-bold tracking-wider uppercase">TO COLLECT</span>
+                <span className="font-bold text-emerald-600 text-xs sm:text-sm">{inr(breakdown.totalToCollect)}</span>
+              </div>
             </div>
-          </div>
 
-          <div className="grid grid-cols-3 gap-2 text-center text-xs">
-            <div className="rounded-xl border border-border bg-background/60 p-2.5">
-              <span className="text-muted-foreground block text-[10px]">TOTAL BILL</span>
-              <span className="font-bold text-sm text-foreground">{inr(breakdown.roundedGrandTotal)}</span>
-            </div>
-            <div className="rounded-xl border border-neon/40 bg-neon/10 p-2.5">
-              <span className="text-muted-foreground block text-[10px]">YOUR SHARE</span>
-              <span className="font-bold text-sm text-neon">{inr(breakdown.participants[0]?.total || 0)}</span>
-            </div>
-            <div className="rounded-xl border border-border bg-background/60 p-2.5">
-              <span className="text-muted-foreground block text-[10px]">TO COLLECT</span>
-              <span className="font-bold text-sm text-foreground">{inr(breakdown.totalToCollect)}</span>
-            </div>
-          </div>
-
-          {/* Collection Progress Bar */}
-          {breakdown.totalToCollect > 0 && (
+            {/* Collection Progress Bar */}
             <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-medium">
-                <span className="text-muted-foreground">Friends Collection Progress</span>
-                <span className="text-neon font-semibold">
-                  {Math.round((breakdown.totalCollected / breakdown.totalToCollect) * 100)}%
+              <div className="flex justify-between text-xs font-semibold">
+                <span className="text-slate-400">Collection Progress</span>
+                <span className="text-slate-900 font-bold">
+                  {breakdown.totalToCollect > 0
+                    ? Math.round((breakdown.totalCollected / breakdown.totalToCollect) * 100)
+                    : 100}%
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-border">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                 <div
-                  className="h-full bg-neon transition-all duration-300"
+                  className="h-full bg-gradient-to-r from-lime-300 to-lime-400 transition-all duration-300"
                   style={{
-                    width: `${Math.min(100, Math.round((breakdown.totalCollected / breakdown.totalToCollect) * 100))}%`,
+                    width: `${
+                      breakdown.totalToCollect > 0
+                        ? Math.min(100, Math.round((breakdown.totalCollected / breakdown.totalToCollect) * 100))
+                        : 100
+                    }%`,
                   }}
                 />
               </div>
             </div>
-          )}
 
-          {/* Friends List with Interactive Toggle */}
-          <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Friends Payment Status ({breakdown.participants.slice(1).length})
-            </h3>
-            {breakdown.participants.slice(1).length === 0 ? (
-              <p className="py-2 text-center text-xs text-muted-foreground">
-                No friends have joined or claimed dishes yet. Share room code <span className="font-mono text-neon">{code}</span>!
-              </p>
-            ) : (
-              breakdown.participants.slice(1).map((person) => (
-                <div
-                  key={person.name}
-                  className={`flex items-center justify-between gap-3 rounded-xl border p-3 text-xs transition ${
-                    person.isPaid
-                      ? "border-emerald-500/40 bg-emerald-500/10"
-                      : "border-border bg-card hover:border-border/80"
-                  }`}
-                >
-                  <div>
-                    <span className="font-semibold text-foreground text-sm">{person.name}</span>
-                    <p className="text-[11px] text-muted-foreground">
-                      Food: {inr(person.subtotal)} + Tax/Charges: {inr(person.extraCharges)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-base text-neon">{inr(person.total)}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleTogglePaid(person.name, person.isPaid)}
-                      className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold text-xs transition shadow-sm ${
-                        person.isPaid
-                          ? "bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 hover:brightness-110"
-                          : "bg-amber-500/10 border border-amber-500/40 text-amber-400 hover:bg-amber-500/20"
-                      }`}
-                    >
-                      {person.isPaid ? <Check className="h-3.5 w-3.5" /> : null}
-                      {person.isPaid ? "Received / Paid ✓" : "Pending ⏳"}
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-      )}
-
-      {host === 1 && (
-        <section className="glass-card mt-4 flex items-center gap-4 p-5">
-          <img
-            src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&bgcolor=12161F&color=00F5D4&data=${encodeURIComponent(
-              typeof window !== "undefined"
-                ? window.location.origin + `/bill/${code}`
-                : `/bill/${code}`,
-            )}`}
-            alt={`QR code for room ${code}`}
-            className="h-28 w-28 rounded-xl border border-border"
-          />
-          <div className="space-y-2">
-            <p className="flex items-center gap-2 text-sm font-semibold">
-              <QrCode className="h-4 w-4 text-neon" /> Table QR live
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Let guests scan this or share the room code.
-            </p>
-            <button
-              onClick={copyCode}
-              className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-xs transition hover:border-neon/50"
-            >
-              {copied ? (
-                <Check className="h-3.5 w-3.5 text-neon" />
+            {/* Member Settlement Items List */}
+            <div className="space-y-2 pt-1">
+              <span className="text-[11px] font-bold tracking-wider uppercase text-slate-400 block">
+                Friends Payment Status ({breakdown.participants.slice(1).length})
+              </span>
+              {breakdown.participants.slice(1).length === 0 ? (
+                <p className="py-2 text-center text-xs text-slate-400">
+                  No friends have claimed dishes yet. Share room code <span className="font-mono font-bold text-slate-700">{code}</span>!
+                </p>
               ) : (
-                <Share2 className="h-3.5 w-3.5 text-neon" />
+                breakdown.participants.slice(1).map((person) => (
+                  <div
+                    key={person.name}
+                    className={`flex items-center justify-between gap-2 rounded-2xl border p-3 text-xs transition ${
+                      person.isPaid
+                        ? "border-emerald-200 bg-emerald-50/50"
+                        : "border-slate-200/80 bg-white"
+                    }`}
+                  >
+                    <div>
+                      <span className="font-bold text-slate-900 text-xs">{person.name}</span>
+                      <p className="text-[10px] text-slate-400 font-medium">
+                        Food: {inr(person.subtotal)} + Tax: {inr(person.extraCharges)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm text-slate-900">{inr(person.total)}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePaid(person.name, person.isPaid)}
+                        className={`flex items-center gap-1 bg-amber-50 border border-amber-200/80 text-amber-700 text-xs font-bold px-2.5 py-1 rounded-full transition ${
+                          person.isPaid
+                            ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                            : ""
+                        }`}
+                      >
+                        {person.isPaid ? <Check className="h-3 w-3" /> : null}
+                        {person.isPaid ? "Paid ✓" : "Pending ⌛"}
+                      </button>
+                    </div>
+                  </div>
+                ))
               )}
-              {copied ? "Copied!" : "Copy room code"}
-            </button>
-          </div>
-        </section>
-      )}
+            </div>
+          </section>
+        )}
 
-      {host === 1 && (
-        <button
-          onClick={handleToggleLock}
-          className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl border py-3 text-sm font-semibold transition ${
-            tableLocked
-              ? "border-danger/60 bg-danger/10 text-danger"
-              : "border-border text-foreground hover:border-neon/50"
-          }`}
-        >
-          {tableLocked ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-          {tableLocked ? "Unlock table & reopen claims" : "Lock Table & Finalize Claims"}
-        </button>
-      )}
+        {/* Table QR Live Card */}
+        {host === 1 && (
+          <section className="bg-white/80 border border-white/90 rounded-2xl p-4 shadow-sm flex items-center gap-4">
+            <img
+              src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&bgcolor=FFFFFF&color=0F172A&data=${encodeURIComponent(
+                typeof window !== "undefined"
+                  ? window.location.origin + `/bill/${code}`
+                  : `/bill/${code}`,
+              )}`}
+              alt={`QR code for room ${code}`}
+              className="w-20 h-20 rounded-xl border border-slate-200 shadow-2xs shrink-0 bg-white p-1"
+            />
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-slate-900">Table QR Live</p>
+              <p className="text-xs text-slate-400">
+                Let friends scan to claim items or join
+              </p>
+              <button
+                type="button"
+                onClick={copyCode}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-lime-700 hover:text-lime-800 transition pt-0.5"
+              >
+                {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Share2 className="h-3.5 w-3.5" />}
+                {copied ? "Copied!" : "Copy Room Code"}
+              </button>
+            </div>
+          </section>
+        )}
 
-      {tableLocked && (
-        <p className="mt-4 flex items-center gap-2 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">
-          <Lock className="h-4 w-4" /> Claims are locked by the host. Time to pay.
-        </p>
-      )}
+        {/* Lock Table Controls */}
+        {host === 1 && (
+          <button
+            type="button"
+            onClick={handleToggleLock}
+            className={`flex w-full items-center justify-center gap-2 rounded-2xl border py-3 text-xs font-bold transition ${
+              tableLocked
+                ? "border-rose-200 bg-rose-50 text-rose-700"
+                : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+            }`}
+          >
+            {tableLocked ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+            {tableLocked ? "Unlock table & reopen claims" : "Lock Table & Finalize Claims"}
+          </button>
+        )}
 
-      <section className="mt-6 space-y-4">
-        {bill.items.length === 0 && (
-          <p className="glass-card p-6 text-center text-sm text-muted-foreground">
-            The host hasn't added any dishes yet.
+        {tableLocked && (
+          <p className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-700">
+            <Lock className="h-4 w-4" /> Claims are locked by the host. Time to pay.
           </p>
         )}
 
-        {bill.items.map((item) => {
-          const mine = item.claims.filter((c) => c === me).length;
-          if (item.wholeTable) {
+        {/* Scanned Receipt Dish Cards Section */}
+        <section className="space-y-3 pt-1">
+          {bill.items.length === 0 && (
+            <p className="bg-white/85 border border-white/90 rounded-2xl p-6 text-center text-xs font-bold text-slate-400 shadow-sm">
+              The host hasn't added any dishes yet.
+            </p>
+          )}
+
+          {bill.items.map((item) => {
+            if (item.wholeTable) {
+              return (
+                <article
+                  key={item.id}
+                  className="bg-white/85 border border-white/90 rounded-2xl p-4 shadow-sm mb-3 flex items-center justify-between gap-3"
+                >
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">{item.name}</h2>
+                    <p className="text-xs text-slate-400">
+                      Shared by whole table • {headCount} {headCount === 1 ? "person" : "people"}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-extrabold text-slate-900">{inr(item.price / headCount)}</p>
+                    <p className="text-[10px] text-slate-400">your share of {inr(item.price)}</p>
+                  </div>
+                </article>
+              );
+            }
+
+            const claimants = item.claims.filter((c): c is string => Boolean(c));
+            const claimCount = claimants.length;
+            const isMine = me ? claimants.includes(me) : false;
+            const costPerPerson = claimCount > 0 ? item.price / claimCount : item.price;
+            const fractionText = fractionSymbol(claimCount);
+
             return (
-              <article
-                key={item.id}
-                className="glass-card flex items-center justify-between gap-3 p-5"
-              >
-                <div>
-                  <h2 className="text-lg font-semibold">{item.name}</h2>
-                  <p className="text-xs text-muted-foreground">
-                    Shared by whole table · {headCount} {headCount === 1 ? "person" : "people"}
-                  </p>
+              <article key={item.id} className="bg-white/85 border border-white/90 rounded-2xl p-4 shadow-sm mb-3 space-y-3 transition">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">{item.name}</h2>
+                    <p className="text-xs text-slate-400">
+                      {inr(item.price)} total
+                      {claimCount > 0 ? (
+                        <span> • {fractionText} split</span>
+                      ) : (
+                        " • unclaimed"
+                      )}
+                    </p>
+                  </div>
+
+                  {isMine && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-lime-100 border border-lime-300 px-2.5 py-0.5 text-xs font-bold text-lime-900">
+                      <Sparkles className="h-3 w-3" />
+                      {inr(costPerPerson)}
+                    </span>
+                  )}
                 </div>
-                <div className="text-right">
-                  <p className="text-sm font-semibold text-neon">{inr(item.price / headCount)}</p>
-                  <p className="text-xs text-muted-foreground">your share of {inr(item.price)}</p>
+
+                {/* Claimed Avatars */}
+                {claimCount > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    {claimants.map((person) => {
+                      const isPersonMe = person === me;
+                      return (
+                        <span
+                          key={person}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${
+                            isPersonMe
+                              ? "border-lime-400 bg-lime-100 text-lime-900"
+                              : "border-slate-200 bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          <UserRound className="h-3 w-3 text-slate-400" />
+                          <span>{person} ({fractionText})</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Action Button */}
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-[11px] text-slate-400">
+                    {claimCount === 0
+                      ? "Unclaimed dish"
+                      : `${claimCount} ${claimCount === 1 ? "person" : "people"} sharing`}
+                  </span>
+
+                  {isMine ? (
+                    <button
+                      type="button"
+                      disabled={tableLocked}
+                      onClick={() => toggleClaimItem(item.id, me)}
+                      className="bg-lime-300 text-slate-950 font-bold text-xs px-3 py-1.5 rounded-full shadow-[0_2px_8px_rgba(163,230,53,0.4)] active:scale-95 transition disabled:opacity-50 inline-flex items-center gap-1"
+                    >
+                      <Check className="h-3.5 w-3.5" /> Claimed ({inr(costPerPerson)})
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={tableLocked || !me}
+                      onClick={() => toggleClaimItem(item.id, me)}
+                      className="border border-slate-200 bg-white/90 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm hover:border-lime-400 active:scale-95 transition disabled:opacity-50"
+                    >
+                      + Join Split
+                    </button>
+                  )}
                 </div>
               </article>
             );
-          }
+          })}
+        </section>
+      </div>
 
-          const claimants = item.claims.filter((c): c is string => Boolean(c));
-          const claimCount = claimants.length;
-          const isMine = me ? claimants.includes(me) : false;
-          const costPerPerson = claimCount > 0 ? item.price / claimCount : item.price;
-          const fractionText = fractionSymbol(claimCount);
+      {/* Sticky Bottom Settlement Action Bar */}
+      <div className="fixed inset-x-4 bottom-4 z-40 max-w-md mx-auto rounded-3xl bg-white/90 backdrop-blur-2xl border border-white/90 p-4 shadow-2xl flex items-center justify-between">
+        <div className="space-y-0.5">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            {isHost ? "Host Dashboard" : `${me || "Guest"}'s Share`}
+          </p>
+          <p className="text-lg font-black text-slate-900">
+            Your Share: {inr(isHost ? (breakdown.participants[0]?.total || 0) : totals.total)}
+          </p>
+        </div>
 
-          return (
-            <article key={item.id} className="glass-card space-y-3.5 p-5 transition-all">
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <h2 className="text-lg font-bold text-foreground">{item.name}</h2>
-                  <p className="text-xs text-muted-foreground font-medium">
-                    {inr(item.price)} total
-                    {claimCount > 0 ? (
-                      <span className="text-neon font-semibold">
-                        {" "}• {inr(costPerPerson)}/person ({fractionText} split)
-                      </span>
-                    ) : (
-                      " • unclaimed"
-                    )}
-                  </p>
-                </div>
-
-                {isMine && (
-                  <span className="flex items-center gap-1 rounded-full bg-neon/15 border border-neon/40 px-3 py-1 text-xs font-semibold text-neon shadow-neon">
-                    <Sparkles className="h-3 w-3" />
-                    Your Share: {inr(costPerPerson)} ({fractionText})
-                  </span>
-                )}
-              </div>
-
-              {/* Claimants Badge Chips Row */}
-              {claimCount > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mr-1">
-                    Claimed by:
-                  </span>
-                  {claimants.map((person) => {
-                    const isPersonMe = person === me;
-                    const personAvatar = isPersonMe && authProfile?.avatarUrl ? authProfile.avatarUrl : null;
-
-                    return (
-                      <span
-                        key={person}
-                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${
-                          isPersonMe
-                            ? "border-neon/60 bg-neon/20 text-neon shadow-neon"
-                            : "border-border bg-card/80 text-foreground"
-                        }`}
-                      >
-                        {personAvatar ? (
-                          personAvatar.length <= 4 ? (
-                            <span className="text-xs">{personAvatar}</span>
-                          ) : (
-                            <img src={personAvatar} alt={person} className="h-3.5 w-3.5 rounded-full object-cover" />
-                          )
-                        ) : isPersonMe ? (
-                          <Check className="h-3 w-3 text-neon" />
-                        ) : (
-                          <UserRound className="h-3 w-3 text-muted-foreground" />
-                        )}
-                        <span>{person}</span>
-                        <span className="text-[11px] opacity-70">({fractionText})</span>
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Action Button: Join Split vs Leave Split */}
-              <div className="pt-2 border-t border-border/60 flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">
-                  {claimCount === 0
-                    ? "Nobody has claimed this dish yet"
-                    : `${claimCount} ${claimCount === 1 ? "person" : "people"} sharing this dish`}
-                </span>
-
-                {isMine ? (
-                  <button
-                    type="button"
-                    disabled={tableLocked}
-                    onClick={() => toggleClaimItem(item.id, me)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-danger/40 bg-danger/10 px-4 py-2 text-xs font-semibold text-danger hover:bg-danger/20 disabled:opacity-50 transition"
-                  >
-                    <UserMinus className="h-3.5 w-3.5" /> Leave Split ({fractionText})
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={tableLocked || !me}
-                    onClick={() => toggleClaimItem(item.id, me)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-neon/40 bg-neon/15 px-4 py-2 text-xs font-semibold text-neon shadow-neon hover:bg-neon/25 disabled:opacity-50 transition"
-                  >
-                    <UserPlus className="h-3.5 w-3.5" /> + Join Split
-                  </button>
-                )}
-              </div>
-            </article>
-          );
-        })}
-      </section>
-
-      {/* Fixed Bottom Bar: Differentiated for Host vs Guest */}
-      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background/95 px-5 py-4 backdrop-blur z-30">
-        <div className="mx-auto max-w-xl space-y-2">
-          <button
-            onClick={() => setBreakdownOpen(true)}
-            className="flex w-full items-center justify-between text-xs text-muted-foreground hover:text-neon transition"
-          >
-            <span className="flex items-center gap-1.5 font-medium">
-              <Receipt className="h-3.5 w-3.5 text-neon" /> View All ({breakdown.participants.length})
-              Table Settlement Breakdown
-            </span>
-            <ChevronUp className="h-4 w-4 text-neon" />
-          </button>
-
-          <div className="flex items-center gap-4">
-            <div className="flex-1 text-sm">
-              <p className="text-muted-foreground text-xs">
-                {isHost ? (
-                  <span>
-                    Host Dashboard · Collected {inr(breakdown.totalCollected)} / {inr(breakdown.totalToCollect)}
-                  </span>
-                ) : (
-                  <span>
-                    {me || "Guest"} · Items: {inr(totals.subtotal)} + Tax/Extra: {inr(totals.extraCharges)}
-                  </span>
-                )}
-              </p>
-              <p className="text-2xl font-bold text-neon">
-                {isHost ? inr(breakdown.participants[0]?.total || 0) : inr(totals.total)}
-                {isHost && <span className="text-xs font-normal text-muted-foreground ml-1.5">(Your Share)</span>}
-              </p>
+        <div>
+          {isHost ? (
+            <button
+              type="button"
+              onClick={() => setBreakdownOpen(true)}
+              className="bg-gradient-to-r from-lime-300 to-lime-400 text-slate-950 font-bold px-5 py-2.5 rounded-2xl shadow-[0_4px_16px_rgba(163,230,53,0.35)] active:scale-95 transition flex items-center gap-1.5 text-xs"
+            >
+              Finalize &amp; Settle
+            </button>
+          ) : totals.isPaid ? (
+            <div className="flex items-center gap-1.5 rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-bold text-emerald-700">
+              <Check className="h-4 w-4" /> Paid to Host
             </div>
-
-            {isHost ? (
-              <button
-                onClick={() => setBreakdownOpen(true)}
-                className="flex items-center gap-2 rounded-xl bg-neon py-3.5 px-5 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110"
-              >
-                <Receipt className="h-5 w-5" /> Host Dashboard
-              </button>
-            ) : totals.isPaid ? (
-              <div className="flex items-center gap-2 rounded-xl border border-neon/40 bg-neon/15 px-5 py-3.5 font-semibold text-neon shadow-neon">
-                <Check className="h-5 w-5 text-neon" /> Paid to Host
-              </div>
-            ) : (
-              <a
-                href={upiLink}
-                className={`flex items-center gap-2 rounded-xl px-5 py-3.5 font-semibold transition ${
-                  totals.total > 0
-                    ? "bg-neon text-neon-foreground shadow-neon hover:brightness-110"
-                    : "pointer-events-none bg-muted text-muted-foreground"
-                }`}
-              >
-                <Wallet className="h-5 w-5" /> Pay via UPI
-              </a>
-            )}
-          </div>
+          ) : (
+            <a
+              href={upiLink}
+              className={`bg-gradient-to-r from-lime-300 to-lime-400 text-slate-950 font-bold px-5 py-2.5 rounded-2xl shadow-[0_4px_16px_rgba(163,230,53,0.35)] active:scale-95 transition flex items-center gap-1.5 text-xs ${
+                totals.total > 0 ? "" : "pointer-events-none opacity-50"
+              }`}
+            >
+              <Wallet className="h-4 w-4" /> Pay via UPI
+            </a>
+          )}
         </div>
       </div>
 
       {/* Table Settlement Breakdown Modal */}
       {breakdownOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/80 backdrop-blur-sm sm:items-center sm:p-5">
-          <div className="glass-card relative w-full max-w-md max-h-[85vh] overflow-y-auto space-y-4 rounded-b-none p-6 sm:rounded-2xl">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h2 className="flex items-center gap-2 text-xl font-bold">
-                <Receipt className="h-5 w-5 text-neon" /> Table Settlement Breakdown
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/30 backdrop-blur-sm p-0 sm:p-4">
+          <div className="relative w-full max-w-md max-h-[85vh] overflow-y-auto space-y-4 rounded-t-[32px] sm:rounded-[32px] bg-white/95 backdrop-blur-2xl border border-white/90 p-6 shadow-2xl text-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                <Receipt className="h-4 w-4 text-lime-600" /> Table Settlement Breakdown
               </h2>
               <button
+                type="button"
                 onClick={() => setBreakdownOpen(false)}
-                className="text-muted-foreground hover:text-foreground"
+                className="text-slate-400 hover:text-slate-600 rounded-full p-1"
               >
-                ✕
+                <X className="h-5 w-5" />
               </button>
             </div>
 
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-slate-400">
               Proportional tax &amp; charges distribution rounded to whole rupees (₹).
             </p>
 
@@ -714,31 +675,32 @@ function BillView() {
                 return (
                   <div
                     key={person.name}
-                    className={`glass-card p-4 space-y-2 border transition ${
-                      isMe ? "border-neon/50 bg-neon/5" : "border-border"
+                    className={`p-4 space-y-2 rounded-2xl border transition ${
+                      isMe ? "border-lime-300 bg-lime-50/50" : "border-slate-200/80 bg-white"
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <p className="font-semibold text-foreground">
+                      <p className="font-bold text-sm text-slate-900">
                         {person.name} {isMe ? "(You)" : isPersonHost ? "(Host)" : ""}
                       </p>
                       <div className="flex items-center gap-2">
                         {person.isPaid && (
-                          <span className="flex items-center gap-1 rounded-full bg-neon/15 px-2.5 py-0.5 text-[10px] font-semibold text-neon">
+                          <span className="flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                             <Check className="h-3 w-3" /> Paid
                           </span>
                         )}
-                        <span className="text-base font-bold text-neon">{inr(person.total)}</span>
+                        <span className="text-base font-bold text-slate-900">{inr(person.total)}</span>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <div className="flex items-center justify-between text-xs text-slate-500">
                       <span>
-                        Items: {inr(person.subtotal)} + Tax/Extra: {inr(person.extraCharges)}
+                        Items: {inr(person.subtotal)} + Tax: {inr(person.extraCharges)}
                       </span>
                       {isHost && !isPersonHost ? (
                         <button
+                          type="button"
                           onClick={() => handleTogglePaid(person.name, person.isPaid)}
-                          className="text-neon underline underline-offset-2 hover:brightness-110 font-medium"
+                          className="text-lime-700 font-bold hover:underline"
                         >
                           {person.isPaid ? "Mark Unpaid" : "Mark Paid"}
                         </button>
@@ -746,7 +708,7 @@ function BillView() {
                         person.total > 0 && !isMe && !person.isPaid && (
                           <a
                             href={personUpi}
-                            className="text-neon underline underline-offset-2 hover:brightness-110 font-medium"
+                            className="text-lime-700 font-bold hover:underline"
                           >
                             Pay UPI {inr(person.total)}
                           </a>
@@ -762,13 +724,11 @@ function BillView() {
       )}
 
       {!me && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/85 backdrop-blur sm:items-center sm:p-5">
-          <div className="glass-card w-full max-w-sm space-y-4 rounded-b-none p-6 sm:rounded-b-2xl">
-            <div className="mx-auto h-1 w-10 rounded-full bg-border sm:hidden" />
-            <h2 className="text-xl font-semibold">Enter your name to join {bill.restaurant}</h2>
-            <p className="text-sm text-muted-foreground">
-              It shows on the portions you claim in real time, and we'll remember you on this
-              device.
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/30 backdrop-blur-sm p-0 sm:p-4">
+          <div className="relative w-full max-w-sm space-y-4 rounded-t-[32px] sm:rounded-[32px] bg-white/95 backdrop-blur-2xl border border-white/90 p-6 text-slate-900 shadow-2xl">
+            <h2 className="text-xl font-bold">Enter your name to join {bill.restaurant}</h2>
+            <p className="text-xs text-slate-500">
+              It shows on the portions you claim in real time.
             </p>
             <input
               autoFocus
@@ -776,11 +736,12 @@ function BillView() {
               onChange={(e) => setNameDraft(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && commitName()}
               placeholder="Your name"
-              className="input-base"
+              className="w-full rounded-2xl border border-slate-200/70 bg-slate-100/90 px-4 py-3 text-sm text-slate-900 font-bold outline-none focus:ring-2 focus:ring-lime-400"
             />
             <button
+              type="button"
               onClick={commitName}
-              className="w-full rounded-xl bg-neon py-3 font-semibold text-neon-foreground shadow-neon transition hover:brightness-110"
+              className="w-full rounded-2xl bg-gradient-to-r from-lime-300 to-lime-400 text-slate-950 font-bold py-3.5 shadow-md active:scale-98 transition"
             >
               Join the table
             </button>
@@ -790,22 +751,22 @@ function BillView() {
 
       {/* Delete Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
-          <div className="glass-card max-w-sm space-y-4 rounded-2xl border border-danger/40 p-6 text-center shadow-2xl">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-danger/10 text-danger border border-danger/30">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-rose-200 bg-white/95 p-6 text-center text-slate-900 shadow-2xl backdrop-blur-2xl">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600">
               <Trash2 className="h-6 w-6" />
             </div>
             <div className="space-y-1">
               <h2 className="text-xl font-bold">Delete this bill?</h2>
-              <p className="text-xs text-muted-foreground">
-                This will permanently delete room <span className="font-mono text-neon">{code}</span> and remove all item claims for everyone. This cannot be undone.
+              <p className="text-xs text-slate-500">
+                This will permanently delete room <span className="font-mono font-bold text-slate-900">{code}</span>.
               </p>
             </div>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setShowDeleteModal(false)}
-                className="flex-1 rounded-xl border border-border py-2.5 text-xs font-semibold hover:bg-muted transition"
+                className="flex-1 rounded-2xl border border-slate-200 bg-slate-100 py-3 text-xs font-bold text-slate-700 hover:bg-slate-200 transition"
               >
                 Cancel
               </button>
@@ -813,7 +774,7 @@ function BillView() {
                 type="button"
                 onClick={handleDelete}
                 disabled={deleting}
-                className="flex-1 rounded-xl bg-danger py-2.5 text-xs font-semibold text-white shadow-sm hover:brightness-110 disabled:opacity-60 transition"
+                className="flex-1 rounded-2xl bg-rose-500 py-3 text-xs font-bold text-white shadow-sm hover:bg-rose-600 disabled:opacity-60 transition"
               >
                 {deleting ? "Deleting…" : "Delete Bill"}
               </button>
@@ -822,22 +783,22 @@ function BillView() {
         </div>
       )}
 
-      {/* Realtime Deletion / Session Closed Overlay Modal */}
+      {/* Session Closed Overlay Modal */}
       {(isClosed || isDeleted) && (!isHost || isDeleted) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 p-4 backdrop-blur-md">
-          <div className="glass-card max-w-sm space-y-4 rounded-2xl border border-neon/40 p-6 text-center shadow-2xl animate-in fade-in zoom-in-95">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-neon/10 text-neon border border-neon/30">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-md">
+          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-white/90 bg-white/95 p-6 text-center shadow-2xl text-slate-900 backdrop-blur-2xl">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-lime-100 text-lime-800">
               <Lock className="h-6 w-6" />
             </div>
             <div className="space-y-1">
-              <h2 className="text-xl font-bold text-foreground">The host has closed this split session</h2>
-              <p className="text-xs text-muted-foreground">
+              <h2 className="text-xl font-bold text-slate-900">The host has closed this split session</h2>
+              <p className="text-xs text-slate-500">
                 This table bill session has ended. You can view your settled breakdown or return home.
               </p>
             </div>
             <Link
               to="/"
-              className="block w-full rounded-xl bg-neon py-3 font-semibold text-xs text-neon-foreground shadow-neon transition hover:brightness-110 text-center"
+              className="block w-full rounded-2xl bg-gradient-to-r from-lime-300 to-lime-400 text-slate-950 font-bold py-3.5 text-xs shadow-md transition text-center"
             >
               Return to Home
             </Link>
