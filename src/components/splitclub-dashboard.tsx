@@ -52,8 +52,28 @@ export function SplitClubDashboard({
   
   // Component Interactive States
   const [activeHeroCard, setActiveHeroCard] = useState<0 | 1>(0); // 0: Budget Pace, 1: Net Position
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
   const [selectedHub, setSelectedHub] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
+
+  // Touch gesture handlers for Hero Carousel
+  const handleTouchStart = (e: React.TouchEvent) => {
+    setTouchStartX(e.touches[0].clientX);
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX === null) return;
+    const touchEndX = e.changedTouches[0].clientX;
+    const diffX = touchStartX - touchEndX;
+    if (diffX > 30) {
+      // Swiped Left -> Move to Social Net Position (Card 1)
+      setActiveHeroCard(1);
+    } else if (diffX < -30) {
+      // Swiped Right -> Move to Monthly Budget Pace (Card 0)
+      setActiveHeroCard(0);
+    }
+    setTouchStartX(null);
+  };
   
   // Profile & Settings Form State
   const [profileName, setProfileName] = useState<string>(userName);
@@ -185,21 +205,23 @@ export function SplitClubDashboard({
               </div>
             )}
 
-            {/* Swipable Hero Card (NO MASCOT) */}
+            {/* Swipable Hero Card (NO MASCOT, Touch Gesture Enabled, Locked Height h-[168px]) */}
             <div
               className="relative cursor-pointer select-none"
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
               onClick={() => setActiveHeroCard((prev) => (prev === 0 ? 1 : 0))}
             >
               <div className="relative rounded-[32px] p-[1.5px] bg-gradient-to-r from-[#D9F99D] via-[#EEF2FF] to-[#DDD6FE] shadow-[0_16px_36px_-10px_rgba(163,230,53,0.22)]">
-                <div className="relative overflow-hidden rounded-[30.5px] bg-white/85 p-6 backdrop-blur-2xl">
+                <div className="relative h-[168px] overflow-hidden rounded-[30.5px] bg-white/85 p-6 backdrop-blur-2xl flex flex-col justify-between">
                   
                   {/* Internal ambient bleeds */}
                   <div className="pointer-events-none absolute -top-10 -left-10 h-32 w-32 rounded-full bg-lime-300/30 blur-2xl" />
                   <div className="pointer-events-none absolute -bottom-10 -right-10 h-32 w-32 rounded-full bg-indigo-200/30 blur-2xl" />
 
-                  <div className="relative z-10">
+                  <div className="relative z-10 h-full flex flex-col justify-between">
                     {activeHeroCard === 0 ? (
-                      <div className="animate-in fade-in slide-in-from-right-4 duration-300">
+                      <div className="animate-in fade-in slide-in-from-right-4 duration-300 h-full flex flex-col justify-between">
                         <div className="flex items-center justify-between">
                           <span className="text-[11px] font-bold tracking-wider uppercase text-slate-400">
                             Monthly Budget Pace
@@ -209,7 +231,7 @@ export function SplitClubDashboard({
                           </span>
                         </div>
 
-                        <div className="mt-3 flex items-baseline gap-1.5 text-3xl font-black tracking-tight text-slate-900">
+                        <div className="my-auto flex items-baseline gap-1.5 text-3xl font-black tracking-tight text-slate-900">
                           <span>₹{spentAmount.toLocaleString()}</span>
                           <span className="text-sm font-medium text-slate-400">
                             / ₹{monthlyCap.toLocaleString()} spent
@@ -217,7 +239,7 @@ export function SplitClubDashboard({
                         </div>
 
                         {/* Lime Gradient Progress Bar */}
-                        <div className="relative mt-5 h-2.5 w-full rounded-full bg-slate-100">
+                        <div className="relative h-2.5 w-full rounded-full bg-slate-100">
                           <div
                             className="h-full rounded-full bg-gradient-to-r from-[#A3E635] to-[#84CC16] shadow-[0_2px_8px_rgba(163,230,53,0.5)] transition-all duration-500"
                             style={{ width: `${budgetPercentage}%` }}
@@ -229,7 +251,7 @@ export function SplitClubDashboard({
                         </div>
                       </div>
                     ) : (
-                      <div className="animate-in fade-in slide-in-from-left-4 duration-300">
+                      <div className="animate-in fade-in slide-in-from-left-4 duration-300 h-full flex flex-col justify-between">
                         <div className="flex items-center justify-between">
                           <span className="text-[11px] font-bold tracking-wider uppercase text-slate-400">
                             Social Net Position
@@ -239,12 +261,22 @@ export function SplitClubDashboard({
                           </span>
                         </div>
 
-                        <div className="mt-3 text-3xl font-black tracking-tight text-slate-900">
-                          Owed: <span className="text-emerald-600">+₹1,420</span>
+                        <div className="my-auto">
+                          <div className="text-3xl font-black tracking-tight text-slate-900">
+                            Owed: <span className="text-emerald-600">+₹1,420</span>
+                          </div>
+                          <p className="mt-0.5 text-xs font-semibold text-rose-500">
+                            vs Owe: -₹340
+                          </p>
                         </div>
-                        <p className="mt-2 text-xs font-semibold text-slate-400">
-                          vs Owe: <span className="text-rose-500 font-bold">-₹340</span>
-                        </p>
+
+                        {/* Soft Emerald-to-Teal Bottom Accent Bar matching Card 1 visual mass */}
+                        <div className="relative h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 shadow-[0_2px_8px_rgba(16,185,129,0.4)] transition-all duration-500"
+                            style={{ width: "70%" }}
+                          />
+                        </div>
                       </div>
                     )}
                   </div>
@@ -654,9 +686,9 @@ export function SplitClubDashboard({
 
       {/* 1. JOIN ROOM MODAL */}
       {modalState === "joinRoom" && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/30 backdrop-blur-md sm:items-center p-4">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/30 backdrop-blur-sm sm:items-center p-0 sm:p-4 animate-in fade-in duration-200">
           <button type="button" className="absolute inset-0" aria-label="Close" onClick={() => setModalState(null)} />
-          <div className="relative w-full max-w-sm space-y-4 rounded-[32px] bg-white/95 backdrop-blur-2xl border border-white/90 p-6 text-slate-900 shadow-2xl animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-200">
+          <div className="relative w-full max-w-sm space-y-4 rounded-t-[32px] sm:rounded-[32px] bg-white/95 backdrop-blur-2xl border-t sm:border border-white/90 p-6 pb-12 sm:pb-6 text-slate-900 shadow-2xl animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-200 z-50">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="text-xl font-bold font-display text-slate-900">Join a Table Room</h2>
               <button
@@ -773,8 +805,9 @@ export function SplitClubDashboard({
 
       {/* 3. QUICK-LOG SPEND MODAL */}
       {modalState === "quickLog" && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/30 backdrop-blur-md p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-sm rounded-[32px] border border-white/90 bg-white/95 backdrop-blur-2xl p-6 shadow-2xl space-y-4 text-slate-900 animate-in slide-in-from-bottom-6 duration-300">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/30 backdrop-blur-md p-0 sm:p-4 animate-in fade-in duration-200">
+          <button type="button" className="absolute inset-0" aria-label="Close" onClick={() => setModalState(null)} />
+          <div className="relative w-full max-w-sm rounded-t-[32px] sm:rounded-[32px] border border-white/90 bg-white/95 backdrop-blur-2xl p-6 pb-12 sm:pb-6 shadow-2xl space-y-4 text-slate-900 animate-in slide-in-from-bottom-6 duration-300 z-50">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-lime-100 text-lime-800">
@@ -868,9 +901,15 @@ export function SplitClubDashboard({
       )}
 
       {/* -------------------------------------------------------------
-          BOTTOM DOCK: 5-SLOT STATEFUL TAB NAVIGATION DOCK
+          BOTTOM DOCK: 5-SLOT STATEFUL TAB NAVIGATION DOCK (z-30 with Auto-Hide)
           ------------------------------------------------------------- */}
-      <nav className="fixed inset-x-5 bottom-4 z-50 mx-auto max-w-sm flex items-center justify-between rounded-full border border-white/80 bg-white/85 px-6 py-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.06)] backdrop-blur-2xl">
+      <nav
+        className={`fixed inset-x-5 bottom-4 z-30 mx-auto max-w-sm flex items-center justify-between rounded-full border border-white/80 bg-white/85 px-6 py-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.06)] backdrop-blur-2xl transition-all duration-300 ${
+          modalState !== null
+            ? "translate-y-32 opacity-0 pointer-events-none"
+            : "translate-y-0 opacity-100"
+        }`}
+      >
         {/* 1. Home */}
         <button
           type="button"
