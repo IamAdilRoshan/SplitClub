@@ -489,17 +489,17 @@ export function SettingsModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bento-card relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[28px] border border-white/10 bg-[#18191D] p-6 text-white shadow-2xl animate-in zoom-in-95 duration-200">
-        <header className="mb-5 flex items-center justify-between border-b border-zinc-800 pb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[32px] border border-white/90 bg-white/95 backdrop-blur-2xl p-6 text-slate-900 shadow-2xl animate-in zoom-in-95 duration-200">
+        <header className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2">
-            <Sliders className="h-5 w-5 text-[#CCFF00]" />
-            <h2 className="text-lg font-bold font-display text-white">User Settings &amp; Profile</h2>
+            <Sliders className="h-5 w-5 text-lime-600" />
+            <h2 className="text-lg font-bold font-display text-slate-900">User Settings &amp; Profile</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+            className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
             aria-label="Close settings"
           >
             <X className="h-5 w-5" />

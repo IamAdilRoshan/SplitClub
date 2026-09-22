@@ -27,7 +27,7 @@ export interface SplitClubDashboardProps {
 }
 
 export function SplitClubDashboard({
-  userName = "Adil",
+  userName = "Adil Roshan",
   cycleDaysLeft = 9,
   onOpenScan,
   onOpenCreate,
@@ -54,7 +54,7 @@ export function SplitClubDashboard({
     });
   };
 
-  // Folder Hub definitions (Clean 1:1 title structure without metadata badges)
+  // Folder Hub definitions
   const hubs = [
     {
       id: 0,
@@ -104,7 +104,7 @@ export function SplitClubDashboard({
           ------------------------------------------------------------- */}
       {/* Pale Lime (#ECFCCB) top-left */}
       <div className="pointer-events-none fixed -top-16 -left-16 h-80 w-80 rounded-full bg-[#ECFCCB]/60 blur-[90px] z-0" />
-      {/* Faint Indigo/Sky (#EEF2FF) center-right */}
+      {/* Faint Lavender/Sky (#EEF2FF) center-right */}
       <div className="pointer-events-none fixed top-1/3 -right-16 h-80 w-80 rounded-full bg-[#EEF2FF]/80 blur-[90px] z-0" />
       {/* Soft Cyan (#E0F2FE) bottom-left */}
       <div className="pointer-events-none fixed bottom-10 -left-16 h-80 w-80 rounded-full bg-[#E0F2FE]/70 blur-[90px] z-0" />
@@ -170,7 +170,7 @@ export function SplitClubDashboard({
                 <input
                   type="text"
                   placeholder="Search dining rooms or friends…"
-                  className="w-full rounded-2xl border border-white/90 bg-white/90 backdrop-blur-xl pl-10 pr-4 py-2.5 text-xs text-slate-800 placeholder-slate-400 shadow-sm outline-none focus:ring-2 focus:ring-[#A3E635]"
+                  className="w-full rounded-2xl border border-slate-200/70 bg-slate-100/90 backdrop-blur-xl pl-10 pr-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 shadow-sm outline-none focus:ring-2 focus:ring-lime-400"
                   autoFocus
                 />
                 <button
@@ -190,7 +190,7 @@ export function SplitClubDashboard({
           <section className="relative mt-2">
             {/* Main Swipable Card - Clean top border with ZERO mascot */}
             <div
-              className="relative overflow-hidden rounded-[28px] border border-white/90 bg-white/80 backdrop-blur-xl shadow-[0_12px_40px_rgba(0,0,0,0.03)] transition-all duration-300 cursor-pointer select-none"
+              className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/80 backdrop-blur-xl shadow-[0_12px_40px_rgba(0,0,0,0.03)] transition-all duration-300 cursor-pointer select-none"
               onClick={() => setActiveCard((prev) => (prev === 0 ? 1 : 0))}
             >
               {/* CARD A: Monthly Budget Pace */}
@@ -364,9 +364,9 @@ export function SplitClubDashboard({
           </section>
 
           {/* =========================================================
-              4. 2x2 FOLDER HUBS GRID (EXACT TAB ANATOMY - NO EXTRA BADGES)
+              4. 2x2 FOLDER HUBS GRID + FLOATING LEDGER POPOVER
               ========================================================= */}
-          <section className="space-y-3 pt-2">
+          <section className="relative space-y-3 pt-2">
             {/* Header */}
             <h2 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
               Your Hubs
@@ -385,7 +385,7 @@ export function SplitClubDashboard({
                     }}
                     className="relative cursor-pointer group transition-transform active:scale-[0.98]"
                   >
-                    {/* Asymmetric Top Ear Tab protruding from top-left */}
+                    {/* Asymmetric Top Ear Tab protruding smoothly from top-left */}
                     <div
                       className={`w-24 h-5 rounded-t-xl ${hub.tabColor} shadow-2xs z-10 transition-colors`}
                     />
@@ -409,38 +409,36 @@ export function SplitClubDashboard({
               })}
             </div>
 
-            {/* Floating Ledger Preview Card */}
+            {/* DIRECTIVE 4: Floating Ledger Popover (Absolute Positioned Card floating over Hubs) */}
             {showLedgerPreview && (
-              <div className="mt-4 relative animate-in fade-in zoom-in-95 duration-200">
-                <div className="rounded-2xl border border-white/90 bg-white/90 backdrop-blur-xl p-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.06)] space-y-2 text-xs text-slate-800">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                    <span className="text-[11px] font-medium text-slate-400">Ledger</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowLedgerPreview(false)}
-                      className="text-slate-400 hover:text-slate-600 text-[10px] font-bold"
-                    >
-                      Close
-                    </button>
+              <div className="absolute right-0 top-10 z-30 w-56 sm:w-64 bg-white/95 backdrop-blur-2xl border border-white/90 shadow-[0_12px_40px_rgba(0,0,0,0.08)] rounded-2xl p-3.5 space-y-2 text-xs text-slate-800 animate-in fade-in zoom-in-95 duration-200">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
+                  <span className="text-[11px] font-medium text-slate-400">Ledger</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowLedgerPreview(false)}
+                    className="text-slate-400 hover:text-slate-600 text-[10px] font-bold"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                {/* Line items 1:1 with reference */}
+                <div className="space-y-2 pt-0.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-slate-700">
+                      <Car className="w-4 h-4 text-slate-600" />
+                      <span className="font-semibold text-slate-800">Auto Ride</span>
+                    </div>
+                    <span className="font-mono font-medium text-slate-600">(40)</span>
                   </div>
 
-                  {/* Line items 1:1 with reference */}
-                  <div className="space-y-2 pt-0.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-slate-700">
-                        <Car className="w-4 h-4 text-slate-600" />
-                        <span className="font-semibold text-slate-800">Auto Ride</span>
-                      </div>
-                      <span className="font-mono font-medium text-slate-600">(40)</span>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-slate-700">
+                      <Utensils className="w-4 h-4 text-slate-600" />
+                      <span className="font-semibold text-slate-800">Snacks</span>
                     </div>
-
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-slate-700">
-                        <Utensils className="w-4 h-4 text-slate-600" />
-                        <span className="font-semibold text-slate-800">Snacks</span>
-                      </div>
-                      <span className="font-mono font-medium text-slate-600">(110)</span>
-                    </div>
+                    <span className="font-mono font-medium text-slate-600">(110)</span>
                   </div>
                 </div>
               </div>
@@ -505,7 +503,7 @@ export function SplitClubDashboard({
                 setQuickLogOpen(true);
                 if (onOpenCreate) onOpenCreate();
               }}
-              className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-tr from-lime-300 to-lime-400 text-slate-950 shadow-[0_4px_20px_rgba(163,230,53,0.5)] transition hover:brightness-105 active:scale-95"
+              className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-tr from-lime-300 to-lime-400 text-slate-950 shadow-[0_8px_24px_rgba(163,230,53,0.3)] transition hover:brightness-105 active:scale-95"
               aria-label="Quick Log"
             >
               <Plus className="h-6 w-6 stroke-[3]" />
@@ -557,10 +555,10 @@ export function SplitClubDashboard({
           </button>
         </nav>
 
-        {/* Quick Log Modal Overlay */}
+        {/* DIRECTIVE 2: Pure Daylight Frosted Glass Quick Log Modal */}
         {quickLogOpen && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-            <div className="w-full max-w-sm rounded-[28px] border border-white/90 bg-white p-6 shadow-2xl space-y-4 animate-in slide-in-from-bottom-6 duration-300">
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/30 backdrop-blur-md p-4 animate-in fade-in duration-200">
+            <div className="w-full max-w-sm rounded-[32px] border border-white/90 bg-white/95 backdrop-blur-2xl p-6 shadow-2xl space-y-4 text-slate-900 animate-in slide-in-from-bottom-6 duration-300">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
                   <div className="p-2 rounded-xl bg-lime-100 text-lime-800">
@@ -587,7 +585,7 @@ export function SplitClubDashboard({
                     handleQuickSpend("Chai", 20);
                     setQuickLogOpen(false);
                   }}
-                  className="p-3 rounded-2xl border border-slate-100 bg-slate-50 hover:bg-lime-50 hover:border-lime-300 transition text-center space-y-1"
+                  className="p-3 rounded-2xl border border-slate-200/70 bg-slate-100/80 hover:bg-lime-50 hover:border-lime-300 transition text-center space-y-1"
                 >
                   <Coffee className="w-5 h-5 mx-auto text-amber-600" />
                   <p className="text-xs font-bold text-slate-800">Chai</p>
@@ -600,7 +598,7 @@ export function SplitClubDashboard({
                     handleQuickSpend("Auto Ride", 40);
                     setQuickLogOpen(false);
                   }}
-                  className="p-3 rounded-2xl border border-slate-100 bg-slate-50 hover:bg-lime-50 hover:border-lime-300 transition text-center space-y-1"
+                  className="p-3 rounded-2xl border border-slate-200/70 bg-slate-100/80 hover:bg-lime-50 hover:border-lime-300 transition text-center space-y-1"
                 >
                   <Car className="w-5 h-5 mx-auto text-sky-600" />
                   <p className="text-xs font-bold text-slate-800">Auto</p>
@@ -613,7 +611,7 @@ export function SplitClubDashboard({
                     handleQuickSpend("Snacks", 60);
                     setQuickLogOpen(false);
                   }}
-                  className="p-3 rounded-2xl border border-slate-100 bg-slate-50 hover:bg-lime-50 hover:border-lime-300 transition text-center space-y-1"
+                  className="p-3 rounded-2xl border border-slate-200/70 bg-slate-100/80 hover:bg-lime-50 hover:border-lime-300 transition text-center space-y-1"
                 >
                   <Utensils className="w-5 h-5 mx-auto text-orange-600" />
                   <p className="text-xs font-bold text-slate-800">Snacks</p>
@@ -628,7 +626,7 @@ export function SplitClubDashboard({
                     setQuickLogOpen(false);
                     if (onOpenCreate) onOpenCreate();
                   }}
-                  className="w-full py-3 rounded-2xl bg-lime-300 text-slate-950 font-extrabold text-xs shadow-md hover:bg-lime-400 transition flex items-center justify-center gap-2"
+                  className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-lime-300 to-lime-400 text-slate-900 font-extrabold text-xs shadow-[0_8px_24px_rgba(163,230,53,0.3)] hover:brightness-105 active:scale-98 transition flex items-center justify-center gap-2"
                 >
                   <Receipt className="w-4 h-4" /> Launch Full Room Split
                 </button>

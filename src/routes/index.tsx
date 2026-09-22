@@ -350,17 +350,17 @@ function Home() {
         {joinOpen && <JoinSheet onClose={() => setJoinOpen(false)} />}
         <SettingsModal isOpen={settingsOpen} onClose={handleCloseProfile} />
         {scanModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md animate-in fade-in duration-200">
-            <div className="bento-card relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[28px] border border-white/10 bg-[#18191D] p-6 text-white shadow-2xl">
-              <header className="mb-4 flex items-center justify-between border-b border-zinc-800 pb-3">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-md animate-in fade-in duration-200">
+            <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[32px] border border-white/90 bg-white/95 backdrop-blur-2xl p-6 text-slate-900 shadow-2xl">
+              <header className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
-                  <Camera className="h-5 w-5 text-[#CCFF00]" />
-                  <h2 className="text-lg font-bold font-display text-white">Scan Receipt with Gemini AI</h2>
+                  <Camera className="h-5 w-5 text-lime-600" />
+                  <h2 className="text-lg font-bold font-display text-slate-900">Scan Receipt with Gemini AI</h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setScanModalOpen(false)}
-                  className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white transition"
+                  className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -564,17 +564,17 @@ function Home() {
 
       {/* Scan Receipt Modal */}
       {scanModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bento-card relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[28px] border border-white/10 bg-[#18191D] p-6 text-white shadow-2xl">
-            <header className="mb-4 flex items-center justify-between border-b border-zinc-800 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[32px] border border-white/90 bg-white/95 backdrop-blur-2xl p-6 text-slate-900 shadow-2xl">
+            <header className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
-                <Camera className="h-5 w-5 text-[#CCFF00]" />
-                <h2 className="text-lg font-bold font-display text-white">Scan Receipt with Gemini AI</h2>
+                <Camera className="h-5 w-5 text-lime-600" />
+                <h2 className="text-lg font-bold font-display text-slate-900">Scan Receipt with Gemini AI</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setScanModalOpen(false)}
-                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white transition"
+                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -596,22 +596,22 @@ function Home() {
 
       {/* Bill Delete Confirmation Modal */}
       {deleteCode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
-          <div className="bento-card max-w-sm space-y-4 rounded-[28px] border border-[#F87171]/40 bg-[#18191D] p-6 text-center text-white shadow-2xl">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F87171]/10 text-[#F87171] border border-[#F87171]/30">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-md">
+          <div className="max-w-sm space-y-4 rounded-[32px] border border-rose-200 bg-white/95 backdrop-blur-2xl p-6 text-center text-slate-900 shadow-2xl">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600 border border-rose-200">
               <Trash2 className="h-6 w-6" />
             </div>
             <div className="space-y-1">
-              <h2 className="text-xl font-bold font-display text-white">Delete this room?</h2>
-              <p className="text-xs text-zinc-400">
-                This will permanently remove room <span className="font-mono text-[#CCFF00]">{deleteCode}</span> and all claims. This action cannot be undone.
+              <h2 className="text-xl font-bold font-display text-slate-900">Delete this room?</h2>
+              <p className="text-xs text-slate-500">
+                This will permanently remove room <span className="font-mono font-bold text-slate-900">{deleteCode}</span> and all claims. This action cannot be undone.
               </p>
             </div>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setDeleteCode(null)}
-                className="flex-1 rounded-2xl border border-zinc-700 bg-zinc-800 py-3 text-xs font-bold text-zinc-300 hover:bg-zinc-700 transition"
+                className="flex-1 rounded-2xl border border-slate-200 bg-slate-100 py-3 text-xs font-bold text-slate-700 hover:bg-slate-200 transition"
               >
                 Cancel
               </button>
@@ -619,7 +619,7 @@ function Home() {
                 type="button"
                 onClick={handleDeleteBill}
                 disabled={deleting}
-                className="flex-1 rounded-2xl bg-[#F87171] py-3 text-xs font-bold text-white shadow-sm hover:brightness-110 disabled:opacity-60 transition"
+                className="flex-1 rounded-2xl bg-rose-500 py-3 text-xs font-bold text-white shadow-sm hover:bg-rose-600 disabled:opacity-60 transition"
               >
                 {deleting ? "Deleting…" : "Delete Room"}
               </button>
@@ -791,10 +791,19 @@ function JoinSheet({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 backdrop-blur-sm sm:items-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/30 backdrop-blur-md sm:items-center p-4">
       <button type="button" className="absolute inset-0" aria-label="Close" onClick={onClose} />
-      <div className="bento-card relative w-full max-w-sm space-y-4 rounded-[28px] bg-[#18191D] border border-white/10 p-6 text-white shadow-2xl">
-        <h2 className="text-xl font-bold font-display">Join a Table Room</h2>
+      <div className="relative w-full max-w-sm space-y-4 rounded-[32px] bg-white/95 backdrop-blur-2xl border border-white/90 p-6 text-slate-900 shadow-2xl animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-200">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h2 className="text-xl font-bold font-display text-slate-900">Join a Table Room</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
         <input
           value={code}
           onChange={(e) => {
@@ -803,13 +812,13 @@ function JoinSheet({ onClose }: { onClose: () => void }) {
           }}
           autoCapitalize="characters"
           placeholder="e.g. EMP789"
-          className="input-base text-center text-2xl font-mono tracking-[0.3em] uppercase text-[#CCFF00]"
+          className="w-full rounded-2xl border border-slate-200/70 bg-slate-100/90 py-3.5 text-center text-2xl font-mono tracking-[0.3em] uppercase text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-lime-400 outline-none"
         />
-        {error && <p className="text-xs text-[#F87171]">{error}</p>}
+        {error && <p className="text-xs text-rose-500 font-semibold">{error}</p>}
         <button
           type="button"
           onClick={() => join(code)}
-          className="w-full rounded-2xl bg-[#CCFF00] py-3.5 font-bold text-xs text-zinc-950 shadow-lg shadow-[#CCFF00]/15 transition hover:bg-[#b8e600]"
+          className="w-full rounded-2xl bg-gradient-to-r from-lime-300 to-lime-400 py-3.5 font-extrabold text-xs text-slate-900 shadow-[0_8px_24px_rgba(163,230,53,0.3)] hover:brightness-105 active:scale-98 transition"
         >
           Join Room
         </button>
@@ -817,15 +826,15 @@ function JoinSheet({ onClose }: { onClose: () => void }) {
           type="button"
           onClick={scan}
           disabled={scanning}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-800 py-3 text-xs font-bold text-zinc-300 transition hover:bg-zinc-700 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white/80 py-3 text-xs font-bold text-slate-700 shadow-sm hover:bg-white active:scale-98 transition disabled:opacity-60"
         >
           {scanning ? (
             <>
-              <Camera className="h-4 w-4 animate-pulse text-[#CCFF00]" /> Scanning table QR…
+              <Camera className="h-4 w-4 animate-pulse text-lime-600" /> Scanning table QR…
             </>
           ) : (
             <>
-              <QrCode className="h-4 w-4 text-[#CCFF00]" /> Scan Table QR
+              <QrCode className="h-4 w-4 text-slate-600" /> Scan Table QR
             </>
           )}
         </button>
