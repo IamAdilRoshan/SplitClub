@@ -44,6 +44,7 @@ import { HeroBento } from "@/components/hero-bento";
 import { SpendingAnalyticsCard } from "@/components/spending-analytics-card";
 import { FloatingDock, type NavTab } from "@/components/floating-dock";
 import { ReceiptScanner } from "@/components/receipt-scanner";
+import { SplitClubDashboard } from "@/components/splitclub-dashboard";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -336,7 +337,51 @@ function Home() {
     return true;
   });
 
-  // 2. Neo-Tactile Finance Dashboard UI View
+  if (activeTab === "home") {
+    return (
+      <main className="min-h-screen w-full bg-[#F8F9FA]">
+        <SplitClubDashboard
+          userName={profile.name || "Adil"}
+          cycleDaysLeft={9}
+          onOpenScan={() => setScanModalOpen(true)}
+          onOpenCreate={() => navigate({ to: "/create" })}
+          onOpenJoin={() => setJoinOpen(true)}
+        />
+        {joinOpen && <JoinSheet onClose={() => setJoinOpen(false)} />}
+        <SettingsModal isOpen={settingsOpen} onClose={handleCloseProfile} />
+        {scanModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md animate-in fade-in duration-200">
+            <div className="bento-card relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[28px] border border-white/10 bg-[#18191D] p-6 text-white shadow-2xl">
+              <header className="mb-4 flex items-center justify-between border-b border-zinc-800 pb-3">
+                <div className="flex items-center gap-2">
+                  <Camera className="h-5 w-5 text-[#CCFF00]" />
+                  <h2 className="text-lg font-bold font-display text-white">Scan Receipt with Gemini AI</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setScanModalOpen(false)}
+                  className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white transition"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </header>
+
+              <ReceiptScanner
+                onAddItems={(dishes) => {
+                  setScanModalOpen(false);
+                  toast.success(`Extracted ${dishes.length} line items! Launching bill room…`);
+                  navigate({ to: "/create" });
+                }}
+                onDetectTax={() => {}}
+              />
+            </div>
+          </div>
+        )}
+      </main>
+    );
+  }
+
+  // 2. Neo-Tactile Finance Dashboard UI View (Other tabs)
   return (
     <main className="relative mx-auto min-h-screen w-full max-w-xl px-5 pb-32 md:pb-16 pt-4 bg-[#0E0F12] text-white">
       {/* Ambient Top Glow */}
@@ -344,103 +389,6 @@ function Home() {
 
       {/* Top App Bar Component */}
       <TopNav onOpenSettings={handleOpenProfile} />
-
-      {/* VIEW 1: HOME TAB */}
-      {activeTab === "home" && (
-        <div className="mt-5 space-y-6 animate-in fade-in duration-200">
-          {/* Hero Bento Metric Card */}
-          <HeroBento toCollect={totalOwed} toPay={totalIOwe} />
-
-          {/* Primary Quick Actions (Bento Grid) */}
-          <div className="space-y-2.5">
-            <div className="grid grid-cols-2 gap-3">
-              {/* Action 1 (Primary - Scan Receipt OCR) */}
-              <button
-                type="button"
-                onClick={() => setScanModalOpen(true)}
-                className="rounded-2xl bg-[#D4FF00] text-black font-semibold shadow-[0_0_20px_rgba(212,255,0,0.2)] hover:bg-[#c2eb00] transition active:scale-[0.98] p-4 flex items-center justify-center gap-3"
-              >
-                <Camera className="h-5 w-5" />
-                <span className="text-sm tracking-tight font-display font-semibold">Scan Receipt OCR</span>
-              </button>
-
-              {/* Action 2 (Secondary - Quick Split Manual) */}
-              <button
-                type="button"
-                onClick={() => navigate({ to: "/create" })}
-                className="rounded-2xl bg-zinc-900/80 border border-zinc-800 text-zinc-100 hover:bg-zinc-800/80 transition active:scale-[0.98] p-4 flex items-center justify-center gap-3 font-semibold"
-              >
-                <Plus className="h-5 w-5 text-[#CCFF00]" />
-                <span className="text-sm tracking-tight font-display font-semibold">Quick Split Manual</span>
-              </button>
-            </div>
-
-            {/* Secondary Micro-link */}
-            <div className="text-center pt-1">
-              <button
-                type="button"
-                onClick={() => setJoinOpen(true)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-[#CCFF00] transition group"
-              >
-                <QrCode className="h-3.5 w-3.5 text-[#CCFF00]" />
-                <span>Join via 6-letter Room Code</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Live Rooms Section */}
-          <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-lg font-bold text-white font-display tracking-tight">
-                  Live Rooms
-                </h2>
-                <span className="rounded-full bg-[#CCFF00]/10 border border-[#CCFF00]/30 px-2.5 py-0.5 text-xs font-bold text-[#CCFF00]">
-                  {bills.length} ACTIVE
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab("rooms")}
-                className="text-xs text-[#CCFF00] font-bold hover:underline flex items-center gap-1"
-              >
-                See All <ChevronRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            {bills.length === 0 ? (
-              <div className="bento-card p-6 text-center space-y-2 bg-[#18191D] border border-white/5 rounded-[28px]">
-                <Receipt className="mx-auto h-8 w-8 text-zinc-600" />
-                <p className="text-xs text-zinc-400 font-medium">
-                  No active room sessions. Click "Scan Receipt OCR" or "Quick Split" to launch a table bill.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {bills.slice(0, 4).map((b, idx) => (
-                  <RoomCard
-                    key={b.code}
-                    bill={b}
-                    index={idx}
-                    userName={profile.name}
-                    onNavigate={(code, host) =>
-                      navigate({
-                        to: "/bill/$code",
-                        params: { code },
-                        search: { host },
-                      })
-                    }
-                    onDelete={(code) => setDeleteCode(code)}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Spending Analytics Wave Card */}
-          <SpendingAnalyticsCard monthSpend={ledger.monthSpend} monthlyCap={profile.monthlyCap} />
-        </div>
-      )}
 
       {/* VIEW 2: DEDICATED ROOMS TAB */}
       {activeTab === "rooms" && (
