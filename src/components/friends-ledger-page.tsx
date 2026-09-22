@@ -5,11 +5,13 @@ import {
   Share2,
   CheckCircle2,
   CheckCheck,
-  ShieldCheck,
-  ArrowRight,
-  User,
-  Zap,
+  Check,
   X,
+  UserPlus,
+  Users,
+  ShieldCheck,
+  Copy,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -17,9 +19,18 @@ export interface FriendEntry {
   id: string;
   name: string;
   vpa: string;
+  userCode: string;
   amount: number; // positive = they owe you, negative = you owe them
   tablesCount: number;
   avatarBg?: string;
+  verified?: boolean;
+}
+
+export interface FriendRequest {
+  id: string;
+  name: string;
+  vpa: string;
+  userCode: string;
 }
 
 const INITIAL_FRIENDS: FriendEntry[] = [
@@ -27,39 +38,60 @@ const INITIAL_FRIENDS: FriendEntry[] = [
     id: "f-1",
     name: "Abhinav Sharma",
     vpa: "abhinav@oksbi",
+    userCode: "SPLIT-ABHI-102",
     amount: 420,
     tablesCount: 2,
     avatarBg: "bg-slate-900 text-white",
+    verified: true,
   },
   {
     id: "f-2",
     name: "Rohan Sharma",
     vpa: "rohan@okhdfc",
+    userCode: "SPLIT-ROHA-204",
     amount: 850,
     tablesCount: 1,
     avatarBg: "bg-indigo-950 text-white",
+    verified: true,
   },
   {
     id: "f-3",
     name: "Priya Patel",
     vpa: "priya@upi",
+    userCode: "SPLIT-[#PRIYA-309]",
     amount: 150,
     tablesCount: 1,
     avatarBg: "bg-purple-950 text-white",
+    verified: true,
   },
   {
     id: "f-4",
     name: "Vikram Singh",
     vpa: "vikram@paytm",
+    userCode: "SPLIT-VIKR-401",
     amount: -340,
     tablesCount: 1,
     avatarBg: "bg-slate-800 text-white",
+    verified: true,
+  },
+];
+
+const INITIAL_REQUESTS: FriendRequest[] = [
+  {
+    id: "req-1",
+    name: "Rahul Mehta",
+    vpa: "rahul@okhdfcbank",
+    userCode: "SPLIT-RAHU-882",
   },
 ];
 
 export function FriendsLedgerPage() {
   const [friendsList, setFriendsList] = useState<FriendEntry[]>(INITIAL_FRIENDS);
+  const [requests, setRequests] = useState<FriendRequest[]>(INITIAL_REQUESTS);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [showAddModal, setShowAddModal] = useState<boolean>(false);
+  const [showRequestsDrawer, setShowRequestsDrawer] = useState<boolean>(false);
+  const [newFriendInput, setNewFriendInput] = useState<string>("");
 
   // Calculate totals
   const totalOwedToMe = friendsList
@@ -74,10 +106,70 @@ export function FriendsLedgerPage() {
   const filteredFriends = friendsList.filter(
     (f) =>
       f.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      f.vpa.toLowerCase().includes(searchQuery.toLowerCase())
+      f.vpa.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      f.userCode.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   // Handlers
+  const handleSendAddRequest = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newFriendInput.trim();
+    if (!clean) {
+      toast.error("Please enter a friend UPI ID or user handle code.");
+      return;
+    }
+
+    // Check if already in list
+    if (friendsList.some((f) => f.vpa.toLowerCase() === clean.toLowerCase() || f.userCode.toLowerCase() === clean.toLowerCase())) {
+      toast.info(`${clean} is already in your friends directory!`);
+      setShowAddModal(false);
+      setNewFriendInput("");
+      return;
+    }
+
+    const namePart = clean.includes("@") ? clean.split("@")[0] : clean.replace("SPLIT-", "");
+    const formattedName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
+
+    const newFriend: FriendEntry = {
+      id: `f-${Date.now()}`,
+      name: formattedName,
+      vpa: clean.includes("@") ? clean : `${namePart.toLowerCase()}@upi`,
+      userCode: clean.toUpperCase().startsWith("SPLIT-") ? clean.toUpperCase() : `SPLIT-${namePart.toUpperCase().slice(0, 4)}-${Math.floor(100 + Math.random() * 900)}`,
+      amount: 0,
+      tablesCount: 0,
+      avatarBg: "bg-emerald-900 text-white",
+      verified: true,
+    };
+
+    setFriendsList((prev) => [newFriend, ...prev]);
+    setShowAddModal(false);
+    setNewFriendInput("");
+    toast.success(`Sent friend request to ${clean}!`, {
+      description: `Auto-linked ${newFriend.name} (${newFriend.vpa}) to your table directory.`,
+    });
+  };
+
+  const handleAcceptRequest = (req: FriendRequest) => {
+    const newFriend: FriendEntry = {
+      id: `f-${Date.now()}`,
+      name: req.name,
+      vpa: req.vpa,
+      userCode: req.userCode,
+      amount: 0,
+      tablesCount: 0,
+      avatarBg: "bg-[#0F172A] text-white",
+      verified: true,
+    };
+    setFriendsList((prev) => [newFriend, ...prev]);
+    setRequests((prev) => prev.filter((r) => r.id !== req.id));
+    toast.success(`Accepted friend request from ${req.name}!`);
+  };
+
+  const handleDeclineRequest = (reqId: string) => {
+    setRequests((prev) => prev.filter((r) => r.id !== reqId));
+    toast.info("Declined friend request.");
+  };
+
   const handleNudgePing = (friend: FriendEntry) => {
     toast.success(`Sent Nudge Ping to ${friend.name}!`, {
       description: `Notification dispatched for ₹${friend.amount} balance.`,
@@ -104,7 +196,9 @@ export function FriendsLedgerPage() {
   };
 
   const handleMarkSettled = (friendId: string, friendName: string) => {
-    setFriendsList((prev) => prev.filter((f) => f.id !== friendId));
+    setFriendsList((prev) =>
+      prev.map((f) => (f.id === friendId ? { ...f, amount: 0 } : f))
+    );
     toast.success(`Marked balance with ${friendName} as settled!`);
   };
 
@@ -119,7 +213,7 @@ export function FriendsLedgerPage() {
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
       
-      {/* 1. Header */}
+      {/* 1. Header & Top Actions */}
       <header className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold font-display text-slate-900 tracking-tight">
@@ -127,7 +221,84 @@ export function FriendsLedgerPage() {
           </h1>
           <p className="text-xs text-slate-400">Consolidated net balances across all tables</p>
         </div>
+
+        <div className="flex items-center gap-2">
+          {/* Pending Requests Badge Trigger */}
+          {requests.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowRequestsDrawer((prev) => !prev)}
+              className="relative flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 shadow-sm active:scale-95 transition-transform"
+            >
+              <Users className="h-3.5 w-3.5 text-amber-700" />
+              <span>{requests.length} Request{requests.length > 1 ? "s" : ""}</span>
+              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-600 text-[10px] font-black text-white">
+                {requests.length}
+              </span>
+            </button>
+          )}
+
+          {/* [+ Add Friend] Action Button */}
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#A3E635] to-[#84CC16] px-3.5 py-1.5 text-xs font-extrabold text-slate-950 shadow-[0_4px_16px_rgba(163,230,53,0.35)] hover:brightness-105 active:scale-95 transition-transform"
+          >
+            <UserPlus className="h-3.5 w-3.5 stroke-[2.5]" />
+            <span>+ Add Friend</span>
+          </button>
+        </div>
       </header>
+
+      {/* Incoming Requests Drawer */}
+      {showRequestsDrawer && requests.length > 0 && (
+        <div className="rounded-3xl border border-amber-200/80 bg-amber-50/60 p-4 shadow-sm backdrop-blur-xl space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="flex items-center justify-between border-b border-amber-200/60 pb-2">
+            <h3 className="text-xs font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+              <Users className="h-3.5 w-3.5 text-amber-700" /> Incoming Friend Requests
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowRequestsDrawer(false)}
+              className="text-amber-700 hover:text-amber-900"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            {requests.map((req) => (
+              <div
+                key={req.id}
+                className="flex items-center justify-between rounded-2xl border border-white/80 bg-white/90 p-3 shadow-xs"
+              >
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900">{req.name}</h4>
+                  <p className="text-[11px] font-mono text-slate-400">{req.vpa} • {req.userCode}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleAcceptRequest(req)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xs hover:bg-emerald-600 active:scale-95 transition"
+                    title="Accept Request"
+                  >
+                    <Check className="h-4 w-4 stroke-[3]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeclineRequest(req.id)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-rose-600 active:scale-95 transition"
+                    title="Decline Request"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 2. 2-Column Summary Cards */}
       <div className="grid grid-cols-2 gap-3.5">
@@ -159,7 +330,7 @@ export function FriendsLedgerPage() {
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search friends or UPI VPAs..."
+          placeholder="Search friends, UPI, or handle..."
           className="w-full rounded-2xl border border-white/90 bg-white/85 backdrop-blur-xl pl-10 pr-9 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 shadow-sm outline-none focus:ring-2 focus:ring-lime-400"
         />
         {searchQuery && (
@@ -173,7 +344,7 @@ export function FriendsLedgerPage() {
         )}
       </div>
 
-      {/* 4. Consolidated Friends Directory (List of Cards) */}
+      {/* 4. Verified Friends Directory (List of Cards) */}
       <div className="space-y-3">
         {filteredFriends.length === 0 ? (
           <div className="rounded-3xl border border-white/90 bg-white/85 p-8 text-center space-y-2 backdrop-blur-xl shadow-sm">
@@ -188,6 +359,7 @@ export function FriendsLedgerPage() {
         ) : (
           filteredFriends.map((friend) => {
             const isOwed = friend.amount > 0;
+            const isSettled = friend.amount === 0;
 
             return (
               <div
@@ -205,14 +377,25 @@ export function FriendsLedgerPage() {
                   </div>
 
                   <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-slate-900 truncate">{friend.name}</h3>
-                    <p className="text-[11px] font-mono text-slate-400 truncate">{friend.vpa}</p>
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="text-sm font-bold text-slate-900 truncate">{friend.name}</h3>
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" title="Verified UPI Friend" />
+                    </div>
+                    <p className="text-[11px] font-mono text-slate-400 truncate">
+                      {friend.vpa} • <span className="text-slate-500">{friend.userCode}</span>
+                    </p>
                     <p
                       className={`text-[11px] font-semibold mt-0.5 ${
-                        isOwed ? "text-emerald-600" : "text-rose-500"
+                        isSettled
+                          ? "text-slate-400"
+                          : isOwed
+                          ? "text-emerald-600"
+                          : "text-rose-500"
                       }`}
                     >
-                      {isOwed
+                      {isSettled
+                        ? "Settled • 0 active debts"
+                        : isOwed
                         ? `Owes you ₹${friend.amount} • ${friend.tablesCount} split table${
                             friend.tablesCount > 1 ? "s" : ""
                           }`
@@ -223,7 +406,11 @@ export function FriendsLedgerPage() {
 
                 {/* Right Action Controls */}
                 <div className="flex items-center gap-2 shrink-0">
-                  {isOwed ? (
+                  {isSettled ? (
+                    <span className="rounded-full bg-slate-100 border border-slate-200/60 px-3 py-1 text-[10px] font-bold text-slate-500">
+                      Settled
+                    </span>
+                  ) : isOwed ? (
                     <>
                       {/* Nudge Ping Button */}
                       <button
@@ -277,6 +464,56 @@ export function FriendsLedgerPage() {
           })
         )}
       </div>
+
+      {/* 5. Add Friend Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 backdrop-blur-md p-4 animate-in fade-in duration-200">
+          <div className="relative w-full max-w-sm rounded-[32px] border border-white/90 bg-white/95 backdrop-blur-2xl p-6 text-slate-900 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <UserPlus className="h-5 w-5 text-lime-600" />
+                <h3 className="text-base font-extrabold text-slate-900 font-display">
+                  Add Friend to SplitClub
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddModal(false)}
+                className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSendAddRequest} className="space-y-4">
+              <div>
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                  Friend UPI ID or User Handle Code
+                </label>
+                <input
+                  type="text"
+                  value={newFriendInput}
+                  onChange={(e) => setNewFriendInput(e.target.value)}
+                  placeholder="e.g. rahul@okhdfcbank or SPLIT-RAHU-882"
+                  className="w-full rounded-2xl border border-slate-200/70 bg-slate-100/90 px-4 py-2.5 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-lime-400"
+                  autoFocus
+                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Connects table bills, auto-populates settlements, and enables fast UPI pings.
+                </p>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full rounded-2xl bg-gradient-to-r from-[#A3E635] to-[#84CC16] py-3.5 font-extrabold text-xs text-slate-950 shadow-[0_6px_20px_rgba(163,230,53,0.35)] hover:brightness-105 active:scale-98 transition flex items-center justify-center gap-2"
+              >
+                <UserPlus className="h-4 w-4 stroke-[2.5]" />
+                <span>Send Request &amp; Link</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
     </div>
   );

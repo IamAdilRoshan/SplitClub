@@ -144,8 +144,10 @@ export function SplitClubDashboard({
   };
   
   // Profile & Settings Form State
-  const [profileName, setProfileName] = useState<string>(userName);
+  const [profileName, setProfileName] = useState<string>(userName || "Adil Roshan");
   const [upiId, setUpiId] = useState<string>("name@oksbi");
+  const [phoneNumber, setPhoneNumber] = useState<string>("+91 98765 43210");
+  const [userCode] = useState<string>("SPLIT-ADIL-789");
   const [monthlyCap, setMonthlyCap] = useState<number>(6000);
   const [spentAmount, setSpentAmount] = useState<number>(2000);
 
@@ -904,6 +906,29 @@ export function SplitClubDashboard({
             </div>
 
             <div className="space-y-3">
+              {/* Unique Shareable User Code Pill */}
+              <div className="flex items-center justify-between rounded-2xl border border-lime-300/80 bg-lime-50/90 p-3 shadow-xs">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                    Your Unique Friend Code
+                  </span>
+                  <span className="font-mono text-xs font-black text-slate-900 tracking-wider">
+                    {userCode}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(userCode);
+                    toast.success("Copied User Code to clipboard!");
+                  }}
+                  className="flex items-center gap-1 rounded-xl bg-white border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 shadow-xs hover:bg-slate-50 active:scale-95 transition"
+                >
+                  <Copy className="h-3 w-3 text-slate-500" />
+                  <span>Copy</span>
+                </button>
+              </div>
+
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
                   Full Display Name
@@ -911,6 +936,18 @@ export function SplitClubDashboard({
                 <input
                   value={profileName}
                   onChange={(e) => setProfileName(e.target.value)}
+                  className="w-full rounded-2xl border border-slate-200/70 bg-slate-100/90 px-4 py-2.5 text-xs text-slate-900 font-medium outline-none focus:ring-2 focus:ring-lime-400"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                  Phone Number
+                </label>
+                <input
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  placeholder="+91 98765 43210"
                   className="w-full rounded-2xl border border-slate-200/70 bg-slate-100/90 px-4 py-2.5 text-xs text-slate-900 font-medium outline-none focus:ring-2 focus:ring-lime-400"
                 />
               </div>
@@ -942,6 +979,7 @@ export function SplitClubDashboard({
             <button
               type="button"
               onClick={() => {
+                saveProfile({ name: profileName, upi: upiId, monthlyCap });
                 setModalState(null);
                 toast.success("Profile & Settings saved successfully!");
               }}
@@ -1030,7 +1068,7 @@ export function SplitClubDashboard({
                   className="bg-slate-100/80 border border-slate-200/60 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 hover:bg-slate-200/70 transition active:scale-95 disabled:opacity-50"
                 >
                   <Camera className="w-3.5 h-3.5 text-lime-600" />
-                  <span>{scanningOCR ? "Scanning…" : "📷 Snap Bill & Split"}</span>
+                  <span>{scanningOCR ? "Scanning…" : "Snap Bill & Split"}</span>
                 </button>
 
                 <button
@@ -1044,7 +1082,7 @@ export function SplitClubDashboard({
                   className="bg-slate-100/80 border border-slate-200/60 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 hover:bg-slate-200/70 transition active:scale-95"
                 >
                   <QrCode className="w-3.5 h-3.5 text-sky-600" />
-                  <span>⚡ Scan Merchant UPI</span>
+                  <span>Scan Merchant UPI</span>
                 </button>
               </div>
 

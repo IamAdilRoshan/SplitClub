@@ -69,6 +69,7 @@ function CreateBill() {
   const [includeTax, setIncludeTax] = useState(false);
   const [taxRateInput, setTaxRateInput] = useState("0");
   const [serviceChargeInput, setServiceChargeInput] = useState("");
+  const [selectedFriends, setSelectedFriends] = useState<string[]>([]);
 
   useEffect(() => {
     const p = getProfile();
@@ -232,6 +233,54 @@ function CreateBill() {
               className="w-full bg-white/80 border border-slate-200/80 rounded-2xl px-4 py-3.5 text-slate-900 placeholder:text-slate-400 text-sm shadow-[0_2px_8px_rgba(0,0,0,0.02)] backdrop-blur-md focus:border-lime-400 focus:ring-2 focus:ring-lime-300/30 outline-none transition"
             />
           </Field>
+
+          {/* Select Friends to Table */}
+          <div className="space-y-2 pt-1">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
+              Select Friends to Table
+            </label>
+            <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-1">
+              {[
+                { id: "f-1", name: "Abhinav Sharma", vpa: "abhinav@oksbi" },
+                { id: "f-2", name: "Rohan Sharma", vpa: "rohan@okhdfc" },
+                { id: "f-3", name: "Priya Patel", vpa: "priya@upi" },
+                { id: "f-4", name: "Vikram Singh", vpa: "vikram@paytm" },
+              ].map((friend) => {
+                const isSelected = selectedFriends.includes(friend.id);
+                return (
+                  <button
+                    key={friend.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedFriends((prev) =>
+                        isSelected ? prev.filter((id) => id !== friend.id) : [...prev, friend.id]
+                      );
+                    }}
+                    className={`relative flex items-center gap-2 rounded-2xl border px-3.5 py-2 text-xs font-bold transition-all active:scale-95 whitespace-nowrap ${
+                      isSelected
+                        ? "border-lime-400 bg-lime-50 text-slate-900 shadow-xs ring-2 ring-lime-400/50"
+                        : "border-slate-200/70 bg-white/80 text-slate-600 hover:bg-white"
+                    }`}
+                  >
+                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-[10px] font-extrabold text-white">
+                      {friend.name.charAt(0)}
+                    </div>
+                    <span>{friend.name.split(" ")[0]}</span>
+                    {isSelected && (
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-lime-400 text-slate-950">
+                        <Check className="h-2.5 w-2.5 stroke-[3]" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            {selectedFriends.length > 0 && (
+              <p className="text-[11px] font-semibold text-emerald-600">
+                {selectedFriends.length} friend{selectedFriends.length > 1 ? "s" : ""} pre-selected for table claims.
+              </p>
+            )}
+          </div>
 
           {/* Tax / GST Card */}
           <div className="space-y-3 rounded-2xl border border-white/90 bg-white/75 p-4 shadow-sm backdrop-blur-md">
