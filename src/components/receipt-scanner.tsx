@@ -54,10 +54,50 @@ const ENV_API_KEY =
   (import.meta.env["VITE_GEMINI_API_KEY"] as string | undefined)?.trim() ||
   "REMOVED_KEY";
 
-function getStoredKey(): string {
+export function getStoredKey(): string {
   if (ENV_API_KEY) return ENV_API_KEY;
   if (typeof window === "undefined") return "";
   return window.localStorage.getItem(API_KEY_STORAGE)?.trim() || "";
+}
+
+export async function parseReceiptImage(file: File): Promise<{
+  restaurantName: string | null;
+  dishes: Dish[];
+  gstTotal: number;
+  serviceCharge: number;
+}> {
+  const apiKey = getStoredKey();
+  if (!apiKey) {
+    throw new Error("Gemini API key is required. Please set VITE_GEMINI_API_KEY or configure it in settings.");
+  }
+  const { base64, mimeType } = await compressImage(file);
+  const data = await callGemini(apiKey, base64, mimeType);
+  const rawItems = data.items || (data as any).dishes || (data as any).line_items || [];
+  const dishes: Dish[] = rawItems
+    .filter((it: any) => it && (it.title || it.name || it.description || it.item || it.label))
+    .map((it: any) => {
+      const rawName = String(it.title || it.name || it.description || it.item || it.label || "").trim();
+      const rawPrice = Number(it.price ?? it.amount ?? it.cost ?? it.value) || 0;
+      return {
+        id: crypto.randomUUID(),
+        name: rawName || "Item",
+        price: rawPrice > 0 ? rawPrice : 0,
+        portions: 1,
+        claims: [null],
+      };
+    });
+
+  const computedGst =
+    typeof data.gst_total === "number"
+      ? data.gst_total
+      : (data.cgst || 0) + (data.sgst || 0);
+
+  return {
+    restaurantName: data.restaurant_name?.trim() || null,
+    dishes,
+    gstTotal: computedGst,
+    serviceCharge: typeof data.service_charge === "number" ? data.service_charge : 0,
+  };
 }
 
 /** Downscale + compress on a hidden canvas, return { dataUrl, base64, mimeType }. */

@@ -81,6 +81,27 @@ function CreateBill() {
       // Set service charge input initial state if default tip is set
       setServiceChargeInput("");
     }
+
+    // Check for pending OCR scan data from header or quick log scan
+    if (typeof window !== "undefined") {
+      const pendingScan = window.sessionStorage.getItem("splitclub_pending_scan");
+      if (pendingScan) {
+        try {
+          const data = JSON.parse(pendingScan);
+          if (data.restaurantName) setRestaurant(data.restaurantName);
+          if (Array.isArray(data.dishes) && data.dishes.length > 0) setItems(data.dishes);
+          if (data.gstTotal > 0) {
+            setIncludeTax(true);
+            setTaxRateInput(String(data.gstTotal));
+          }
+          if (data.serviceCharge > 0) setServiceChargeInput(String(data.serviceCharge));
+          window.sessionStorage.removeItem("splitclub_pending_scan");
+          toast.success("Scanned receipt dishes loaded!");
+        } catch (e) {
+          /* ignore */
+        }
+      }
+    }
   }, [authProfile]);
 
   const addDish = () => {

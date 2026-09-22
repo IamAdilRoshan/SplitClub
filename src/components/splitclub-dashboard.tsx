@@ -26,6 +26,8 @@ import {
   Check,
   Share2,
 } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { parseReceiptImage, getStoredKey } from "@/components/receipt-scanner";
 import { toast } from "sonner";
 
 export interface SplitClubDashboardProps {
@@ -46,10 +48,55 @@ export function SplitClubDashboard({
   onOpenCreate,
   onOpenJoin,
 }: SplitClubDashboardProps) {
+  const navigate = useNavigate();
+  const billScanInputRef = React.useRef<HTMLInputElement>(null);
+  const [scanningOCR, setScanningOCR] = useState<boolean>(false);
+
+  // Real OCR Receipt Scan Handler
+  const handleBillImageCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    try {
+      if (!getStoredKey()) {
+        toast.error("Gemini API Key is missing. Please configure it in Settings.");
+        return;
+      }
+      setScanningOCR(true);
+      const loadingToastId = toast.loading("Extracting receipt items with Gemini AI...");
+      
+      const result = await parseReceiptImage(file);
+      toast.dismiss(loadingToastId);
+
+      if (!result.dishes || result.dishes.length === 0) {
+        toast.error("No itemized dishes found on receipt. Please enter items manually.");
+        setScanningOCR(false);
+        return;
+      }
+
+      toast.success(`Extracted ${result.dishes.length} bill items!`);
+      if (typeof window !== "undefined") {
+        window.sessionStorage.setItem("splitclub_pending_scan", JSON.stringify(result));
+      }
+      setModalState(null);
+      setScanningOCR(false);
+
+      if (onOpenCreate) {
+        onOpenCreate();
+      } else {
+        navigate({ to: "/create" });
+      }
+    } catch (err) {
+      setScanningOCR(false);
+      toast.error(err instanceof Error ? err.message : "Failed to parse receipt. Please try typing manually.");
+    }
+  };
+
   // Navigation & Modal Architecture
   const [activeTab, setActiveTab] = useState<TabState>("home");
   const [modalState, setModalState] = useState<ModalState>(null);
-  
+
   // Component Interactive States
   const [activeHeroCard, setActiveHeroCard] = useState<0 | 1>(0); // 0: Budget Pace, 1: Net Position
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
@@ -166,13 +213,22 @@ export function SplitClubDashboard({
               </div>
 
               <div className="flex items-center gap-2">
+                <input
+                  ref={billScanInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={handleBillImageCapture}
+                />
                 <button
                   type="button"
-                  onClick={() => setModalState("joinRoom")}
-                  className="flex items-center gap-1.5 rounded-full border border-white/80 bg-white/70 px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_2px_8px_rgba(0,0,0,0.02)] backdrop-blur-md active:scale-95 transition-transform"
+                  onClick={() => billScanInputRef.current?.click()}
+                  disabled={scanningOCR}
+                  className="flex items-center gap-1.5 rounded-full border border-white/80 bg-white/70 px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_2px_8px_rgba(0,0,0,0.02)] backdrop-blur-md active:scale-95 transition-transform disabled:opacity-50"
                 >
                   <Camera className="h-3.5 w-3.5 text-slate-700" />
-                  <span>Scan</span>
+                  <span>{scanningOCR ? "Scanning…" : "Scan"}</span>
                 </button>
                 <button
                   type="button"
@@ -871,6 +927,33 @@ export function SplitClubDashboard({
 
             {/* Custom Amount Form */}
             <form onSubmit={handleCustomQuickLog} className="space-y-3 pt-1">
+              {/* Scanner & UPI Utility Strip */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => billScanInputRef.current?.click()}
+                  disabled={scanningOCR}
+                  className="bg-slate-100/80 border border-slate-200/60 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 hover:bg-slate-200/70 transition active:scale-95 disabled:opacity-50"
+                >
+                  <Camera className="w-3.5 h-3.5 text-lime-600" />
+                  <span>{scanningOCR ? "Scanning…" : "📷 Snap Bill & Split"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== "undefined") {
+                      window.location.href = "upi://pay";
+                    }
+                    toast.info("Opening UPI scanner app...");
+                  }}
+                  className="bg-slate-100/80 border border-slate-200/60 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 hover:bg-slate-200/70 transition active:scale-95"
+                >
+                  <QrCode className="w-3.5 h-3.5 text-sky-600" />
+                  <span>⚡ Scan Merchant UPI</span>
+                </button>
+              </div>
+
               <div>
                 <input
                   type="number"
