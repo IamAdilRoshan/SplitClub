@@ -5,6 +5,7 @@ export type Dish = {
   portions: number;
   claims: (string | null)[];
   wholeTable?: boolean | undefined;
+  lockedByHost?: boolean | undefined;
 };
 
 export type Bill = {
@@ -162,7 +163,7 @@ export function calculateTableBreakdown(bill: Bill): TableBreakdown {
   const headCount = Math.max(people.length, 1);
   const host = bill.hostName || people[0] || "Host";
 
-  // 1. Food Subtotal
+  // 1. Food Subtotal per person
   let foodSubtotal = 0;
   const subtotals: Record<string, number> = {};
   people.forEach((p) => (subtotals[p] = 0));
@@ -201,7 +202,10 @@ export function calculateTableBreakdown(bill: Bill): TableBreakdown {
   const grandTotal = foodSubtotal + totalExtra;
   const roundedGrandTotal = Math.round(grandTotal);
 
-  // 3. Proportional Distribution
+  // Equal Tax / Extra Charges Share per active table member
+  const equalExtraShare = headCount > 0 ? totalExtra / headCount : 0;
+
+  // 3. Proportional Distribution with Equal Tax Share
   const nonHostBreakdowns: ParticipantBreakdown[] = [];
   let nonHostRoundedSum = 0;
 
@@ -210,7 +214,7 @@ export function calculateTableBreakdown(bill: Bill): TableBreakdown {
     if (isHost) return;
 
     const sub = subtotals[person] || 0;
-    const extra = foodSubtotal > 0 ? (sub / foodSubtotal) * totalExtra : 0;
+    const extra = equalExtraShare;
     const rawTotal = sub + extra;
     const isPaid = Boolean(bill.paidStatus?.[person]);
     const rounded = Math.round(rawTotal);
@@ -228,7 +232,7 @@ export function calculateTableBreakdown(bill: Bill): TableBreakdown {
 
   // 4. Host gets remaining balance so exact table sum equals roundedGrandTotal
   const hostSub = subtotals[host] || 0;
-  const hostExtra = foodSubtotal > 0 ? (hostSub / foodSubtotal) * totalExtra : 0;
+  const hostExtra = equalExtraShare;
   const hostRawTotal = hostSub + hostExtra;
   const hostTotal = Math.max(0, roundedGrandTotal - nonHostRoundedSum);
 

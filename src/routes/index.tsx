@@ -305,16 +305,13 @@ function Home() {
     );
   }
 
-  // Helper function to pick room category emoji
-  const getRoomEmoji = (title: string, index: number) => {
+  // Helper function to pick room category icon
+  const getRoomIcon = (title: string) => {
     const t = (title || "").toLowerCase();
-    if (t.includes("pizza") || t.includes("italian")) return "🍕";
-    if (t.includes("beer") || t.includes("bar") || t.includes("pub") || t.includes("drink")) return "🍸";
-    if (t.includes("uber") || t.includes("taxi") || t.includes("cab") || t.includes("trip")) return "🚕";
-    if (t.includes("coffee") || t.includes("cafe") || t.includes("starbucks")) return "☕";
-    if (t.includes("burger") || t.includes("mcdonald")) return "🍔";
-    const fallbacks = ["🍝", "🍣", "🌮", "🥂", "🍿", "🍱"];
-    return fallbacks[index % fallbacks.length];
+    if (t.includes("uber") || t.includes("taxi") || t.includes("cab") || t.includes("trip")) {
+      return <CreditCard className="h-5 w-5 text-[#CCFF00]" />;
+    }
+    return <Receipt className="h-5 w-5 text-[#CCFF00]" />;
   };
 
   // Filtered bills list for dedicated Rooms tab
@@ -685,21 +682,8 @@ function RoomCard({
     } else {
       amountDisplay = `-${inr(userTotals.total)}`;
       badgeText = "YOU OWE";
-      badgeStyle = "bg-[#F87171]/15 text-[#F87171] border-[#F87171]/30";
-      amountStyle = "text-[#F87171] font-mono font-bold";
     }
   }
-
-  const getEmoji = (title: string, i: number) => {
-    const t = (title || "").toLowerCase();
-    if (t.includes("pizza") || t.includes("italian")) return "🍕";
-    if (t.includes("beer") || t.includes("bar") || t.includes("pub") || t.includes("drink")) return "🍸";
-    if (t.includes("uber") || t.includes("taxi") || t.includes("cab") || t.includes("trip")) return "🚕";
-    if (t.includes("coffee") || t.includes("cafe") || t.includes("starbucks")) return "☕";
-    if (t.includes("burger") || t.includes("mcdonald")) return "🍔";
-    const fallbacks = ["🍝", "🍣", "🌮", "🥂", "🍿", "🍱"];
-    return fallbacks[i % fallbacks.length];
-  };
 
   return (
     <div
@@ -707,8 +691,8 @@ function RoomCard({
       onClick={() => onNavigate(bill.code, isHost ? 1 : undefined)}
     >
       <div className="flex items-center gap-3.5">
-        <div className="h-11 w-11 rounded-xl bg-zinc-800/90 border border-zinc-700/60 flex items-center justify-center text-xl shrink-0 shadow-inner">
-          {getEmoji(bill.restaurant, index)}
+        <div className="h-11 w-11 rounded-xl bg-zinc-800/90 border border-zinc-700/60 flex items-center justify-center text-lime-400 shrink-0 shadow-inner">
+          <Receipt className="h-5 w-5" />
         </div>
 
         <div className="space-y-0.5">

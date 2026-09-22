@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Camera,
   Search,
@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { parseReceiptImage, getStoredKey } from "@/components/receipt-scanner";
+import { listBills, inr, guestTotals, type Bill } from "@/lib/splitclub";
 import { toast } from "sonner";
 
 export interface SplitClubDashboardProps {
@@ -51,6 +52,15 @@ export function SplitClubDashboard({
   const navigate = useNavigate();
   const billScanInputRef = React.useRef<HTMLInputElement>(null);
   const [scanningOCR, setScanningOCR] = useState<boolean>(false);
+  const [savedBills, setSavedBills] = useState<Bill[]>([]);
+
+  // Navigation & Modal Architecture
+  const [activeTab, setActiveTab] = useState<TabState>("home");
+  const [modalState, setModalState] = useState<ModalState>(null);
+
+  useEffect(() => {
+    setSavedBills(listBills());
+  }, [activeTab]);
 
   // Real OCR Receipt Scan Handler
   const handleBillImageCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -92,10 +102,6 @@ export function SplitClubDashboard({
       toast.error(err instanceof Error ? err.message : "Failed to parse receipt. Please try typing manually.");
     }
   };
-
-  // Navigation & Modal Architecture
-  const [activeTab, setActiveTab] = useState<TabState>("home");
-  const [modalState, setModalState] = useState<ModalState>(null);
 
   // Component Interactive States
   const [activeHeroCard, setActiveHeroCard] = useState<0 | 1>(0); // 0: Budget Pace, 1: Net Position
@@ -497,37 +503,49 @@ export function SplitClubDashboard({
 
             {/* Active Rooms Cards */}
             <div className="space-y-3">
-              <div className="rounded-3xl border border-white/90 bg-white/85 p-5 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-11 w-11 rounded-2xl bg-amber-100/70 border border-amber-200/60 flex items-center justify-center text-lg">
-                    🍕
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-sm">Pizza Party</h3>
-                    <p className="text-xs text-slate-400 font-mono">Room #EMP789 · 4 Members</p>
-                  </div>
+              {savedBills.length === 0 ? (
+                <div className="rounded-3xl border border-white/90 bg-white/85 p-6 shadow-xs backdrop-blur-xl text-center space-y-2">
+                  <Receipt className="h-8 w-8 text-slate-400 mx-auto" />
+                  <p className="text-xs font-semibold text-slate-500">No active rooms found.</p>
+                  <p className="text-[11px] text-slate-400">Create a room or join with code to track table bills.</p>
                 </div>
-                <div className="text-right">
-                  <span className="text-xs font-bold text-emerald-600 block">+₹420</span>
-                  <span className="text-[10px] font-semibold text-slate-400 uppercase">YOU GET BACK</span>
-                </div>
-              </div>
+              ) : (
+                savedBills.map((b) => {
+                  const isHost = b.hostName === profileName;
+                  const grandTotal = b.items.reduce((s, item) => s + item.price, 0) + (b.taxAmount || 0) + (b.serviceCharge || 0);
+                  const userTotals = guestTotals(b, profileName);
 
-              <div className="rounded-3xl border border-white/90 bg-white/85 p-5 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-11 w-11 rounded-2xl bg-sky-100/70 border border-sky-200/60 flex items-center justify-center text-lg">
-                    🚕
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-sm">Weekend Trip Cab</h3>
-                    <p className="text-xs text-slate-400 font-mono">Room #TRP421 · 3 Members</p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs font-bold text-rose-500 block">-₹340</span>
-                  <span className="text-[10px] font-semibold text-slate-400 uppercase">YOU OWE</span>
-                </div>
-              </div>
+                  return (
+                    <div
+                      key={b.code}
+                      onClick={() =>
+                        navigate({
+                          to: "/bill/$code",
+                          params: { code: b.code },
+                          search: { host: isHost ? 1 : undefined },
+                        })
+                      }
+                      className="rounded-3xl border border-white/90 bg-white/85 p-5 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl flex items-center justify-between cursor-pointer hover:border-lime-300 transition"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="h-11 w-11 rounded-2xl bg-lime-100/70 border border-lime-200/60 flex items-center justify-center text-lime-800">
+                          <Receipt className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-slate-900 text-sm">{b.restaurant || "Restaurant Bill"}</h3>
+                          <p className="text-xs text-slate-400 font-mono">Room #{b.code} · {b.items.length} Items</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-xs font-extrabold text-slate-900 block">{inr(grandTotal)}</span>
+                        <span className="text-[10px] font-semibold text-slate-400 uppercase">
+                          {isHost ? "HOST" : userTotals.total > 0 ? "PARTICIPANT" : "JOINED"}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
 
             {/* Room Actions */}

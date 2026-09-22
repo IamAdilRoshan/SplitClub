@@ -5,6 +5,8 @@ import {
   Check,
   CheckCircle2,
   ChevronUp,
+  Clock,
+  Crown,
   Lock,
   MessageCircle,
   QrCode,
@@ -12,6 +14,7 @@ import {
   Receipt,
   RotateCw,
   Share2,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Unlock,
@@ -130,7 +133,7 @@ function BillView() {
     const isPaid = Boolean(bill.paidStatus[me]);
     if (isPaid && !prevPaidRef[me]) {
       fireConfetti();
-      toast.success("Settled Up! 🎉 Your payment has been marked as received.");
+      toast.success("Settled Up! Your payment has been marked as received.");
     }
     prevPaidRef[me] = isPaid;
   }, [bill?.paidStatus, me]);
@@ -148,13 +151,13 @@ function BillView() {
     const breakdown = calculateTableBreakdown(bill);
     const roomUrl = typeof window !== "undefined" ? `${window.location.origin}/bill/${code}` : "";
     const lines = [
-      `🧾 *${bill.restaurant || "Restaurant Bill"}* — Total: ${inr(breakdown.roundedGrandTotal)}`,
+      `[Bill] *${bill.restaurant || "Restaurant Bill"}* — Total: ${inr(breakdown.roundedGrandTotal)}`,
       `━━━━━━━━━━━━━━━━━━`,
     ];
 
     breakdown.participants.forEach((p) => {
       const isHostName = bill.hostName && p.name.toLowerCase() === bill.hostName.toLowerCase();
-      const statusText = p.isPaid ? "Paid ✓" : "Pending ⏳";
+      const statusText = p.isPaid ? "Paid" : "Pending";
       if (isHostName) {
         lines.push(`• Host (${p.name}): ${inr(p.total)}`);
       } else {
@@ -164,9 +167,9 @@ function BillView() {
 
     lines.push(`━━━━━━━━━━━━━━━━━━`);
     if (bill.upi) {
-      lines.push(`💳 Pay Host via UPI: ${bill.upi}`);
+      lines.push(`Pay Host via UPI: ${bill.upi}`);
     }
-    lines.push(`🔗 View & Claim: ${roomUrl}`);
+    lines.push(`View & Claim: ${roomUrl}`);
 
     const text = lines.join("\n");
     navigator.clipboard?.writeText(text);
@@ -179,12 +182,26 @@ function BillView() {
     syncToggleLock();
   };
 
+  const handleToggleItemLock = async (itemId: string) => {
+    if (!bill) return;
+    const updatedItems = bill.items.map((item) =>
+      item.id === itemId ? { ...item, lockedByHost: !item.lockedByHost } : item
+    );
+    const updatedBill: Bill = { ...bill, items: updatedItems };
+    setBill(updatedBill);
+    saveBill(updatedBill);
+    await saveBillToSupabase(updatedBill);
+    broadcastFullBill(updatedBill);
+    const target = updatedItems.find((i) => i.id === itemId);
+    toast.success(target?.lockedByHost ? "Item locked as Host Solo." : "Item unlocked for claims.");
+  };
+
   const handleTogglePaid = async (guestName: string, currentPaid: boolean) => {
     if (!bill) return;
     const updated = await togglePaidStatusInSupabase(bill, guestName, !currentPaid);
     setBill(updated);
     broadcastFullBill(updated);
-    toast.success(`${guestName} marked as ${!currentPaid ? "Paid ✓" : "Unpaid"}`);
+    toast.success(`${guestName} marked as ${!currentPaid ? "Paid" : "Unpaid"}`);
   };
 
   const copyCode = () => {
@@ -302,11 +319,15 @@ function BillView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
-            <span className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs px-2.5 py-1 rounded-full font-medium">
-              🟢 Table Online
+            <span className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs px-2.5 py-1 rounded-full font-medium">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+              </span>
+              Table Online
             </span>
-            <span className="bg-slate-100 border border-slate-200 text-slate-700 text-xs px-2.5 py-1 rounded-full font-medium">
-              👑 {bill.hostName || "Adil Roshan"}
+            <span className="inline-flex items-center gap-1 bg-slate-100 border border-slate-200 text-slate-700 text-xs px-2.5 py-1 rounded-full font-medium">
+              <ShieldCheck className="h-3.5 w-3.5 text-slate-700" /> {bill.hostName || "Adil Roshan"}
             </span>
           </div>
 
@@ -418,7 +439,7 @@ function BillView() {
                     <div>
                       <span className="font-bold text-slate-900 text-xs">{person.name}</span>
                       <p className="text-[10px] text-slate-400 font-medium">
-                        Food: {inr(person.subtotal)} + Tax: {inr(person.extraCharges)}
+                        Food: {inr(person.subtotal)} + Tax Share: {inr(person.extraCharges)}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -432,8 +453,8 @@ function BillView() {
                             : ""
                         }`}
                       >
-                        {person.isPaid ? <Check className="h-3 w-3" /> : null}
-                        {person.isPaid ? "Paid ✓" : "Pending ⌛"}
+                        {person.isPaid ? <Check className="h-3 w-3" /> : <Clock className="h-3.5 w-3.5" />}
+                        {person.isPaid ? "Paid" : "Pending"}
                       </button>
                     </div>
                   </div>
@@ -528,12 +549,20 @@ function BillView() {
             const isMine = me ? claimants.includes(me) : false;
             const costPerPerson = claimCount > 0 ? item.price / claimCount : item.price;
             const fractionText = fractionSymbol(claimCount);
+            const isItemLocked = Boolean(item.lockedByHost);
 
             return (
               <article key={item.id} className="bg-white/85 border border-white/90 rounded-2xl p-4 shadow-sm mb-3 space-y-3 transition">
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-0.5">
-                    <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">{item.name}</h2>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">{item.name}</h2>
+                      {isItemLocked && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                          <Lock className="h-3 w-3 text-slate-500" /> Locked / Solo
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-slate-400">
                       {inr(item.price)} total
                       {claimCount > 0 ? (
@@ -544,12 +573,29 @@ function BillView() {
                     </p>
                   </div>
 
-                  {isMine && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-lime-100 border border-lime-300 px-2.5 py-0.5 text-xs font-bold text-lime-900">
-                      <Sparkles className="h-3 w-3" />
-                      {inr(costPerPerson)}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    {isHost && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleItemLock(item.id)}
+                        className={`p-1.5 rounded-full border transition ${
+                          isItemLocked
+                            ? "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
+                            : "border-slate-200 bg-white text-slate-500 hover:text-slate-800"
+                        }`}
+                        title={isItemLocked ? "Unlock item for guests" : "Lock item as Host Solo"}
+                      >
+                        {isItemLocked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
+                      </button>
+                    )}
+
+                    {isMine && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-lime-100 border border-lime-300 px-2.5 py-0.5 text-xs font-bold text-lime-900">
+                        <Sparkles className="h-3 w-3" />
+                        {inr(costPerPerson)}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Claimed Avatars */}
@@ -577,12 +623,18 @@ function BillView() {
                 {/* Action Button */}
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
                   <span className="text-[11px] text-slate-400">
-                    {claimCount === 0
+                    {isItemLocked
+                      ? "Host Private Item"
+                      : claimCount === 0
                       ? "Unclaimed dish"
                       : `${claimCount} ${claimCount === 1 ? "person" : "people"} sharing`}
                   </span>
 
-                  {isMine ? (
+                  {isItemLocked && !isHost ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-full">
+                      <Lock className="h-3 w-3" /> Host Private Item
+                    </span>
+                  ) : isMine ? (
                     <button
                       type="button"
                       disabled={tableLocked}
@@ -595,7 +647,13 @@ function BillView() {
                     <button
                       type="button"
                       disabled={tableLocked || !me}
-                      onClick={() => toggleClaimItem(item.id, me)}
+                      onClick={() => {
+                        if (isItemLocked && !isHost) {
+                          toast.error("Host Private Item: This item is locked by the host.");
+                          return;
+                        }
+                        toggleClaimItem(item.id, me);
+                      }}
                       className="border border-slate-200 bg-white/90 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm hover:border-lime-400 active:scale-95 transition disabled:opacity-50"
                     >
                       + Join Split

@@ -2,42 +2,55 @@ import { supabase } from "./supabase";
 import { deleteBill, saveBill, type Bill, type Dish } from "./splitclub";
 
 /**
- * Encodes title with portions or wholeTable tag if applicable so attributes are preserved in Supabase.
+ * Encodes title with portions, wholeTable, or lockedByHost tag if applicable so attributes are preserved in Supabase.
  */
 function encodeItemTitle(dish: Dish): string {
+  let tag = "";
   if (dish.wholeTable) {
-    return `${dish.name} [whole]`;
+    tag = " [whole]";
+  } else if (dish.portions > 1) {
+    tag = ` [${dish.portions}]`;
   }
-  if (dish.portions > 1) {
-    return `${dish.name} [${dish.portions}]`;
+  if (dish.lockedByHost) {
+    tag += " [locked]";
   }
-  return dish.name;
+  return `${dish.name}${tag}`;
 }
 
 /**
- * Decodes item title to retrieve name, portions count, and wholeTable flag.
+ * Decodes item title to retrieve name, portions count, wholeTable flag, and lockedByHost flag.
  */
-function decodeItemTitle(rawTitle: string): { name: string; portions: number; wholeTable: boolean } {
-  if (rawTitle.endsWith(" [whole]")) {
+function decodeItemTitle(rawTitle: string): { name: string; portions: number; wholeTable: boolean; lockedByHost: boolean } {
+  let str = rawTitle;
+  let lockedByHost = false;
+  if (str.endsWith(" [locked]")) {
+    lockedByHost = true;
+    str = str.substring(0, str.length - 9);
+  }
+
+  if (str.endsWith(" [whole]")) {
     return {
-      name: rawTitle.replace(/ \[whole\]$/, ""),
+      name: str.replace(/ \[whole\]$/, ""),
       portions: 1,
       wholeTable: true,
+      lockedByHost,
     };
   }
-  const portionMatch = rawTitle.match(/ \[(\d+)\]$/);
+  const portionMatch = str.match(/ \[(\d+)\]$/);
   if (portionMatch && portionMatch[1]) {
     const portions = parseInt(portionMatch[1], 10);
     return {
-      name: rawTitle.replace(/ \[\d+\]$/, ""),
+      name: str.replace(/ \[\d+\]$/, ""),
       portions: isNaN(portions) || portions < 1 ? 1 : portions,
       wholeTable: false,
+      lockedByHost,
     };
   }
   return {
-    name: rawTitle,
+    name: str,
     portions: 1,
     wholeTable: false,
+    lockedByHost,
   };
 }
 
@@ -252,6 +265,7 @@ export async function fetchBillFromSupabase(code: string): Promise<Bill | null> 
         portions: portionCount,
         claims,
         wholeTable: decoded.wholeTable,
+        lockedByHost: decoded.lockedByHost,
       };
     });
 
