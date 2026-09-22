@@ -33,6 +33,8 @@ import { parseReceiptImage, getStoredKey } from "@/components/receipt-scanner";
 import { listBills, inr, guestTotals, type Bill } from "@/lib/splitclub";
 import { toast } from "sonner";
 
+import { SpendStatisticsPage } from "@/components/spend-statistics-page";
+
 export interface SplitClubDashboardProps {
   userName?: string;
   cycleDaysLeft?: number;
@@ -41,7 +43,7 @@ export interface SplitClubDashboardProps {
   onOpenJoin?: () => void;
 }
 
-export type TabState = "home" | "rooms" | "friends" | "vault";
+export type TabState = "home" | "rooms" | "friends" | "vault" | "analytics" | "stats";
 export type ModalState = null | "quickLog" | "joinRoom" | "profile" | "ledgerSheet";
 
 export function SplitClubDashboard({
@@ -867,11 +869,20 @@ export function SplitClubDashboard({
             {/* Export Transactions Button */}
             <button
               type="button"
-              onClick={() => toast.success("Exported September 2026 financial report (PDF/CSV)")}
+              onClick={() => setActiveTab("stats")}
               className="w-full rounded-2xl border border-slate-200/80 bg-white/80 py-3 text-xs font-bold text-slate-700 shadow-sm hover:bg-white active:scale-95 transition flex items-center justify-center gap-2"
             >
-              <Download className="w-4 h-4" /> Export CSV / PDF Statement
+              <Download className="w-4 h-4" /> Open Full Spend Statistics &amp; Export
             </button>
+          </div>
+        )}
+
+        {/* =========================================================
+            VIEW 5: STATISTICS & SPEND TRACKER TAB SCREEN (Ref 149897.jpg)
+            ========================================================= */}
+        {(activeTab === "analytics" || activeTab === "stats") && (
+          <div className="animate-in fade-in duration-200">
+            <SpendStatisticsPage onBack={() => setActiveTab("home")} />
           </div>
         )}
 

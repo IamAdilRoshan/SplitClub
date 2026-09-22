@@ -45,6 +45,7 @@ import { SpendingAnalyticsCard } from "@/components/spending-analytics-card";
 import { FloatingDock, type NavTab } from "@/components/floating-dock";
 import { ReceiptScanner } from "@/components/receipt-scanner";
 import { SplitClubDashboard } from "@/components/splitclub-dashboard";
+import { SpendStatisticsPage } from "@/components/spend-statistics-page";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -482,16 +483,10 @@ function Home() {
         </div>
       )}
 
-      {/* VIEW 3: DEDICATED ANALYTICS TAB */}
+      {/* VIEW 3: DEDICATED ANALYTICS / STATISTICS TAB */}
       {activeTab === "analytics" && (
-        <div className="mt-5 space-y-6 animate-in fade-in duration-200">
-          <header>
-            <h1 className="text-2xl font-bold font-display text-white">Spending Analytics</h1>
-            <p className="text-xs text-zinc-400">Detailed breakdown of dining velocity &amp; settlements</p>
-          </header>
-
-          {/* Expanded Wave Analytics Card */}
-          <SpendingAnalyticsCard monthSpend={ledger.monthSpend} monthlyCap={profile.monthlyCap} />
+        <div className="mt-2 space-y-6 animate-in fade-in duration-200">
+          <SpendStatisticsPage onBack={() => setActiveTab("home")} />
 
           {/* Outstanding Friend Claims Ledger Card */}
           <div className="bento-card p-5 space-y-4 bg-[#18191D] border border-white/5 rounded-[28px]">
