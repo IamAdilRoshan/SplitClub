@@ -278,17 +278,11 @@ export function SplitClubDashboard({
               </div>
             </div>
 
-            {/* Recent Spends Horizontal Track */}
+            {/* Recent Spends Horizontal Track (Read-Only History) */}
             <section className="space-y-2.5">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+              <div className="flex items-center justify-between text-[11px] font-bold tracking-wider uppercase text-slate-400">
                 <span>RECENT SPENDS</span>
-                <button
-                  type="button"
-                  onClick={() => setModalState("quickLog")}
-                  className="text-[11px] font-semibold text-slate-400 hover:text-slate-600 flex items-center gap-0.5"
-                >
-                  Tap to Log <ArrowRight className="h-3 w-3 ml-0.5" />
-                </button>
+                <span className="text-[10px] font-semibold text-slate-400">Read-Only Log</span>
               </div>
 
               <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar">
@@ -297,11 +291,9 @@ export function SplitClubDashboard({
                   { label: "Auto", amount: "₹40", icon: Car, bg: "bg-sky-100/70", color: "text-sky-800" },
                   { label: "Snacks", amount: "₹60", icon: UtensilsCrossed, bg: "bg-orange-100/70", color: "text-orange-800" },
                 ].map((spend, i) => (
-                  <button
+                  <div
                     key={i}
-                    type="button"
-                    onClick={() => handleQuickSpend(spend.label, Number(spend.amount.replace(/[^0-9]/g, "")))}
-                    className="flex min-w-[108px] flex-1 items-center gap-2.5 rounded-2xl border border-white/90 bg-white/75 p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.02)] backdrop-blur-md active:scale-95 transition-transform text-left"
+                    className="flex min-w-[108px] flex-1 items-center gap-2.5 rounded-2xl border border-white/90 bg-white/75 p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.02)] backdrop-blur-md text-left"
                   >
                     <div className={`flex h-8 w-8 items-center justify-center rounded-xl ${spend.bg} ${spend.color}`}>
                       <spend.icon className="h-4 w-4 stroke-[2.2]" />
@@ -310,12 +302,12 @@ export function SplitClubDashboard({
                       <p className="text-xs font-bold text-slate-800">{spend.label}</p>
                       <p className="text-[11px] font-medium text-slate-400">({spend.amount})</p>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             </section>
 
-            {/* 2x2 Folder Hubs Grid */}
+            {/* 2x2 Folder Hubs Grid (True Physical Folder Silhouette) */}
             <section className="relative space-y-3">
               <div className="flex items-center justify-between text-xs font-bold text-slate-800">
                 <span>YOUR HUBS</span>
@@ -325,41 +317,49 @@ export function SplitClubDashboard({
                 {/* Hub 1: Solo Street */}
                 <div
                   onClick={() => setSelectedHub(selectedHub === "solo" ? null : "solo")}
-                  className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-b from-[#ECFCCB]/50 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-lg active:scale-95 transition-transform"
+                  className="group relative cursor-pointer pt-2 active:scale-95 transition-transform"
                 >
-                  <div className="h-1.5 w-10 rounded-full bg-[#A3E635] mb-3" />
-                  <h3 className="text-sm font-bold text-slate-900 leading-tight">Solo</h3>
-                  <p className="text-xs font-medium text-slate-400">Street</p>
+                  <div className="h-2.5 w-14 rounded-t-xl bg-[#A3E635] ml-1" />
+                  <div className="rounded-b-2xl rounded-tr-2xl border border-white/90 bg-gradient-to-b from-[#ECFCCB]/40 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-xl">
+                    <h3 className="text-sm font-bold text-slate-900 leading-tight">Solo</h3>
+                    <p className="text-xs font-medium text-slate-400">Street</p>
+                  </div>
                 </div>
 
                 {/* Hub 2: Active Rooms */}
                 <div
                   onClick={() => setActiveTab("rooms")}
-                  className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-b from-[#FFE4E6]/50 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-lg active:scale-95 transition-transform"
+                  className="group relative cursor-pointer pt-2 active:scale-95 transition-transform"
                 >
-                  <div className="h-1.5 w-10 rounded-full bg-[#FB7185] mb-3" />
-                  <h3 className="text-sm font-bold text-slate-900 leading-tight">Active</h3>
-                  <p className="text-xs font-medium text-slate-400">Rooms</p>
+                  <div className="h-2.5 w-14 rounded-t-xl bg-[#FB7185] ml-1" />
+                  <div className="rounded-b-2xl rounded-tr-2xl border border-white/90 bg-gradient-to-b from-[#FFE4E6]/40 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-xl">
+                    <h3 className="text-sm font-bold text-slate-900 leading-tight">Active</h3>
+                    <p className="text-xs font-medium text-slate-400">Rooms</p>
+                  </div>
                 </div>
 
                 {/* Hub 3: Settled Archives */}
                 <div
                   onClick={() => setSelectedHub(selectedHub === "settled" ? null : "settled")}
-                  className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-b from-[#E0F2FE]/50 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-lg active:scale-95 transition-transform"
+                  className="group relative cursor-pointer pt-2 active:scale-95 transition-transform"
                 >
-                  <div className="h-1.5 w-10 rounded-full bg-[#38BDF8] mb-3" />
-                  <h3 className="text-sm font-bold text-slate-900 leading-tight">Settled</h3>
-                  <p className="text-xs font-medium text-slate-400">Archives</p>
+                  <div className="h-2.5 w-14 rounded-t-xl bg-[#38BDF8] ml-1" />
+                  <div className="rounded-b-2xl rounded-tr-2xl border border-white/90 bg-gradient-to-b from-[#E0F2FE]/40 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-xl">
+                    <h3 className="text-sm font-bold text-slate-900 leading-tight">Settled</h3>
+                    <p className="text-xs font-medium text-slate-400">Archives</p>
+                  </div>
                 </div>
 
                 {/* Hub 4: Vault History */}
                 <div
                   onClick={() => setActiveTab("vault")}
-                  className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-b from-[#F1F5F9]/80 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-lg active:scale-95 transition-transform"
+                  className="group relative cursor-pointer pt-2 active:scale-95 transition-transform"
                 >
-                  <div className="h-1.5 w-10 rounded-full bg-[#94A3B8] mb-3" />
-                  <h3 className="text-sm font-bold text-slate-900 leading-tight">Vault</h3>
-                  <p className="text-xs font-medium text-slate-400">History</p>
+                  <div className="h-2.5 w-14 rounded-t-xl bg-[#94A3B8] ml-1" />
+                  <div className="rounded-b-2xl rounded-tr-2xl border border-white/90 bg-gradient-to-b from-[#F1F5F9]/60 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-xl">
+                    <h3 className="text-sm font-bold text-slate-900 leading-tight">Vault</h3>
+                    <p className="text-xs font-medium text-slate-400">History</p>
+                  </div>
                 </div>
               </div>
 
