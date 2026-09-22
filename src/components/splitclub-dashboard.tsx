@@ -54,13 +54,14 @@ export function SplitClubDashboard({
     });
   };
 
-  // Folder Hub definitions
+  // Folder Hub definitions with specific vertical gradient fills & top accent borders
   const hubs = [
     {
       id: 0,
       line1: "Solo",
       line2: "Street",
-      tabColor: "bg-[#A3E635]", // Electric Lime
+      gradientBg: "bg-gradient-to-b from-[#ECFCCB]/60 to-white/90",
+      accentBorder: "border-t-2 border-t-[#A3E635]",
       items: [
         { title: "Chai & Maskabun", amount: 65 },
         { title: "Biryani Express", amount: 320 },
@@ -70,7 +71,8 @@ export function SplitClubDashboard({
       id: 1,
       line1: "Active",
       line2: "Rooms",
-      tabColor: "bg-[#FB7185]", // Coral / Peach
+      gradientBg: "bg-gradient-to-b from-[#FFE4E6]/60 to-white/90",
+      accentBorder: "border-t-2 border-t-[#FB7185]",
       items: [
         { title: "Auto Ride", amount: 40, icon: "car" },
         { title: "Snacks", amount: 110, icon: "food" },
@@ -80,7 +82,8 @@ export function SplitClubDashboard({
       id: 2,
       line1: "Settled",
       line2: "Archives",
-      tabColor: "bg-[#38BDF8]", // Sky Blue
+      gradientBg: "bg-gradient-to-b from-[#E0F2FE]/60 to-white/90",
+      accentBorder: "border-t-2 border-t-[#38BDF8]",
       items: [
         { title: "Starbucks Coffee", amount: 450 },
         { title: "Airport Cab", amount: 620 },
@@ -90,7 +93,8 @@ export function SplitClubDashboard({
       id: 3,
       line1: "Vault",
       line2: "History",
-      tabColor: "bg-[#94A3B8]", // Muted Slate
+      gradientBg: "bg-gradient-to-b from-[#F1F5F9]/80 to-white/90",
+      accentBorder: "border-t-2 border-t-[#94A3B8]",
       items: [
         { title: "Monthly Grocery Share", amount: 1200 },
       ],
@@ -100,14 +104,12 @@ export function SplitClubDashboard({
   return (
     <div className="relative min-h-screen w-full bg-[#F8F9FA] text-[#0F172A] font-sans antialiased overflow-x-hidden selection:bg-[#A3E635]/30">
       {/* -------------------------------------------------------------
-          CANVAS & AURA: Ultra-soft, diffuse ambient background glows
+          4. CANVAS ATMOSPHERE: High-opacity background radial gradient blobs
           ------------------------------------------------------------- */}
-      {/* Pale Lime (#ECFCCB) top-left */}
-      <div className="pointer-events-none fixed -top-16 -left-16 h-80 w-80 rounded-full bg-[#ECFCCB]/60 blur-[90px] z-0" />
-      {/* Faint Lavender/Sky (#EEF2FF) center-right */}
-      <div className="pointer-events-none fixed top-1/3 -right-16 h-80 w-80 rounded-full bg-[#EEF2FF]/80 blur-[90px] z-0" />
-      {/* Soft Cyan (#E0F2FE) bottom-left */}
-      <div className="pointer-events-none fixed bottom-10 -left-16 h-80 w-80 rounded-full bg-[#E0F2FE]/70 blur-[90px] z-0" />
+      {/* Top-left: Lime green aura */}
+      <div className="pointer-events-none fixed -top-12 -left-12 h-72 w-72 rounded-full bg-[#D9F99D]/45 blur-[80px] z-0" />
+      {/* Center-right: Indigo/sky glow */}
+      <div className="pointer-events-none fixed top-1/3 -right-12 h-80 w-80 rounded-full bg-[#C7D2FE]/40 blur-[90px] z-0" />
 
       {/* -------------------------------------------------------------
           MAIN CONTAINER: Fixed mobile layout constrained to max-w-md
@@ -185,93 +187,101 @@ export function SplitClubDashboard({
           )}
 
           {/* =========================================================
-              2. HERO SECTION (SWIPABLE BUDGET PACE CARD - ZERO MASCOT)
+              1. HERO BUDGET CARD (PASTEL GRADIENT BORDER & INTERIOR AURAS)
               ========================================================= */}
           <section className="relative mt-2">
-            {/* Main Swipable Card - Clean top border with ZERO mascot */}
-            <div
-              className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/80 backdrop-blur-xl shadow-[0_12px_40px_rgba(0,0,0,0.03)] transition-all duration-300 cursor-pointer select-none"
-              onClick={() => setActiveCard((prev) => (prev === 0 ? 1 : 0))}
-            >
-              {/* CARD A: Monthly Budget Pace */}
-              {activeCard === 0 && (
-                <div className="p-6 space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
-                  {/* Header Row */}
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold tracking-wider text-[#64748B] uppercase">
-                      MONTHLY BUDGET PACE
-                    </span>
-                    <span className="rounded-full bg-slate-100/90 border border-slate-200/50 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
-                      {budgetPercentage}%
-                    </span>
-                  </div>
+            {/* 1.5px Gradient Border Container with Ambient Glow Shadow */}
+            <div className="p-[1.5px] rounded-[28px] bg-gradient-to-r from-[#D9F99D] via-[#E0E7FF] to-[#DDD6FE] shadow-[0_16px_35px_-10px_rgba(163,230,53,0.2)]">
+              {/* Card Interior with Ambient Blurred Glow Divs */}
+              <div
+                className="relative overflow-hidden rounded-[26.5px] bg-white/80 backdrop-blur-xl p-6 transition-all duration-300 cursor-pointer select-none"
+                onClick={() => setActiveCard((prev) => (prev === 0 ? 1 : 0))}
+              >
+                {/* Ambient blurred aura div top-left */}
+                <div className="pointer-events-none absolute -top-8 -left-8 h-40 w-40 rounded-full bg-lime-300/40 blur-2xl" />
+                {/* Ambient blurred aura div bottom-right */}
+                <div className="pointer-events-none absolute -bottom-8 -right-8 h-40 w-40 rounded-full bg-indigo-300/30 blur-2xl" />
 
-                  {/* Spend Metric */}
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-bold text-[#0F172A] font-display tracking-tight">
-                      ₹{spentAmount.toLocaleString()}
-                    </span>
-                    <span className="text-sm font-medium text-[#64748B]">
-                      / ₹{totalCap.toLocaleString()} spent
-                    </span>
-                  </div>
+                {/* CARD A: Monthly Budget Pace */}
+                {activeCard === 0 && (
+                  <div className="relative z-10 space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
+                    {/* Header Row */}
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold tracking-wider text-[#64748B] uppercase">
+                        MONTHLY BUDGET PACE
+                      </span>
+                      <span className="rounded-full bg-slate-100/90 border border-slate-200/50 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+                        {budgetPercentage}%
+                      </span>
+                    </div>
 
-                  {/* Pacing Slider with Pin Indicator */}
-                  <div className="pt-2 pb-1">
-                    <div className="relative h-2.5 w-full rounded-full bg-slate-100 overflow-visible">
-                      {/* Smooth Electric Lime Gradient Fill */}
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-lime-300 to-lime-400 transition-all duration-500 shadow-sm"
-                        style={{ width: `${budgetPercentage}%` }}
-                      />
+                    {/* Spend Metric */}
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-bold text-[#0F172A] font-display tracking-tight">
+                        ₹{spentAmount.toLocaleString()}
+                      </span>
+                      <span className="text-sm font-medium text-[#64748B]">
+                        / ₹{totalCap.toLocaleString()} spent
+                      </span>
+                    </div>
 
-                      {/* Black Circular Pin Node */}
-                      <div
-                        className="absolute -top-6 -translate-x-1/2 transition-all duration-500 flex flex-col items-center"
-                        style={{ left: `${Math.max(10, Math.min(90, budgetPercentage))}%` }}
-                      >
-                        <div className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white shadow-md font-mono">
-                          {budgetPercentage}%
+                    {/* Radiant Gradient Pacing Slider */}
+                    <div className="pt-2 pb-1">
+                      <div className="relative h-2.5 w-full rounded-full bg-slate-100/90 overflow-visible">
+                        {/* Radiant Electric Lime Gradient Fill with Drop Shadow */}
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#A3E635] to-[#4ADE80] shadow-[0_2px_8px_rgba(163,230,53,0.5)] transition-all duration-500"
+                          style={{ width: `${budgetPercentage}%` }}
+                        />
+
+                        {/* Black Circular Indicator Node */}
+                        <div
+                          className="absolute -top-6 -translate-x-1/2 transition-all duration-500 flex flex-col items-center"
+                          style={{ left: `${Math.max(10, Math.min(90, budgetPercentage))}%` }}
+                        >
+                          <div className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white shadow-md font-mono">
+                            {budgetPercentage}%
+                          </div>
+                          <div className="w-2 h-2 rounded-full bg-slate-900 mt-0.5 ring-2 ring-white" />
                         </div>
-                        <div className="w-2 h-2 rounded-full bg-slate-900 mt-0.5 ring-2 ring-white" />
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* CARD B: Social Net Position */}
-              {activeCard === 1 && (
-                <div className="p-6 space-y-4 animate-in fade-in slide-in-from-left-4 duration-300">
-                  {/* Header Row */}
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold tracking-wider text-[#64748B] uppercase">
-                      SOCIAL NET POSITION
-                    </span>
-                    <span className="rounded-full bg-emerald-50 border border-emerald-200/60 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                      All Good / Positive
-                    </span>
-                  </div>
+                {/* CARD B: Social Net Position */}
+                {activeCard === 1 && (
+                  <div className="relative z-10 space-y-4 animate-in fade-in slide-in-from-left-4 duration-300">
+                    {/* Header Row */}
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold tracking-wider text-[#64748B] uppercase">
+                        SOCIAL NET POSITION
+                      </span>
+                      <span className="rounded-full bg-emerald-50 border border-emerald-200/60 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                        All Good / Positive
+                      </span>
+                    </div>
 
-                  {/* Spend Metric */}
-                  <div className="space-y-1">
-                    <div className="text-2xl font-bold text-emerald-600 font-display tracking-tight">
-                      Owed: +₹1,420
+                    {/* Spend Metric */}
+                    <div className="space-y-1">
+                      <div className="text-2xl font-bold text-emerald-600 font-display tracking-tight">
+                        Owed: +₹1,420
+                      </div>
+                      <div className="text-sm font-medium text-[#FB7185]">
+                        vs Owe: -₹340
+                      </div>
                     </div>
-                    <div className="text-sm font-medium text-[#FB7185]">
-                      vs Owe: -₹340
-                    </div>
-                  </div>
 
-                  {/* Pacing bar fallback */}
-                  <div className="pt-1 flex items-center gap-2">
-                    <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden flex">
-                      <div className="w-[80%] bg-emerald-400 h-full rounded-l-full" />
-                      <div className="w-[20%] bg-rose-400 h-full rounded-r-full" />
+                    {/* Pacing bar fallback */}
+                    <div className="pt-1 flex items-center gap-2">
+                      <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden flex">
+                        <div className="w-[80%] bg-emerald-400 h-full rounded-l-full" />
+                        <div className="w-[20%] bg-rose-400 h-full rounded-r-full" />
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
             {/* Swipe Indicators (2 subtle centered pill dots) */}
@@ -364,7 +374,7 @@ export function SplitClubDashboard({
           </section>
 
           {/* =========================================================
-              4. 2x2 FOLDER HUBS GRID + FLOATING LEDGER POPOVER
+              2. FOLDER HUBS (VERTICAL GRADIENT FILL + TOP ACCENT BORDER)
               ========================================================= */}
           <section className="relative space-y-3 pt-2">
             {/* Header */}
@@ -372,7 +382,7 @@ export function SplitClubDashboard({
               Your Hubs
             </h2>
 
-            {/* 2x2 Grid with Asymmetric Folder Ear Tab Silhouette */}
+            {/* 2x2 Grid with Subtle Vertical Gradient Fill & Top Accent Bar */}
             <div className="grid grid-cols-2 gap-3 pt-1">
               {hubs.map((hub) => {
                 const isActive = activeHub === hub.id;
@@ -383,33 +393,21 @@ export function SplitClubDashboard({
                       setActiveHub(hub.id);
                       setShowLedgerPreview(true);
                     }}
-                    className="relative cursor-pointer group transition-transform active:scale-[0.98]"
+                    className={`rounded-2xl border border-white/90 backdrop-blur-xl p-4 shadow-[0_12px_40px_rgba(0,0,0,0.03)] cursor-pointer transition-all active:scale-[0.98] ${hub.gradientBg} ${hub.accentBorder} ${
+                      isActive ? "ring-2 ring-slate-800/10 scale-[1.02]" : "hover:border-slate-300"
+                    }`}
                   >
-                    {/* Asymmetric Top Ear Tab protruding smoothly from top-left */}
-                    <div
-                      className={`w-24 h-5 rounded-t-xl ${hub.tabColor} shadow-2xs z-10 transition-colors`}
-                    />
-
-                    {/* Folder Card Main Body */}
-                    <div
-                      className={`rounded-b-2xl rounded-tr-2xl border bg-white/80 backdrop-blur-xl p-4 shadow-[0_12px_40px_rgba(0,0,0,0.03)] transition-all ${
-                        isActive
-                          ? "border-slate-800 ring-2 ring-slate-800/10 bg-white"
-                          : "border-white/90 hover:border-slate-300"
-                      }`}
-                    >
-                      <div className="text-sm font-bold text-[#0F172A] leading-snug font-display">
-                        {hub.line1}
-                        <br />
-                        {hub.line2}
-                      </div>
+                    <div className="text-sm font-extrabold text-[#0F172A] leading-snug font-display">
+                      {hub.line1}
+                      <br />
+                      {hub.line2}
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            {/* DIRECTIVE 4: Floating Ledger Popover (Absolute Positioned Card floating over Hubs) */}
+            {/* Floating Ledger Popover */}
             {showLedgerPreview && (
               <div className="absolute right-0 top-10 z-30 w-56 sm:w-64 bg-white/95 backdrop-blur-2xl border border-white/90 shadow-[0_12px_40px_rgba(0,0,0,0.08)] rounded-2xl p-3.5 space-y-2 text-xs text-slate-800 animate-in fade-in zoom-in-95 duration-200">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
@@ -423,7 +421,7 @@ export function SplitClubDashboard({
                   </button>
                 </div>
 
-                {/* Line items 1:1 with reference */}
+                {/* Line items */}
                 <div className="space-y-2 pt-0.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-slate-700">
@@ -448,13 +446,13 @@ export function SplitClubDashboard({
         </div>
 
         {/* =========================================================
-            5. BOTTOM FLOATING NAVIGATION DOCK
+            3. FLOATING BOTTOM (+) ACTION BUTTON WITH AMBIENT NEON GLOW
             ========================================================= */}
         <nav
           className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-3rem)] max-w-xs z-30 rounded-full border border-white/90 bg-white/85 backdrop-blur-xl px-4 py-2 shadow-lg flex items-center justify-between select-none"
           aria-label="Bottom Navigation"
         >
-          {/* 1. Home (Lime active tint) */}
+          {/* 1. Home */}
           <button
             type="button"
             onClick={() => setActiveNavTab("home")}
@@ -495,7 +493,7 @@ export function SplitClubDashboard({
             <span className="text-[9px] font-bold mt-0.5">Rooms</span>
           </button>
 
-          {/* 3. Floating Lime Quick-Log Circle (+) */}
+          {/* 3. Floating (+) Action Button with True Ambient Neon Glow */}
           <div className="relative -mt-6">
             <button
               type="button"
@@ -503,7 +501,7 @@ export function SplitClubDashboard({
                 setQuickLogOpen(true);
                 if (onOpenCreate) onOpenCreate();
               }}
-              className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-tr from-lime-300 to-lime-400 text-slate-950 shadow-[0_8px_24px_rgba(163,230,53,0.3)] transition hover:brightness-105 active:scale-95"
+              className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-tr from-[#A3E635] to-[#BEF264] text-slate-950 shadow-[0_8px_25px_rgba(163,230,53,0.55)] transition hover:brightness-105 active:scale-95"
               aria-label="Quick Log"
             >
               <Plus className="h-6 w-6 stroke-[3]" />
@@ -555,7 +553,7 @@ export function SplitClubDashboard({
           </button>
         </nav>
 
-        {/* DIRECTIVE 2: Pure Daylight Frosted Glass Quick Log Modal */}
+        {/* Pure Daylight Frosted Glass Quick Log Modal */}
         {quickLogOpen && (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/30 backdrop-blur-md p-4 animate-in fade-in duration-200">
             <div className="w-full max-w-sm rounded-[32px] border border-white/90 bg-white/95 backdrop-blur-2xl p-6 shadow-2xl space-y-4 text-slate-900 animate-in slide-in-from-bottom-6 duration-300">
