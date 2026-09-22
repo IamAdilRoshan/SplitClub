@@ -201,16 +201,20 @@ export function ReceiptScanner({
       const data = await callGemini(apiKey, base64, mimeType);
 
       setStatus("Extracting items…");
-      const rawItems = data.items ?? [];
+      const rawItems = data.items || (data as any).dishes || (data as any).line_items || [];
       const items: ParsedItem[] = rawItems
-        .filter((it) => it && (it.title || it.name) && String(it.title || it.name).trim())
-        .map((it) => ({
-          id: crypto.randomUUID(),
-          name: String(it.title || it.name).trim(),
-          price: Number(it.price) || 0,
-          portions: 1,
-          wholeTable: false,
-        }));
+        .filter((it: any) => it && (it.title || it.name || it.description || it.item || it.label))
+        .map((it: any) => {
+          const rawName = String(it.title || it.name || it.description || it.item || it.label || "").trim();
+          const rawPrice = Number(it.price ?? it.amount ?? it.cost ?? it.value) || 0;
+          return {
+            id: crypto.randomUUID(),
+            name: rawName || "Item",
+            price: rawPrice > 0 ? rawPrice : 0,
+            portions: 1,
+            wholeTable: false,
+          };
+        });
 
       if (items.length === 0) {
         throw new Error("No items detected. Try a clearer, well-lit photo of the itemized bill.");

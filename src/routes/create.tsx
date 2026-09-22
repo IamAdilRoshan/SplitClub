@@ -277,130 +277,157 @@ function CreateBill() {
           />
         </section>
 
+        {/* Bill Items Controlled Editable List */}
         <section className="bg-white/85 backdrop-blur-xl border border-white/90 shadow-[0_12px_36px_rgba(0,0,0,0.03)] rounded-3xl p-5 space-y-4">
-          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <UtensilsCrossed className="h-4 w-4 text-lime-600" /> Add item line
-          </h2>
-          <div className="grid grid-cols-[1fr_auto] gap-3">
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Item name / Charge"
-              className="w-full bg-white/80 border border-slate-200/80 rounded-2xl px-4 py-3 text-slate-900 placeholder:text-slate-400 text-sm shadow-[0_2px_8px_rgba(0,0,0,0.02)] backdrop-blur-md focus:border-lime-400 focus:ring-2 focus:ring-lime-300/30 outline-none transition"
-            />
-            <input
-              value={price}
-              onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ""))}
-              inputMode="decimal"
-              placeholder="Price"
-              className="w-28 bg-white/80 border border-slate-200/80 rounded-2xl px-4 py-3 text-slate-900 placeholder:text-slate-400 text-sm shadow-[0_2px_8px_rgba(0,0,0,0.02)] backdrop-blur-md focus:border-lime-400 focus:ring-2 focus:ring-lime-300/30 outline-none transition"
-            />
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+              <UtensilsCrossed className="h-4 w-4 text-lime-600" /> Bill Line Items ({items.length})
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                setItems((prev) => [
+                  ...prev,
+                  {
+                    id: crypto.randomUUID(),
+                    name: "",
+                    price: 0,
+                    portions: 1,
+                    claims: [null],
+                  },
+                ]);
+              }}
+              className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50 active:scale-95 transition"
+            >
+              <Plus className="h-3.5 w-3.5 text-lime-600" /> Add Item
+            </button>
           </div>
 
-          <div className={`space-y-3 ${wholeTable ? "pointer-events-none opacity-40" : ""}`}>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-slate-500">Split into</span>
-              {[1, 2, 4].map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setPortions(p)}
-                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                    portions === p
-                      ? "border-lime-400 bg-lime-100/80 text-lime-900"
-                      : "border-slate-200 bg-white/70 text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  {p === 1 ? "Whole (1)" : p === 2 ? "Half (2)" : "Quarters (4)"}
-                </button>
+          {/* Individual Editable Dish Rows */}
+          {items.length === 0 ? (
+            <div className="py-6 text-center border-2 border-dashed border-slate-200/80 rounded-2xl bg-white/40 p-4">
+              <p className="text-xs font-bold text-slate-500">No bill items added yet</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Use "Snap Receipt" above or tap "+ Add Item" to type manually.</p>
+            </div>
+          ) : (
+            <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1 no-scrollbar">
+              {items.map((item) => (
+                <div key={item.id} className="space-y-2.5 p-3.5 rounded-2xl bg-white/90 border border-slate-200/80 shadow-sm backdrop-blur-md">
+                  <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2">
+                    <input
+                      type="text"
+                      value={item.name}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, name: val } : i)));
+                      }}
+                      placeholder="Dish or charge name"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs font-bold text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-lime-400 transition"
+                    />
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-2 text-xs font-bold text-slate-400">₹</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={item.price || ""}
+                        onChange={(e) => {
+                          const val = Number(e.target.value.replace(/[^\d.]/g, "")) || 0;
+                          setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, price: val } : i)));
+                        }}
+                        placeholder="0"
+                        className="w-24 rounded-xl border border-slate-200 bg-slate-50/80 pl-6 pr-3 py-2 text-xs font-bold font-mono text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-lime-400 transition"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setItems((prev) => prev.filter((i) => i.id !== item.id))}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400 hover:text-rose-500 hover:border-rose-200 transition"
+                      aria-label={`Remove ${item.name}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1.5 border-t border-slate-100">
+                    <div className="flex items-center gap-1.5">
+                      {[1, 2, 4].map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() =>
+                            setItems((prev) =>
+                              prev.map((i) =>
+                                i.id === item.id ? { ...i, portions: p, wholeTable: undefined } : i
+                              )
+                            )
+                          }
+                          className={`rounded-lg px-2.5 py-1 text-[10px] font-bold transition ${
+                            !item.wholeTable && item.portions === p
+                              ? "border border-lime-400 bg-lime-100/80 text-lime-900"
+                              : "border border-slate-200/60 bg-white/70 text-slate-500 hover:bg-slate-50"
+                          }`}
+                        >
+                          {p === 1 ? "Whole" : p === 2 ? "Half (2)" : "Quarters (4)"}
+                        </button>
+                      ))}
+                    </div>
+
+                    <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(item.wholeTable)}
+                        onChange={(e) =>
+                          setItems((prev) =>
+                            prev.map((i) =>
+                              i.id === item.id
+                                ? { ...i, wholeTable: e.target.checked || undefined, portions: e.target.checked ? 1 : i.portions }
+                                : i
+                            )
+                          )
+                        }
+                        className="h-3.5 w-3.5 rounded border-slate-300 accent-lime-500"
+                      />
+                      <span>Whole Table</span>
+                    </label>
+                  </div>
+                </div>
               ))}
             </div>
+          )}
 
-            <div className="flex items-center gap-3">
+          {/* Quick Manual Entry Add Box */}
+          <div className="pt-2 border-t border-slate-100 space-y-2">
+            <span className="text-[10px] font-bold tracking-wider uppercase text-slate-400 block">Quick Add Item</span>
+            <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Item name (e.g. Pizza)"
+                className="w-full bg-white border border-slate-200/80 rounded-xl px-3 py-2 text-slate-900 placeholder:text-slate-400 text-xs outline-none focus:border-lime-400"
+              />
+              <input
+                value={price}
+                onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ""))}
+                inputMode="decimal"
+                placeholder="Price (₹)"
+                className="w-24 bg-white border border-slate-200/80 rounded-xl px-3 py-2 text-slate-900 placeholder:text-slate-400 text-xs outline-none focus:border-lime-400"
+              />
               <button
                 type="button"
-                onClick={() => setPortions((p) => Math.max(1, p - 1))}
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white/80 text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-                disabled={portions <= 1}
-                aria-label="Fewer shares"
+                onClick={addDish}
+                className="flex items-center justify-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 transition active:scale-95"
               >
-                <Minus className="h-4 w-4" />
+                <Plus className="h-3.5 w-3.5" /> Add
               </button>
-              <span className="min-w-28 rounded-xl border border-slate-200 bg-white/80 px-4 py-2 text-center text-xs font-bold text-slate-800">
-                {portions} share{portions > 1 ? "s" : ""}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPortions((p) => Math.min(12, p + 1))}
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white/80 text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-                disabled={portions >= 12}
-                aria-label="More shares"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-              <span className="text-xs text-slate-400 font-medium">up to 12 slots</span>
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200/80 bg-white/60 p-3.5">
-            <input
-              type="checkbox"
-              checked={wholeTable}
-              onChange={(e) => setWholeTable(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-lime-500"
-            />
-            <span className="text-xs text-slate-700">
-              <span className="flex items-center gap-2 font-bold text-slate-900 text-sm">
-                <Users className="h-4 w-4 text-lime-600" /> Split across whole table
-              </span>
-              <span className="text-slate-400 text-[11px] block mt-0.5">
-                For shared items or fees — cost divides equally by head count.
-              </span>
-            </span>
-          </label>
-
-          <button
-            type="button"
-            onClick={addDish}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-900 py-3 text-sm font-bold text-white shadow-md transition hover:bg-slate-800 active:scale-98"
-          >
-            <Plus className="h-4 w-4" /> Add to bill
-          </button>
-        </section>
-
-        {items.length > 0 && (
-          <section className="bg-white/85 backdrop-blur-xl border border-white/90 shadow-[0_12px_36px_rgba(0,0,0,0.03)] rounded-3xl p-4 space-y-3">
-            {items.map((item) => (
-              <div key={item.id} className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white/70 border border-slate-100">
-                <div>
-                  <p className="font-bold text-sm text-slate-900">{item.name}</p>
-                  <p className="text-xs text-slate-400 font-medium">
-                    {item.wholeTable
-                      ? "Split across whole table"
-                      : item.portions === 1
-                        ? "Whole item"
-                        : `${item.portions} shareable portions`}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-bold text-slate-900">{inr(item.price)}</span>
-                  <button
-                    type="button"
-                    onClick={() => setItems((prev) => prev.filter((i) => i.id !== item.id))}
-                    className="text-slate-400 transition hover:text-rose-500"
-                    aria-label={`Remove ${item.name}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-
-            {/* Total Breakdown Summary Card */}
+          {/* Dynamic Total Breakdown Summary Card */}
+          {items.length > 0 && (
             <div className="p-3.5 space-y-2 rounded-2xl bg-slate-50/80 border border-slate-200/60">
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="bg-white p-2.5 rounded-xl border border-slate-100">
-                  <span className="text-slate-400 block text-[10px] font-bold tracking-wider uppercase">SUBTOTAL</span>
+                  <span className="text-slate-400 block text-[10px] font-bold tracking-wider uppercase">SUBTOTAL (ITEMS)</span>
                   <span className="font-bold text-slate-900">{inr(total)}</span>
                 </div>
                 <div className="bg-white p-2.5 rounded-xl border border-slate-100">
@@ -419,8 +446,8 @@ function CreateBill() {
                 </div>
               </div>
             </div>
-          </section>
-        )}
+          )}
+        </section>
 
         {error && (
           <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-600">
