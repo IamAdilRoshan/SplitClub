@@ -640,28 +640,43 @@ export function SplitClubDashboard({
         {/* =========================================================
             VIEW 2: ROOMS TAB SCREEN
             ========================================================= */}
+        {/* =========================================================
+            VIEW 2: ROOMS TAB SCREEN
+            ========================================================= */}
         {activeTab === "rooms" && (
           <div className="space-y-5 animate-in fade-in duration-200">
-            <header className="flex items-center justify-between">
-              <div>
-                <h1 className="text-xl font-bold font-display text-slate-900">Split Rooms</h1>
-                <p className="text-xs text-slate-400">Active table bills and shared groups</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => (onOpenCreate ? onOpenCreate() : toast.info("Create room"))}
-                className="rounded-full bg-gradient-to-r from-[#A3E635] to-[#84CC16] px-3.5 py-2 text-xs font-bold text-slate-950 shadow-[0_6px_20px_rgba(163,230,53,0.35)] hover:brightness-105 active:scale-95 transition"
-              >
-                + Create Room
-              </button>
+            <header>
+              <h1 className="text-xl font-bold font-display text-slate-900">Split Rooms</h1>
+              <p className="text-xs text-slate-400">Active table bills and shared groups</p>
             </header>
 
-            {/* Active Rooms Cards */}
+            {/* Clean Top Primary Action Cards */}
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => (onOpenCreate ? onOpenCreate() : navigate({ to: "/create" }))}
+                className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#A3E635] to-[#84CC16] py-3.5 px-4 text-xs font-extrabold text-slate-950 shadow-[0_6px_20px_rgba(163,230,53,0.35)] hover:brightness-105 active:scale-95 transition"
+              >
+                <Plus className="h-4 w-4 stroke-[3]" />
+                <span>+ Create Room</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setModalState("joinRoom")}
+                className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white/90 backdrop-blur-xl py-3.5 px-4 text-xs font-extrabold text-slate-700 shadow-sm hover:bg-white active:scale-95 transition"
+              >
+                <Hash className="h-4 w-4 text-slate-500" />
+                <span># Join with Code</span>
+              </button>
+            </div>
+
+            {/* Room List Section (Directly Below Top Actions) */}
             <div className="space-y-3">
               {savedBills.length === 0 ? (
                 <div className="rounded-3xl border border-white/90 bg-white/85 p-6 shadow-xs backdrop-blur-xl text-center space-y-2">
                   <Receipt className="h-8 w-8 text-slate-400 mx-auto" />
-                  <p className="text-xs font-semibold text-slate-500">No active rooms found.</p>
+                  <p className="text-xs font-semibold text-slate-500">No active rooms found</p>
                   <p className="text-[11px] text-slate-400">Create a room or join with code to track table bills.</p>
                 </div>
               ) : (
@@ -702,24 +717,6 @@ export function SplitClubDashboard({
                 })
               )}
             </div>
-
-            {/* Room Actions */}
-            <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => (onOpenCreate ? onOpenCreate() : toast.info("Create room"))}
-                className="flex-1 rounded-2xl bg-gradient-to-r from-[#A3E635] to-[#84CC16] py-3 text-xs font-bold text-slate-950 shadow-[0_6px_20px_rgba(163,230,53,0.35)] active:scale-95 transition"
-              >
-                + Create New Room
-              </button>
-              <button
-                type="button"
-                onClick={() => setModalState("joinRoom")}
-                className="flex-1 rounded-2xl border border-slate-200/80 bg-white/80 py-3 text-xs font-bold text-slate-700 shadow-sm hover:bg-white active:scale-95 transition"
-              >
-                Join with Code
-              </button>
-            </div>
           </div>
         )}
 
@@ -733,98 +730,9 @@ export function SplitClubDashboard({
         )}
 
         {/* =========================================================
-            VIEW 4: VAULT & FINANCIAL TRACKER TAB SCREEN
+            VIEW 4: VAULT & FLUID GRAPH STATISTICS SCREEN
             ========================================================= */}
-        {activeTab === "vault" && (
-          <div className="space-y-5 animate-in fade-in duration-200">
-            <header className="flex items-center justify-between">
-              <div>
-                <h1 className="text-xl font-bold font-display text-slate-900">Vault &amp; Analytics</h1>
-                <p className="text-xs text-slate-400">Monthly velocity &amp; category breakdown</p>
-              </div>
-              <span className="rounded-full border border-slate-200 bg-white/80 px-3 py-1 text-xs font-bold text-slate-700 shadow-xs">
-                September 2026
-              </span>
-            </header>
-
-            {/* Spending Velocity Card */}
-            <div className="rounded-3xl border border-white/90 bg-white/85 p-5 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                  <TrendingUp className="w-4 h-4 text-lime-600" />
-                  <span>Spending Velocity</span>
-                </div>
-                <span className="font-mono text-xs font-bold text-slate-900">
-                  ₹{spentAmount.toLocaleString()} / ₹{monthlyCap.toLocaleString()}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">AVG DAILY BURN</span>
-                  <span className="text-sm font-extrabold text-slate-900 font-mono">₹220/day</span>
-                </div>
-                <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">SAFE BUFFER</span>
-                  <span className="text-sm font-extrabold text-emerald-600 font-mono">₹180/day</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Category Breakdown Progress Meters */}
-            <div className="rounded-3xl border border-white/90 bg-white/85 p-5 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl space-y-3">
-              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                <PieChart className="w-4 h-4 text-sky-500" /> Category Breakdown
-              </h3>
-
-              <div className="space-y-3 text-xs pt-1">
-                <div>
-                  <div className="flex justify-between font-bold text-slate-800 mb-1">
-                    <span>Food &amp; Dining (45%)</span>
-                    <span className="font-mono">₹900</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div className="h-full bg-lime-400 rounded-full w-[45%]" />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between font-bold text-slate-800 mb-1">
-                    <span>Commute &amp; Auto (25%)</span>
-                    <span className="font-mono font-bold">₹500</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div className="h-full bg-sky-400 rounded-full w-[25%]" />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between font-bold text-slate-800 mb-1">
-                    <span>Shared Bills &amp; Utilities (30%)</span>
-                    <span className="font-mono font-bold">₹600</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div className="h-full bg-indigo-400 rounded-full w-[30%]" />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Export Transactions Button */}
-            <button
-              type="button"
-              onClick={() => setActiveTab("stats")}
-              className="w-full rounded-2xl border border-slate-200/80 bg-white/80 py-3 text-xs font-bold text-slate-700 shadow-sm hover:bg-white active:scale-95 transition flex items-center justify-center gap-2"
-            >
-              <Download className="w-4 h-4" /> Open Full Spend Statistics &amp; Export
-            </button>
-          </div>
-        )}
-
-        {/* =========================================================
-            VIEW 5: STATISTICS & SPEND TRACKER TAB SCREEN (Ref 149897.jpg)
-            ========================================================= */}
-        {(activeTab === "analytics" || activeTab === "stats") && (
+        {(activeTab === "vault" || activeTab === "analytics" || activeTab === "stats") && (
           <div className="animate-in fade-in duration-200">
             <SpendStatisticsPage onBack={() => setActiveTab("home")} />
           </div>
@@ -1019,41 +927,41 @@ export function SplitClubDashboard({
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  handleQuickSpend("Chai", 20);
-                  setModalState(null);
-                }}
-                className="p-3 rounded-2xl border border-slate-200/70 bg-slate-100/80 hover:bg-lime-50 hover:border-lime-300 transition text-center space-y-1"
+                onClick={() => setQuickNote("Chai")}
+                className={`p-3 rounded-2xl border transition text-center space-y-1 ${
+                  quickNote === "Chai"
+                    ? "border-lime-400 bg-lime-50 text-slate-900"
+                    : "border-slate-200/70 bg-slate-100/80 hover:bg-slate-100"
+                }`}
               >
                 <Coffee className="w-5 h-5 mx-auto text-amber-600" />
                 <p className="text-xs font-bold text-slate-800">Chai</p>
-                <p className="text-[10px] font-mono text-slate-500">₹20</p>
               </button>
 
               <button
                 type="button"
-                onClick={() => {
-                  handleQuickSpend("Auto Ride", 40);
-                  setModalState(null);
-                }}
-                className="p-3 rounded-2xl border border-slate-200/70 bg-slate-100/80 hover:bg-lime-50 hover:border-lime-300 transition text-center space-y-1"
+                onClick={() => setQuickNote("Auto Ride")}
+                className={`p-3 rounded-2xl border transition text-center space-y-1 ${
+                  quickNote === "Auto Ride"
+                    ? "border-lime-400 bg-lime-50 text-slate-900"
+                    : "border-slate-200/70 bg-slate-100/80 hover:bg-slate-100"
+                }`}
               >
                 <Car className="w-5 h-5 mx-auto text-sky-600" />
                 <p className="text-xs font-bold text-slate-800">Auto</p>
-                <p className="text-[10px] font-mono text-slate-500">₹40</p>
               </button>
 
               <button
                 type="button"
-                onClick={() => {
-                  handleQuickSpend("Snacks", 60);
-                  setModalState(null);
-                }}
-                className="p-3 rounded-2xl border border-slate-200/70 bg-slate-100/80 hover:bg-lime-50 hover:border-lime-300 transition text-center space-y-1"
+                onClick={() => setQuickNote("Snacks")}
+                className={`p-3 rounded-2xl border transition text-center space-y-1 ${
+                  quickNote === "Snacks"
+                    ? "border-lime-400 bg-lime-50 text-slate-900"
+                    : "border-slate-200/70 bg-slate-100/80 hover:bg-slate-100"
+                }`}
               >
                 <UtensilsCrossed className="w-5 h-5 mx-auto text-orange-600" />
                 <p className="text-xs font-bold text-slate-800">Snacks</p>
-                <p className="text-[10px] font-mono text-slate-500">₹60</p>
               </button>
             </div>
 

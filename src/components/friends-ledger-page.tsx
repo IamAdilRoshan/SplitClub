@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Search,
   Bell,
@@ -14,6 +14,8 @@ import {
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/context/AuthContext";
 
 export interface FriendEntry {
   id: string;
@@ -38,7 +40,7 @@ const INITIAL_FRIENDS: FriendEntry[] = [
     id: "f-1",
     name: "Abhinav Sharma",
     vpa: "abhinav@oksbi",
-    userCode: "SPLIT-ABHI-102",
+    userCode: "@abhinav",
     amount: 420,
     tablesCount: 2,
     avatarBg: "bg-slate-900 text-white",
@@ -48,7 +50,7 @@ const INITIAL_FRIENDS: FriendEntry[] = [
     id: "f-2",
     name: "Rohan Sharma",
     vpa: "rohan@okhdfc",
-    userCode: "SPLIT-ROHA-204",
+    userCode: "@rohan",
     amount: 850,
     tablesCount: 1,
     avatarBg: "bg-indigo-950 text-white",
@@ -58,7 +60,7 @@ const INITIAL_FRIENDS: FriendEntry[] = [
     id: "f-3",
     name: "Priya Patel",
     vpa: "priya@upi",
-    userCode: "SPLIT-[#PRIYA-309]",
+    userCode: "@priya",
     amount: 150,
     tablesCount: 1,
     avatarBg: "bg-purple-950 text-white",
@@ -68,7 +70,7 @@ const INITIAL_FRIENDS: FriendEntry[] = [
     id: "f-4",
     name: "Vikram Singh",
     vpa: "vikram@paytm",
-    userCode: "SPLIT-VIKR-401",
+    userCode: "@vikram",
     amount: -340,
     tablesCount: 1,
     avatarBg: "bg-slate-800 text-white",
@@ -81,17 +83,75 @@ const INITIAL_REQUESTS: FriendRequest[] = [
     id: "req-1",
     name: "Rahul Mehta",
     vpa: "rahul@okhdfcbank",
-    userCode: "SPLIT-RAHU-882",
+    userCode: "@rahulmehta",
   },
 ];
 
 export function FriendsLedgerPage() {
+  const { user } = useAuth();
   const [friendsList, setFriendsList] = useState<FriendEntry[]>(INITIAL_FRIENDS);
   const [requests, setRequests] = useState<FriendRequest[]>(INITIAL_REQUESTS);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
   const [showRequestsDrawer, setShowRequestsDrawer] = useState<boolean>(false);
   const [newFriendInput, setNewFriendInput] = useState<string>("");
+
+  const fetchFriendships = async () => {
+    if (!user) return;
+    try {
+      const { data, error } = await supabase
+        .from("friendships")
+        .select("id, requester_id, addressee_id, status, created_at, requester:profiles!requester_id(*), addressee:profiles!addressee_id(*)")
+        .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`);
+
+      if (error) {
+        console.log("Friendships fetch info:", error.message);
+        return;
+      }
+
+      if (data && data.length > 0) {
+        const pendingReqs: FriendRequest[] = [];
+        const activeFriends: FriendEntry[] = [];
+
+        data.forEach((row: any) => {
+          const isRequester = row.requester_id === user.id;
+          const other = isRequester ? row.addressee : row.requester;
+          const otherName = other?.display_name || other?.full_name || other?.username || "Friend";
+          const otherVpa = other?.upi_id || other?.upi_vpa || `${otherName.toLowerCase().replace(/\s+/g, "")}@upi`;
+          const otherCode = other?.username || `@${otherName.toLowerCase().replace(/\s+/g, "")}`;
+
+          if (row.status === "pending" && !isRequester) {
+            pendingReqs.push({
+              id: row.id,
+              name: otherName,
+              vpa: otherVpa,
+              userCode: otherCode,
+            });
+          } else if (row.status === "accepted") {
+            activeFriends.push({
+              id: row.id,
+              name: otherName,
+              vpa: otherVpa,
+              userCode: otherCode,
+              amount: 0,
+              tablesCount: 1,
+              avatarBg: "bg-slate-900 text-white",
+              verified: true,
+            });
+          }
+        });
+
+        if (pendingReqs.length > 0) setRequests(pendingReqs);
+        if (activeFriends.length > 0) setFriendsList((prev) => [...activeFriends, ...prev.filter(p => !activeFriends.some(a => a.name === p.name))]);
+      }
+    } catch (err) {
+      console.error("Failed to load friendships:", err);
+    }
+  };
+
+  useEffect(() => {
+    fetchFriendships();
+  }, [user]);
 
   // Calculate totals
   const totalOwedToMe = friendsList
@@ -111,11 +171,11 @@ export function FriendsLedgerPage() {
   );
 
   // Handlers
-  const handleSendAddRequest = (e: React.FormEvent) => {
+  const handleSendAddRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = newFriendInput.trim();
     if (!clean) {
-      toast.error("Please enter a friend UPI ID or user handle code.");
+      toast.error("Please enter a unique @username or exact email.");
       return;
     }
 
@@ -127,6 +187,49 @@ export function FriendsLedgerPage() {
       return;
     }
 
+    const searchUsername = clean.startsWith("@") ? clean : `@${clean}`;
+    let targetUser = null;
+
+    if (user) {
+      try {
+        const { data: foundByUsername } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("username", searchUsername)
+          .maybeSingle();
+
+        if (foundByUsername) {
+          targetUser = foundByUsername;
+        } else {
+          const { data: foundByEmail } = await supabase
+            .from("profiles")
+            .select("*")
+            .eq("email", clean)
+            .maybeSingle();
+          if (foundByEmail) targetUser = foundByEmail;
+        }
+
+        if (targetUser) {
+          const { error: insErr } = await supabase.from("friendships").insert({
+            requester_id: user.id,
+            addressee_id: targetUser.id,
+            status: "pending",
+          });
+          if (insErr) {
+            console.error("Friendship insert error:", insErr);
+          } else {
+            toast.success(`Sent friend request to ${searchUsername}!`);
+            fetchFriendships();
+            setShowAddModal(false);
+            setNewFriendInput("");
+            return;
+          }
+        }
+      } catch (err) {
+        console.error("Add friend query failed:", err);
+      }
+    }
+
     const namePart = clean.includes("@") ? clean.split("@")[0] : clean.replace("SPLIT-", "");
     const formattedName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
 
@@ -134,7 +237,7 @@ export function FriendsLedgerPage() {
       id: `f-${Date.now()}`,
       name: formattedName,
       vpa: clean.includes("@") ? clean : `${namePart.toLowerCase()}@upi`,
-      userCode: clean.toUpperCase().startsWith("SPLIT-") ? clean.toUpperCase() : `SPLIT-${namePart.toUpperCase().slice(0, 4)}-${Math.floor(100 + Math.random() * 900)}`,
+      userCode: searchUsername,
       amount: 0,
       tablesCount: 0,
       avatarBg: "bg-emerald-900 text-white",
@@ -145,13 +248,21 @@ export function FriendsLedgerPage() {
     setShowAddModal(false);
     setNewFriendInput("");
     toast.success(`Sent friend request to ${clean}!`, {
-      description: `Auto-linked ${newFriend.name} (${newFriend.vpa}) to your table directory.`,
+      description: `Linked ${newFriend.name} (${newFriend.userCode}) to your friends directory.`,
     });
   };
 
-  const handleAcceptRequest = (req: FriendRequest) => {
+  const handleAcceptRequest = async (req: FriendRequest) => {
+    if (user) {
+      try {
+        await supabase.from("friendships").update({ status: "accepted" }).eq("id", req.id);
+        fetchFriendships();
+      } catch (err) {
+        console.error("Accept request error:", err);
+      }
+    }
     const newFriend: FriendEntry = {
-      id: `f-${Date.now()}`,
+      id: req.id || `f-${Date.now()}`,
       name: req.name,
       vpa: req.vpa,
       userCode: req.userCode,
@@ -165,7 +276,15 @@ export function FriendsLedgerPage() {
     toast.success(`Accepted friend request from ${req.name}!`);
   };
 
-  const handleDeclineRequest = (reqId: string) => {
+  const handleDeclineRequest = async (reqId: string) => {
+    if (user) {
+      try {
+        await supabase.from("friendships").delete().eq("id", reqId);
+        fetchFriendships();
+      } catch (err) {
+        console.error("Decline request error:", err);
+      }
+    }
     setRequests((prev) => prev.filter((r) => r.id !== reqId));
     toast.info("Declined friend request.");
   };
@@ -488,13 +607,13 @@ export function FriendsLedgerPage() {
             <form onSubmit={handleSendAddRequest} className="space-y-4">
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                  Friend UPI ID or User Handle Code
+                  Unique @Username or Exact Email
                 </label>
                 <input
                   type="text"
                   value={newFriendInput}
                   onChange={(e) => setNewFriendInput(e.target.value)}
-                  placeholder="e.g. rahul@okhdfcbank or SPLIT-RAHU-882"
+                  placeholder="e.g. @adilroshan or adil@example.com"
                   className="w-full rounded-2xl border border-slate-200/70 bg-slate-100/90 px-4 py-2.5 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-lime-400"
                   autoFocus
                 />

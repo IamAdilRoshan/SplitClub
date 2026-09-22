@@ -19,10 +19,11 @@ import { supabase } from "@/lib/supabase";
 import { AvatarCropModal } from "./avatar-crop-modal";
 
 export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
-  const { user, profile: authProfile, fetchProfile, uploadAvatarBlob, signOut } = useAuth();
+  const { user, profile: authProfile, fetchProfile, uploadAvatarBlob, signOut, loading, signInWithGoogle } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [displayName, setDisplayName] = useState(authProfile?.displayName || "");
+  const [username, setUsername] = useState(authProfile?.username || "");
   const [upiId, setUpiId] = useState(authProfile?.upiId || "");
   const [avatarUrl, setAvatarUrl] = useState(authProfile?.avatarUrl || "");
   const [defaultTipPercent, setDefaultTipPercent] = useState<number>(
@@ -45,6 +46,7 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
   useEffect(() => {
     if (authProfile) {
       setDisplayName(authProfile.displayName || "");
+      setUsername(authProfile.username || (authProfile.email ? `@${authProfile.email.split("@")[0]}` : "@user"));
       setUpiId(authProfile.upiId || "");
       setAvatarUrl(authProfile.avatarUrl || "");
       setDefaultTipPercent(authProfile.defaultTipPercent ?? 0);
@@ -130,15 +132,19 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
       }
 
       const budgetNum = Number(monthlyCap) || 6000;
+      const cleanUsername = username.trim().startsWith("@") ? username.trim() : `@${username.trim()}`;
 
       const res = await upsertProfileRow(targetUser.id, {
-        displayName: displayName.trim(),
-        avatarUrl: avatarUrl,
-        upiId: upiId.trim(),
-        monthlyCap: budgetNum,
-        defaultSplitMode: defaultSplitMode,
-        defaultTipPercent: defaultTipPercent,
-        roundingEnabled: roundingEnabled,
+        username: cleanUsername,
+        display_name: displayName.trim(),
+        full_name: displayName.trim(),
+        avatar_url: avatarUrl,
+        upi_id: upiId.trim(),
+        upi_vpa: upiId.trim(),
+        monthly_budget: budgetNum,
+        split_preference: defaultSplitMode,
+        default_tip_percent: defaultTipPercent,
+        rounding_enabled: roundingEnabled,
       });
 
       if (res.error) {
@@ -158,6 +164,36 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
       setIsSaving(false);
     }
   };
+
+  if (loading) {
+    return (
+      <div className="space-y-4 p-4 animate-pulse">
+        <div className="mx-auto h-24 w-24 rounded-full bg-slate-200" />
+        <div className="h-10 w-full rounded-2xl bg-slate-200" />
+        <div className="h-10 w-full rounded-2xl bg-slate-200" />
+        <div className="h-12 w-full rounded-2xl bg-slate-200" />
+      </div>
+    );
+  }
+
+  if (!user && !authProfile) {
+    return (
+      <div className="p-6 text-center space-y-4 rounded-3xl bg-white/90 border border-slate-200/80 shadow-xs">
+        <div className="mx-auto h-14 w-14 rounded-full bg-lime-100 flex items-center justify-center text-lime-700">
+          <User className="h-7 w-7" />
+        </div>
+        <h3 className="text-sm font-bold text-slate-900">Sign In to Sync Profile</h3>
+        <p className="text-xs text-slate-500">Sign in with Google to manage cross-device preferences &amp; UPI settings.</p>
+        <button
+          type="button"
+          onClick={() => signInWithGoogle()}
+          className="w-full rounded-2xl bg-slate-900 py-3 text-xs font-bold text-white hover:bg-slate-800 transition"
+        >
+          Sign In with Google
+        </button>
+      </div>
+    );
+  }
 
   const email = user?.email || authProfile?.email || "Guest Session";
   const googleAvatar = user?.user_metadata?.["avatar_url"];
@@ -221,8 +257,6 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
           </button>
         </div>
 
-
-
         {/* Clean Avatar Action Pills */}
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
           <button
@@ -277,6 +311,22 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
             placeholder="Rahul Sharma"
             className="input-base text-sm font-medium"
           />
+        </div>
+
+        {/* Unique @username Handle Input */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-zinc-400 block font-mono">
+            Unique Username Handle
+          </label>
+          <input
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder="@adilroshan"
+            className="input-base text-sm font-mono text-[#CCFF00]"
+          />
+          <p className="text-[11px] text-zinc-400 leading-normal">
+            Friends search for you using your unique @username handle or exact email.
+          </p>
         </div>
 
         {/* Saved Payee UPI VPA Card */}

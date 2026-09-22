@@ -310,9 +310,9 @@ export function SpendStatisticsPage({ onBack }: SpendStatisticsPageProps) {
                 className="transition-all duration-300"
               >
                 <rect
-                  x="-38"
+                  x="-62"
                   y="-12"
-                  width="76"
+                  width="124"
                   height="24"
                   rx="12"
                   fill="#0F172A"
@@ -322,12 +322,12 @@ export function SpendStatisticsPage({ onBack }: SpendStatisticsPageProps) {
                   x="0"
                   y="3"
                   textAnchor="middle"
-                  fill="white"
-                  fontSize="11"
-                  fontWeight="700"
+                  fill="#A3E635"
+                  fontSize="10"
+                  fontWeight="800"
                   fontFamily="sans-serif"
                 >
-                  ₹{activeMonthData.amount.toFixed(2)}
+                  Peak Burn: ₹{activeMonthData.amount.toFixed(2)}
                 </text>
               </g>
             </svg>

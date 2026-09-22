@@ -6,6 +6,7 @@ import { getProfile, saveProfile as saveLocalProfile } from "@/lib/splitclub";
 export type UserProfile = {
   id: string;
   email: string;
+  username?: string;
   displayName: string;
   avatarUrl?: string | undefined;
   upiId?: string | undefined;
@@ -32,9 +33,11 @@ type AuthContextType = {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export type ProfileUpsertPayload = {
+  username?: string;
   display_name?: string;
   full_name?: string;
   avatar_url?: string;
+  upi_id?: string;
   upi_vpa?: string;
   monthly_budget?: number;
   split_preference?: string;
@@ -59,25 +62,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .from("profiles")
         .select("*")
         .eq("id", userId)
-        .maybeSingle();
+        .single();
 
-      if (error) {
+      if (error && error.code !== "PGRST116") {
         console.error("Profile fetch error:", error);
-        return;
       }
 
-      if (data) {
-        const userMeta = (user?.user_metadata || {}) as Record<string, string | undefined>;
-        const metaName =
-          userMeta["full_name"] || userMeta["name"] || user?.email?.split("@")[0] || "";
-        const metaAvatar = userMeta["avatar_url"] || "";
+      const userMeta = (user?.user_metadata || {}) as Record<string, string | undefined>;
+      const metaName =
+        userMeta["full_name"] || userMeta["name"] || user?.email?.split("@")[0] || "";
+      const metaAvatar = userMeta["avatar_url"] || "";
 
+      if (data) {
         const fetchedProfile: UserProfile = {
           id: data.id || userId,
           email: user?.email || data.email || "",
+          username: data.username || (user?.email ? `@${user.email.split("@")[0]}` : "@user"),
           displayName: data.display_name || data.full_name || metaName || "User",
           avatarUrl: data.avatar_url || metaAvatar || "",
-          upiId: data.upi_vpa || data.upi_id || "",
+          upiId: data.upi_id || data.upi_vpa || "",
           monthlyCap: data.monthly_budget
             ? Number(data.monthly_budget)
             : data.monthly_cap
@@ -92,6 +95,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
 
         setProfile(fetchedProfile);
+      } else {
+        // Fallback default profile if row doesn't exist yet
+        const defaultProfile: UserProfile = {
+          id: userId,
+          email: user?.email || "",
+          username: user?.email ? `@${user.email.split("@")[0]}` : "@user",
+          displayName: metaName || "User",
+          avatarUrl: metaAvatar || "",
+          upiId: "",
+          monthlyCap: 6000,
+          defaultTipPercent: 0,
+          roundingEnabled: true,
+          defaultSplitMode: "itemized",
+        };
+        setProfile(defaultProfile);
       }
     } catch (err) {
       console.error("Profile fetch exception:", err);
