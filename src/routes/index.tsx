@@ -335,7 +335,7 @@ function Home() {
     return true;
   });
 
-  if (activeTab === "home") {
+  if (["home", "rooms", "friends", "vault", "analytics", "stats"].includes(activeTab)) {
     return (
       <main className="min-h-screen w-full bg-[#F8F9FA]">
         <SplitClubDashboard
@@ -344,6 +344,7 @@ function Home() {
           onOpenScan={() => setScanModalOpen(true)}
           onOpenCreate={() => navigate({ to: "/create" })}
           onOpenJoin={() => setJoinOpen(true)}
+          initialTab={activeTab as any}
         />
         {joinOpen && <JoinSheet onClose={() => setJoinOpen(false)} />}
         <SettingsModal isOpen={settingsOpen} onClose={handleCloseProfile} />

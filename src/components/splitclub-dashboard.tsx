@@ -42,6 +42,7 @@ export interface SplitClubDashboardProps {
   onOpenScan?: () => void;
   onOpenCreate?: () => void;
   onOpenJoin?: () => void;
+  initialTab?: TabState;
 }
 
 export type TabState = "home" | "rooms" | "friends" | "vault" | "analytics" | "stats";
@@ -53,6 +54,7 @@ export function SplitClubDashboard({
   onOpenScan,
   onOpenCreate,
   onOpenJoin,
+  initialTab = "home",
 }: SplitClubDashboardProps) {
   const navigate = useNavigate();
   const billScanInputRef = React.useRef<HTMLInputElement>(null);
@@ -60,8 +62,12 @@ export function SplitClubDashboard({
   const [savedBills, setSavedBills] = useState<Bill[]>([]);
 
   // Navigation & Modal Architecture
-  const [activeTab, setActiveTab] = useState<TabState>("home");
+  const [activeTab, setActiveTab] = useState<TabState>(initialTab);
   const [modalState, setModalState] = useState<ModalState>(null);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   useEffect(() => {
     setSavedBills(listBills());
@@ -306,8 +312,22 @@ export function SplitClubDashboard({
                         {/* 1. Header & Metrics */}
                         <div className="flex items-start justify-between">
                           <div>
-                            <div className="text-3xl font-black tracking-tight text-slate-900">
-                              ₹{spentAmount.toLocaleString()}
+                            <div className="flex items-center gap-2">
+                              <span className="text-3xl font-black tracking-tight text-slate-900">
+                                ₹{spentAmount.toLocaleString()}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveTab("vault");
+                                }}
+                                className="rounded-full bg-lime-100 border border-lime-300/80 px-2 py-0.5 text-[10px] font-extrabold text-slate-900 hover:bg-lime-200 active:scale-95 transition-all flex items-center gap-1 shadow-xs"
+                                title="Open Full Spend Statistics"
+                              >
+                                <span>Stats</span>
+                                <ArrowRight className="h-3 w-3 stroke-[3]" />
+                              </button>
                             </div>
                             <div className="text-xs font-semibold text-slate-400 mt-0.5">
                               Monthly Budget Pace
@@ -322,7 +342,14 @@ export function SplitClubDashboard({
                         </div>
 
                         {/* 2. SVG Arc Gauge Layout */}
-                        <div className="relative flex flex-col items-center justify-center my-1">
+                        <div
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveTab("vault");
+                          }}
+                          className="relative flex flex-col items-center justify-center my-1 cursor-pointer group/gauge"
+                          title="Click to open Finance Tracker & Statistics"
+                        >
                           <svg viewBox="0 0 200 115" className="w-full max-w-[240px] overflow-visible">
                             <defs>
                               <linearGradient id="electricLimeArc" x1="0%" y1="0%" x2="100%" y2="0%">
