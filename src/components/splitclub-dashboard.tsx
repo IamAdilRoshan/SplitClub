@@ -34,6 +34,7 @@ import { listBills, inr, guestTotals, type Bill } from "@/lib/splitclub";
 import { toast } from "sonner";
 
 import { SpendStatisticsPage } from "@/components/spend-statistics-page";
+import { FriendsLedgerPage } from "@/components/friends-ledger-page";
 
 export interface SplitClubDashboardProps {
   userName?: string;
@@ -694,97 +695,11 @@ export function SplitClubDashboard({
         )}
 
         {/* =========================================================
-            VIEW 3: FRIENDS TAB SCREEN
+            VIEW 3: FRIENDS & SETTLEMENT HUB SCREEN
             ========================================================= */}
         {activeTab === "friends" && (
-          <div className="space-y-5 animate-in fade-in duration-200">
-            <header className="flex items-center justify-between">
-              <div>
-                <h1 className="text-xl font-bold font-display text-slate-900">Friends Ledger</h1>
-                <p className="text-xs text-slate-400">Direct peer clearances &amp; UPI handles</p>
-              </div>
-            </header>
-
-            {/* Summary Pills */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-2xl border border-emerald-200/60 bg-emerald-50/70 p-3.5 text-center">
-                <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">TO COLLECT</span>
-                <span className="text-lg font-extrabold text-emerald-700 font-mono">+₹1,420</span>
-              </div>
-              <div className="rounded-2xl border border-rose-200/60 bg-rose-50/70 p-3.5 text-center">
-                <span className="text-[10px] font-bold text-rose-600 uppercase tracking-wider block">TO PAY</span>
-                <span className="text-lg font-extrabold text-rose-700 font-mono">-₹340</span>
-              </div>
-            </div>
-
-            {/* Friend Cards List */}
-            <div className="space-y-3">
-              <div className="rounded-3xl border border-white/90 bg-white/85 p-4 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center">
-                    RS
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-sm">Rohan Sharma</h3>
-                    <p className="text-[11px] font-mono text-slate-400">rohan@okhdfc</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-bold text-emerald-600 font-mono">+₹850</span>
-                  <button
-                    type="button"
-                    onClick={() => toast.success("Reminded Rohan Sharma via WhatsApp")}
-                    className="rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200 transition"
-                  >
-                    Remind
-                  </button>
-                </div>
-              </div>
-
-              <div className="rounded-3xl border border-white/90 bg-white/85 p-4 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center">
-                    PP
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-sm">Priya Patel</h3>
-                    <p className="text-[11px] font-mono text-slate-400">priya@upi</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-bold text-emerald-600 font-mono">+₹570</span>
-                  <button
-                    type="button"
-                    onClick={() => toast.success("Reminded Priya Patel via WhatsApp")}
-                    className="rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200 transition"
-                  >
-                    Remind
-                  </button>
-                </div>
-              </div>
-
-              <div className="rounded-3xl border border-white/90 bg-white/85 p-4 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center">
-                    VS
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-sm">Vikram Singh</h3>
-                    <p className="text-[11px] font-mono text-slate-400">vikram@paytm</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-bold text-rose-500 font-mono">-₹340</span>
-                  <button
-                    type="button"
-                    onClick={() => toast.info("Opening UPI App to pay Vikram Singh ₹340")}
-                    className="rounded-xl bg-gradient-to-r from-[#A3E635] to-[#84CC16] px-3 py-1.5 text-xs font-bold text-slate-950 shadow-sm hover:brightness-105 transition"
-                  >
-                    Pay UPI
-                  </button>
-                </div>
-              </div>
-            </div>
+          <div className="animate-in fade-in duration-200">
+            <FriendsLedgerPage />
           </div>
         )}
 
