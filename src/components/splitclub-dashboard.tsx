@@ -10,9 +10,21 @@ import {
   Coffee,
   Car,
   UtensilsCrossed,
+  Utensils,
   ArrowRight,
   X,
   Receipt,
+  QrCode,
+  TrendingUp,
+  PieChart,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Download,
+  CheckCircle2,
+  Sliders,
+  ShieldCheck,
+  Check,
+  Share2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -24,6 +36,9 @@ export interface SplitClubDashboardProps {
   onOpenJoin?: () => void;
 }
 
+export type TabState = "home" | "rooms" | "friends" | "vault";
+export type ModalState = null | "quickLog" | "joinRoom" | "profile" | "ledgerSheet";
+
 export function SplitClubDashboard({
   userName = "Adil Roshan",
   cycleDaysLeft = 9,
@@ -31,324 +46,888 @@ export function SplitClubDashboard({
   onOpenCreate,
   onOpenJoin,
 }: SplitClubDashboardProps) {
-  const [activeCard, setActiveCard] = useState<0 | 1>(0);
+  // Navigation & Modal Architecture
+  const [activeTab, setActiveTab] = useState<TabState>("home");
+  const [modalState, setModalState] = useState<ModalState>(null);
+  
+  // Component Interactive States
+  const [activeHeroCard, setActiveHeroCard] = useState<0 | 1>(0); // 0: Budget Pace, 1: Net Position
   const [selectedHub, setSelectedHub] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
-  const [activeNavTab, setActiveNavTab] = useState<string>("home");
+  
+  // Profile & Settings Form State
+  const [profileName, setProfileName] = useState<string>(userName);
+  const [upiId, setUpiId] = useState<string>("name@oksbi");
+  const [monthlyCap, setMonthlyCap] = useState<number>(6000);
+  const [spentAmount, setSpentAmount] = useState<number>(2000);
+
+  // Quick Log Form State
+  const [quickAmount, setQuickAmount] = useState<string>("");
+  const [quickNote, setQuickNote] = useState<string>("");
+
+  // Room Join State
+  const [roomCodeInput, setRoomCodeInput] = useState<string>("");
+  const [roomCodeError, setRoomCodeError] = useState<string>("");
+
+  const budgetPercentage = Math.min(100, Math.round((spentAmount / monthlyCap) * 100));
+
+  // Quick spend logging handler
+  const handleQuickSpend = (title: string, amount: number) => {
+    setSpentAmount((prev) => prev + amount);
+    toast.success(`Logged ${title} (₹${amount})`, {
+      description: `Updated total monthly spend to ₹${(spentAmount + amount).toLocaleString()}`,
+    });
+  };
+
+  const handleCustomQuickLog = (e: React.FormEvent) => {
+    e.preventDefault();
+    const num = Number(quickAmount);
+    if (!num || num <= 0) {
+      toast.error("Please enter a valid amount.");
+      return;
+    }
+    handleQuickSpend(quickNote.trim() || "Quick Spend", num);
+    setQuickAmount("");
+    setQuickNote("");
+    setModalState(null);
+  };
+
+  const handleJoinRoomSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = roomCodeInput.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(clean)) {
+      setRoomCodeError("Room code must be 6 characters.");
+      return;
+    }
+    setModalState(null);
+    setRoomCodeInput("");
+    setRoomCodeError("");
+    toast.success(`Joined room #${clean}! Loading bill...`);
+  };
 
   return (
-    <div className="relative mx-auto flex min-h-screen w-full max-w-md flex-col justify-between overflow-x-hidden bg-[#F6F8F9] px-5 pt-12 pb-24 font-sans text-slate-900 antialiased selection:bg-lime-200">
+    <div className="relative mx-auto flex min-h-screen w-full max-w-md flex-col justify-between overflow-x-hidden bg-[#F6F8F9] px-5 pt-10 pb-28 font-sans text-slate-900 antialiased selection:bg-lime-200">
       
-      {/* 1. True Diffuse Ambient Background Glows */}
-      <div className="pointer-events-none absolute -top-16 -left-16 h-80 w-80 rounded-full bg-[#D9F99D]/40 blur-[80px]" />
-      <div className="pointer-events-none absolute top-36 -right-20 h-80 w-80 rounded-full bg-[#E0E7FF]/50 blur-[90px]" />
-      <div className="pointer-events-none absolute bottom-20 left-4 h-72 w-72 rounded-full bg-[#E0F2FE]/45 blur-[80px]" />
+      {/* -------------------------------------------------------------
+          GLOBAL AMBIENT CANVAS AURAS
+          ------------------------------------------------------------- */}
+      <div className="pointer-events-none absolute -top-16 -left-16 h-80 w-80 rounded-full bg-[#D9F99D]/40 blur-[80px] z-0" />
+      <div className="pointer-events-none absolute top-36 -right-20 h-80 w-80 rounded-full bg-[#E0E7FF]/50 blur-[90px] z-0" />
+      <div className="pointer-events-none absolute bottom-20 left-4 h-72 w-72 rounded-full bg-[#E0F2FE]/45 blur-[80px] z-0" />
 
-      {/* 2. Top Header Bar */}
-      <header className="relative z-10 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0F172A] text-sm font-bold text-white shadow-sm ring-2 ring-white">
-            {userName.charAt(0)}
+      {/* -------------------------------------------------------------
+          HEADER & SCREEN VIEW ROUTER
+          ------------------------------------------------------------- */}
+      <div className="relative z-10 space-y-6">
+
+        {/* =========================================================
+            VIEW 1: HOME TAB SCREEN
+            ========================================================= */}
+        {activeTab === "home" && (
+          <div className="space-y-6 animate-in fade-in duration-200">
+            {/* Header Bar */}
+            <header className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                {/* Slate Avatar Circle with onClick opening Profile Modal */}
+                <button
+                  type="button"
+                  onClick={() => setModalState("profile")}
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0F172A] text-sm font-bold text-white shadow-sm ring-2 ring-white hover:scale-105 active:scale-95 transition-transform"
+                  aria-label="Open Profile Settings"
+                >
+                  {profileName.charAt(0)}
+                </button>
+                <div>
+                  <h1 className="text-sm font-bold tracking-tight text-slate-900">
+                    Hey {profileName}
+                  </h1>
+                  <p className="text-xs text-slate-400">Cycle: {cycleDaysLeft} days left.</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModalState("joinRoom")}
+                  className="flex items-center gap-1.5 rounded-full border border-white/80 bg-white/70 px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_2px_8px_rgba(0,0,0,0.02)] backdrop-blur-md active:scale-95 transition-transform"
+                >
+                  <Camera className="h-3.5 w-3.5 text-slate-700" />
+                  <span>Scan</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen((prev) => !prev)}
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/80 bg-white/70 text-slate-700 shadow-[0_2px_8px_rgba(0,0,0,0.02)] backdrop-blur-md active:scale-95 transition-transform"
+                  aria-label="Search"
+                >
+                  <Search className="h-4 w-4" />
+                </button>
+              </div>
+            </header>
+
+            {/* Search Overlay */}
+            {searchOpen && (
+              <div className="relative animate-in fade-in slide-in-from-top-2 duration-200">
+                <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search dining rooms, friends, or bills..."
+                  className="w-full rounded-2xl border border-slate-200/70 bg-white/90 backdrop-blur-xl pl-10 pr-4 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 shadow-sm outline-none focus:ring-2 focus:ring-lime-400"
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(false)}
+                  className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+
+            {/* Swipable Hero Card (NO MASCOT) */}
+            <div
+              className="relative cursor-pointer select-none"
+              onClick={() => setActiveHeroCard((prev) => (prev === 0 ? 1 : 0))}
+            >
+              <div className="relative rounded-[32px] p-[1.5px] bg-gradient-to-r from-[#D9F99D] via-[#EEF2FF] to-[#DDD6FE] shadow-[0_16px_36px_-10px_rgba(163,230,53,0.22)]">
+                <div className="relative overflow-hidden rounded-[30.5px] bg-white/85 p-6 backdrop-blur-2xl">
+                  
+                  {/* Internal ambient bleeds */}
+                  <div className="pointer-events-none absolute -top-10 -left-10 h-32 w-32 rounded-full bg-lime-300/30 blur-2xl" />
+                  <div className="pointer-events-none absolute -bottom-10 -right-10 h-32 w-32 rounded-full bg-indigo-200/30 blur-2xl" />
+
+                  <div className="relative z-10">
+                    {activeHeroCard === 0 ? (
+                      <div className="animate-in fade-in slide-in-from-right-4 duration-300">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold tracking-wider uppercase text-slate-400">
+                            Monthly Budget Pace
+                          </span>
+                          <span className="rounded-full bg-slate-100/90 border border-slate-200/50 px-2.5 py-0.5 text-xs font-bold text-slate-700">
+                            {budgetPercentage}%
+                          </span>
+                        </div>
+
+                        <div className="mt-3 flex items-baseline gap-1.5 text-3xl font-black tracking-tight text-slate-900">
+                          <span>₹{spentAmount.toLocaleString()}</span>
+                          <span className="text-sm font-medium text-slate-400">
+                            / ₹{monthlyCap.toLocaleString()} spent
+                          </span>
+                        </div>
+
+                        {/* Lime Gradient Progress Bar */}
+                        <div className="relative mt-5 h-2.5 w-full rounded-full bg-slate-100">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-[#A3E635] to-[#84CC16] shadow-[0_2px_8px_rgba(163,230,53,0.5)] transition-all duration-500"
+                            style={{ width: `${budgetPercentage}%` }}
+                          />
+                          <div
+                            className="absolute top-1/2 -mt-2 h-4 w-4 -ml-2 rounded-full border-2 border-white bg-slate-950 shadow-md transition-all duration-500"
+                            style={{ left: `${budgetPercentage}%` }}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="animate-in fade-in slide-in-from-left-4 duration-300">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold tracking-wider uppercase text-slate-400">
+                            Social Net Position
+                          </span>
+                          <span className="rounded-full bg-emerald-50 border border-emerald-200/50 px-2.5 py-0.5 text-xs font-bold text-emerald-600">
+                            Positive
+                          </span>
+                        </div>
+
+                        <div className="mt-3 text-3xl font-black tracking-tight text-slate-900">
+                          Owed: <span className="text-emerald-600">+₹1,420</span>
+                        </div>
+                        <p className="mt-2 text-xs font-semibold text-slate-400">
+                          vs Owe: <span className="text-rose-500 font-bold">-₹340</span>
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Carousel Indicators */}
+              <div className="mt-3 flex justify-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveHeroCard(0);
+                  }}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    activeHeroCard === 0 ? "w-6 bg-slate-800" : "w-1.5 bg-slate-300"
+                  }`}
+                  aria-label="Budget Pace"
+                />
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveHeroCard(1);
+                  }}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    activeHeroCard === 1 ? "w-6 bg-slate-800" : "w-1.5 bg-slate-300"
+                  }`}
+                  aria-label="Social Net"
+                />
+              </div>
+            </div>
+
+            {/* Recent Spends Horizontal Track */}
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+                <span>RECENT SPENDS</span>
+                <button
+                  type="button"
+                  onClick={() => setModalState("quickLog")}
+                  className="text-[11px] font-semibold text-slate-400 hover:text-slate-600 flex items-center gap-0.5"
+                >
+                  Tap to Log <ArrowRight className="h-3 w-3 ml-0.5" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar">
+                {[
+                  { label: "Chai", amount: "₹20", icon: Coffee, bg: "bg-amber-100/70", color: "text-amber-800" },
+                  { label: "Auto", amount: "₹40", icon: Car, bg: "bg-sky-100/70", color: "text-sky-800" },
+                  { label: "Snacks", amount: "₹60", icon: UtensilsCrossed, bg: "bg-orange-100/70", color: "text-orange-800" },
+                ].map((spend, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => handleQuickSpend(spend.label, Number(spend.amount.replace(/[^0-9]/g, "")))}
+                    className="flex min-w-[108px] flex-1 items-center gap-2.5 rounded-2xl border border-white/90 bg-white/75 p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.02)] backdrop-blur-md active:scale-95 transition-transform text-left"
+                  >
+                    <div className={`flex h-8 w-8 items-center justify-center rounded-xl ${spend.bg} ${spend.color}`}>
+                      <spend.icon className="h-4 w-4 stroke-[2.2]" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">{spend.label}</p>
+                      <p className="text-[11px] font-medium text-slate-400">({spend.amount})</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* 2x2 Folder Hubs Grid */}
+            <section className="relative space-y-3">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+                <span>YOUR HUBS</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3.5">
+                {/* Hub 1: Solo Street */}
+                <div
+                  onClick={() => setSelectedHub(selectedHub === "solo" ? null : "solo")}
+                  className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-b from-[#ECFCCB]/50 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-lg active:scale-95 transition-transform"
+                >
+                  <div className="h-1.5 w-10 rounded-full bg-[#A3E635] mb-3" />
+                  <h3 className="text-sm font-bold text-slate-900 leading-tight">Solo</h3>
+                  <p className="text-xs font-medium text-slate-400">Street</p>
+                </div>
+
+                {/* Hub 2: Active Rooms */}
+                <div
+                  onClick={() => setActiveTab("rooms")}
+                  className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-b from-[#FFE4E6]/50 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-lg active:scale-95 transition-transform"
+                >
+                  <div className="h-1.5 w-10 rounded-full bg-[#FB7185] mb-3" />
+                  <h3 className="text-sm font-bold text-slate-900 leading-tight">Active</h3>
+                  <p className="text-xs font-medium text-slate-400">Rooms</p>
+                </div>
+
+                {/* Hub 3: Settled Archives */}
+                <div
+                  onClick={() => setSelectedHub(selectedHub === "settled" ? null : "settled")}
+                  className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-b from-[#E0F2FE]/50 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-lg active:scale-95 transition-transform"
+                >
+                  <div className="h-1.5 w-10 rounded-full bg-[#38BDF8] mb-3" />
+                  <h3 className="text-sm font-bold text-slate-900 leading-tight">Settled</h3>
+                  <p className="text-xs font-medium text-slate-400">Archives</p>
+                </div>
+
+                {/* Hub 4: Vault History */}
+                <div
+                  onClick={() => setActiveTab("vault")}
+                  className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-b from-[#F1F5F9]/80 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-lg active:scale-95 transition-transform"
+                >
+                  <div className="h-1.5 w-10 rounded-full bg-[#94A3B8] mb-3" />
+                  <h3 className="text-sm font-bold text-slate-900 leading-tight">Vault</h3>
+                  <p className="text-xs font-medium text-slate-400">History</p>
+                </div>
+              </div>
+
+              {/* Floating Ledger Popover */}
+              {selectedHub && (
+                <div className="mt-3.5 rounded-2xl border border-white/90 bg-white/85 p-3.5 shadow-[0_12px_30px_rgba(0,0,0,0.04)] backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-200">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-700 pb-2 border-b border-slate-100">
+                    <span className="capitalize">{selectedHub} Ledger</span>
+                    <button type="button" onClick={() => setSelectedHub(null)} className="text-slate-400 hover:text-slate-600">
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="mt-2.5 space-y-2 text-xs">
+                    <div className="flex justify-between items-center text-slate-700">
+                      <span className="flex items-center gap-2"><Car className="h-3.5 w-3.5 text-slate-400" /> Auto Ride</span>
+                      <span className="font-semibold text-slate-900">₹40</span>
+                    </div>
+                    <div className="flex justify-between items-center text-slate-700">
+                      <span className="flex items-center gap-2"><Coffee className="h-3.5 w-3.5 text-slate-400" /> Snacks</span>
+                      <span className="font-semibold text-slate-900">₹110</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
           </div>
-          <div>
-            <h1 className="text-sm font-bold tracking-tight text-slate-900">Hey {userName}</h1>
-            <p className="text-xs text-slate-400">Cycle: {cycleDaysLeft} days left.</p>
+        )}
+
+        {/* =========================================================
+            VIEW 2: ROOMS TAB SCREEN
+            ========================================================= */}
+        {activeTab === "rooms" && (
+          <div className="space-y-5 animate-in fade-in duration-200">
+            <header className="flex items-center justify-between">
+              <div>
+                <h1 className="text-xl font-bold font-display text-slate-900">Split Rooms</h1>
+                <p className="text-xs text-slate-400">Active table bills and shared groups</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => (onOpenCreate ? onOpenCreate() : toast.info("Create room"))}
+                className="rounded-full bg-gradient-to-r from-[#A3E635] to-[#84CC16] px-3.5 py-2 text-xs font-bold text-slate-950 shadow-[0_6px_20px_rgba(163,230,53,0.35)] hover:brightness-105 active:scale-95 transition"
+              >
+                + Create Room
+              </button>
+            </header>
+
+            {/* Active Rooms Cards */}
+            <div className="space-y-3">
+              <div className="rounded-3xl border border-white/90 bg-white/85 p-5 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="h-11 w-11 rounded-2xl bg-amber-100/70 border border-amber-200/60 flex items-center justify-center text-lg">
+                    🍕
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-sm">Pizza Party</h3>
+                    <p className="text-xs text-slate-400 font-mono">Room #EMP789 · 4 Members</p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="text-xs font-bold text-emerald-600 block">+₹420</span>
+                  <span className="text-[10px] font-semibold text-slate-400 uppercase">YOU GET BACK</span>
+                </div>
+              </div>
+
+              <div className="rounded-3xl border border-white/90 bg-white/85 p-5 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="h-11 w-11 rounded-2xl bg-sky-100/70 border border-sky-200/60 flex items-center justify-center text-lg">
+                    🚕
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-sm">Weekend Trip Cab</h3>
+                    <p className="text-xs text-slate-400 font-mono">Room #TRP421 · 3 Members</p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="text-xs font-bold text-rose-500 block">-₹340</span>
+                  <span className="text-[10px] font-semibold text-slate-400 uppercase">YOU OWE</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Room Actions */}
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => (onOpenCreate ? onOpenCreate() : toast.info("Create room"))}
+                className="flex-1 rounded-2xl bg-gradient-to-r from-[#A3E635] to-[#84CC16] py-3 text-xs font-bold text-slate-950 shadow-[0_6px_20px_rgba(163,230,53,0.35)] active:scale-95 transition"
+              >
+                + Create New Room
+              </button>
+              <button
+                type="button"
+                onClick={() => setModalState("joinRoom")}
+                className="flex-1 rounded-2xl border border-slate-200/80 bg-white/80 py-3 text-xs font-bold text-slate-700 shadow-sm hover:bg-white active:scale-95 transition"
+              >
+                Join with Code
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => (onOpenScan ? onOpenScan() : toast.info("Scan camera ready"))}
-            className="flex items-center gap-1.5 rounded-full border border-white/80 bg-white/70 px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_2px_8px_rgba(0,0,0,0.02)] backdrop-blur-md active:scale-95 transition-transform"
-          >
-            <Camera className="h-3.5 w-3.5 text-slate-700" />
-            <span>Scan</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSearchOpen((prev) => !prev)}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/80 bg-white/70 text-slate-700 shadow-[0_2px_8px_rgba(0,0,0,0.02)] backdrop-blur-md active:scale-95 transition-transform"
-            aria-label="Search"
-          >
-            <Search className="h-4 w-4" />
-          </button>
-        </div>
-      </header>
+        {/* =========================================================
+            VIEW 3: FRIENDS TAB SCREEN
+            ========================================================= */}
+        {activeTab === "friends" && (
+          <div className="space-y-5 animate-in fade-in duration-200">
+            <header className="flex items-center justify-between">
+              <div>
+                <h1 className="text-xl font-bold font-display text-slate-900">Friends Ledger</h1>
+                <p className="text-xs text-slate-400">Direct peer clearances &amp; UPI handles</p>
+              </div>
+            </header>
 
-      {/* Search Bar Collapsible Overlay */}
-      {searchOpen && (
-        <div className="relative z-20 mt-3 animate-in fade-in slide-in-from-top-2 duration-200">
-          <div className="relative">
-            <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search dining rooms or friends…"
-              className="w-full rounded-2xl border border-slate-200/70 bg-white/90 backdrop-blur-xl pl-10 pr-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 shadow-sm outline-none focus:ring-2 focus:ring-lime-400"
-              autoFocus
-            />
+            {/* Summary Pills */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl border border-emerald-200/60 bg-emerald-50/70 p-3.5 text-center">
+                <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">TO COLLECT</span>
+                <span className="text-lg font-extrabold text-emerald-700 font-mono">+₹1,420</span>
+              </div>
+              <div className="rounded-2xl border border-rose-200/60 bg-rose-50/70 p-3.5 text-center">
+                <span className="text-[10px] font-bold text-rose-600 uppercase tracking-wider block">TO PAY</span>
+                <span className="text-lg font-extrabold text-rose-700 font-mono">-₹340</span>
+              </div>
+            </div>
+
+            {/* Friend Cards List */}
+            <div className="space-y-3">
+              <div className="rounded-3xl border border-white/90 bg-white/85 p-4 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center">
+                    RS
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-sm">Rohan Sharma</h3>
+                    <p className="text-[11px] font-mono text-slate-400">rohan@okhdfc</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-bold text-emerald-600 font-mono">+₹850</span>
+                  <button
+                    type="button"
+                    onClick={() => toast.success("Reminded Rohan Sharma via WhatsApp")}
+                    className="rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200 transition"
+                  >
+                    Remind
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-3xl border border-white/90 bg-white/85 p-4 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center">
+                    PP
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-sm">Priya Patel</h3>
+                    <p className="text-[11px] font-mono text-slate-400">priya@upi</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-bold text-emerald-600 font-mono">+₹570</span>
+                  <button
+                    type="button"
+                    onClick={() => toast.success("Reminded Priya Patel via WhatsApp")}
+                    className="rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200 transition"
+                  >
+                    Remind
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-3xl border border-white/90 bg-white/85 p-4 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center">
+                    VS
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-sm">Vikram Singh</h3>
+                    <p className="text-[11px] font-mono text-slate-400">vikram@paytm</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-bold text-rose-500 font-mono">-₹340</span>
+                  <button
+                    type="button"
+                    onClick={() => toast.info("Opening UPI App to pay Vikram Singh ₹340")}
+                    className="rounded-xl bg-gradient-to-r from-[#A3E635] to-[#84CC16] px-3 py-1.5 text-xs font-bold text-slate-950 shadow-sm hover:brightness-105 transition"
+                  >
+                    Pay UPI
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* =========================================================
+            VIEW 4: VAULT & FINANCIAL TRACKER TAB SCREEN
+            ========================================================= */}
+        {activeTab === "vault" && (
+          <div className="space-y-5 animate-in fade-in duration-200">
+            <header className="flex items-center justify-between">
+              <div>
+                <h1 className="text-xl font-bold font-display text-slate-900">Vault &amp; Analytics</h1>
+                <p className="text-xs text-slate-400">Monthly velocity &amp; category breakdown</p>
+              </div>
+              <span className="rounded-full border border-slate-200 bg-white/80 px-3 py-1 text-xs font-bold text-slate-700 shadow-xs">
+                September 2026
+              </span>
+            </header>
+
+            {/* Spending Velocity Card */}
+            <div className="rounded-3xl border border-white/90 bg-white/85 p-5 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                  <TrendingUp className="w-4 h-4 text-lime-600" />
+                  <span>Spending Velocity</span>
+                </div>
+                <span className="font-mono text-xs font-bold text-slate-900">
+                  ₹{spentAmount.toLocaleString()} / ₹{monthlyCap.toLocaleString()}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">AVG DAILY BURN</span>
+                  <span className="text-sm font-extrabold text-slate-900 font-mono">₹220/day</span>
+                </div>
+                <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">SAFE BUFFER</span>
+                  <span className="text-sm font-extrabold text-emerald-600 font-mono">₹180/day</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Category Breakdown Progress Meters */}
+            <div className="rounded-3xl border border-white/90 bg-white/85 p-5 shadow-[0_12px_36px_rgba(0,0,0,0.03)] backdrop-blur-xl space-y-3">
+              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                <PieChart className="w-4 h-4 text-sky-500" /> Category Breakdown
+              </h3>
+
+              <div className="space-y-3 text-xs pt-1">
+                <div>
+                  <div className="flex justify-between font-bold text-slate-800 mb-1">
+                    <span>Food &amp; Dining (45%)</span>
+                    <span className="font-mono">₹900</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                    <div className="h-full bg-lime-400 rounded-full w-[45%]" />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between font-bold text-slate-800 mb-1">
+                    <span>Commute &amp; Auto (25%)</span>
+                    <span className="font-mono font-bold">₹500</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                    <div className="h-full bg-sky-400 rounded-full w-[25%]" />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between font-bold text-slate-800 mb-1">
+                    <span>Shared Bills &amp; Utilities (30%)</span>
+                    <span className="font-mono font-bold">₹600</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                    <div className="h-full bg-indigo-400 rounded-full w-[30%]" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Export Transactions Button */}
             <button
               type="button"
-              onClick={() => setSearchOpen(false)}
-              className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+              onClick={() => toast.success("Exported September 2026 financial report (PDF/CSV)")}
+              className="w-full rounded-2xl border border-slate-200/80 bg-white/80 py-3 text-xs font-bold text-slate-700 shadow-sm hover:bg-white active:scale-95 transition flex items-center justify-center gap-2"
             >
-              <X className="h-4 w-4" />
+              <Download className="w-4 h-4" /> Export CSV / PDF Statement
+            </button>
+          </div>
+        )}
+
+      </div>
+
+      {/* -------------------------------------------------------------
+          UNIFIED DAYLIGHT MODALS & SHEETS
+          ------------------------------------------------------------- */}
+
+      {/* 1. JOIN ROOM MODAL */}
+      {modalState === "joinRoom" && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/30 backdrop-blur-md sm:items-center p-4">
+          <button type="button" className="absolute inset-0" aria-label="Close" onClick={() => setModalState(null)} />
+          <div className="relative w-full max-w-sm space-y-4 rounded-[32px] bg-white/95 backdrop-blur-2xl border border-white/90 p-6 text-slate-900 shadow-2xl animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="text-xl font-bold font-display text-slate-900">Join a Table Room</h2>
+              <button
+                type="button"
+                onClick={() => setModalState(null)}
+                className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleJoinRoomSubmit} className="space-y-4">
+              <input
+                value={roomCodeInput}
+                onChange={(e) => {
+                  setRoomCodeInput(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 6));
+                  setRoomCodeError("");
+                }}
+                autoCapitalize="characters"
+                placeholder="e.g. EMP789"
+                className="w-full rounded-2xl border border-slate-200/70 bg-slate-100/90 py-3.5 text-center text-2xl font-mono tracking-[0.3em] uppercase text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-lime-400 outline-none"
+              />
+              {roomCodeError && <p className="text-xs text-rose-500 font-semibold">{roomCodeError}</p>}
+              
+              <button
+                type="submit"
+                className="w-full rounded-2xl bg-gradient-to-r from-[#A3E635] to-[#84CC16] py-3.5 font-extrabold text-xs text-slate-950 shadow-[0_6px_20px_rgba(163,230,53,0.35)] hover:brightness-105 active:scale-98 transition"
+              >
+                Join Room
+              </button>
+            </form>
+
+            <button
+              type="button"
+              onClick={() => {
+                setModalState(null);
+                toast.info("Opening table QR scanner...");
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white/80 py-3 text-xs font-bold text-slate-700 shadow-sm hover:bg-white active:scale-98 transition"
+            >
+              <QrCode className="h-4 w-4 text-slate-600" /> Scan Table QR
             </button>
           </div>
         </div>
       )}
 
-      {/* 3. Hero Card with Radiant Gradient Border & Soft Mesh Inset */}
-      <div className="relative z-10 mt-6 cursor-pointer select-none" onClick={() => setActiveCard((prev) => (prev === 0 ? 1 : 0))}>
-        <div className="relative rounded-[32px] p-[1.5px] bg-gradient-to-r from-[#D9F99D] via-[#EEF2FF] to-[#DDD6FE] shadow-[0_16px_36px_-10px_rgba(163,230,53,0.22)]">
-          <div className="relative overflow-hidden rounded-[30.5px] bg-white/85 p-6 backdrop-blur-2xl">
-            
-            {/* Subtle internal bleeds */}
-            <div className="pointer-events-none absolute -top-10 -left-10 h-32 w-32 rounded-full bg-lime-300/30 blur-2xl" />
-            <div className="pointer-events-none absolute -bottom-10 -right-10 h-32 w-32 rounded-full bg-indigo-200/30 blur-2xl" />
-
-            <div className="relative z-10">
-              {activeCard === 0 ? (
-                <>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold tracking-wider uppercase text-slate-400">
-                      Monthly Budget Pace
-                    </span>
-                    <span className="rounded-full bg-slate-100/90 border border-slate-200/50 px-2.5 py-0.5 text-xs font-bold text-slate-700">
-                      33%
-                    </span>
-                  </div>
-
-                  <div className="mt-3 flex items-baseline gap-1.5 text-3xl font-black tracking-tight text-slate-900">
-                    <span>₹2,000</span>
-                    <span className="text-sm font-medium text-slate-400">/ ₹6,000 spent</span>
-                  </div>
-
-                  {/* Gradient Progress Bar */}
-                  <div className="relative mt-5 h-2.5 w-full rounded-full bg-slate-100">
-                    <div 
-                      className="h-full rounded-full bg-gradient-to-r from-[#A3E635] to-[#84CC16] shadow-[0_2px_8px_rgba(163,230,53,0.5)] transition-all duration-500" 
-                      style={{ width: '33%' }}
-                    />
-                    <div 
-                      className="absolute top-1/2 -mt-2 h-4 w-4 -ml-2 rounded-full border-2 border-white bg-slate-950 shadow-md transition-all duration-500"
-                      style={{ left: '33%' }}
-                    />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold tracking-wider uppercase text-slate-400">
-                      Social Net Position
-                    </span>
-                    <span className="rounded-full bg-emerald-50 border border-emerald-200/50 px-2.5 py-0.5 text-xs font-bold text-emerald-600">
-                      Positive
-                    </span>
-                  </div>
-
-                  <div className="mt-3 text-3xl font-black tracking-tight text-slate-900">
-                    Owed: <span className="text-emerald-600">+₹1,420</span>
-                  </div>
-                  <p className="mt-2 text-xs font-semibold text-slate-400">
-                    vs Owe: <span className="text-rose-500 font-bold">-₹340</span>
-                  </p>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Carousel indicator dots */}
-        <div className="mt-3 flex justify-center gap-1.5">
-          <button 
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setActiveCard(0);
-            }} 
-            className={`h-1.5 rounded-full transition-all duration-300 ${activeCard === 0 ? 'w-6 bg-slate-800' : 'w-1.5 bg-slate-300'}`} 
-            aria-label="Card A"
-          />
-          <button 
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setActiveCard(1);
-            }} 
-            className={`h-1.5 rounded-full transition-all duration-300 ${activeCard === 1 ? 'w-6 bg-slate-800' : 'w-1.5 bg-slate-300'}`} 
-            aria-label="Card B"
-          />
-        </div>
-      </div>
-
-      {/* 4. Recent Spends Horizontal Track */}
-      <section className="relative z-10 mt-6">
-        <div className="flex items-center justify-between text-xs font-bold text-slate-800 mb-2.5">
-          <span>RECENT SPENDS</span>
-          <button
-            type="button"
-            onClick={() => (onOpenCreate ? onOpenCreate() : toast.info("Log room"))}
-            className="text-[11px] font-semibold text-slate-400 hover:text-slate-600 flex items-center gap-0.5"
-          >
-            Tap to Log <ArrowRight className="h-3 w-3 ml-0.5" />
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar">
-          {[
-            { label: 'Chai', amount: '₹20', icon: Coffee, bg: 'bg-amber-100/70', color: 'text-amber-800' },
-            { label: 'Auto', amount: '₹40', icon: Car, bg: 'bg-sky-100/70', color: 'text-sky-800' },
-            { label: 'Snacks', amount: '₹60', icon: UtensilsCrossed, bg: 'bg-orange-100/70', color: 'text-orange-800' }
-          ].map((spend, i) => (
-            <button 
-              key={i}
-              type="button"
-              onClick={() => toast.success(`Logged ${spend.label} (${spend.amount})`)}
-              className="flex min-w-[108px] flex-1 items-center gap-2.5 rounded-2xl border border-white/90 bg-white/75 p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.02)] backdrop-blur-md active:scale-95 transition-transform text-left"
-            >
-              <div className={`flex h-8 w-8 items-center justify-center rounded-xl ${spend.bg} ${spend.color}`}>
-                <spend.icon className="h-4 w-4 stroke-[2.2]" />
+      {/* 2. PROFILE & SETTINGS MODAL */}
+      {modalState === "profile" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="relative w-full max-w-sm rounded-[32px] border border-white/90 bg-white/95 backdrop-blur-2xl p-6 text-slate-900 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <Sliders className="w-5 h-5 text-lime-600" />
+                <h2 className="text-lg font-bold font-display text-slate-900">Profile &amp; Settings</h2>
               </div>
-              <div>
-                <p className="text-xs font-bold text-slate-800">{spend.label}</p>
-                <p className="text-[11px] font-medium text-slate-400">({spend.amount})</p>
-              </div>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* 5. Clean 2x2 Folder Hubs Grid (Fixed Anatomy) */}
-      <section className="relative z-10 mt-6">
-        <div className="flex items-center justify-between text-xs font-bold text-slate-800 mb-3">
-          <span>YOUR HUBS</span>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3.5">
-          {/* Hub 1: Solo Street */}
-          <div 
-            onClick={() => setSelectedHub(selectedHub === 'solo' ? null : 'solo')}
-            className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-b from-[#ECFCCB]/50 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-lg active:scale-95 transition-transform"
-          >
-            <div className="h-1.5 w-10 rounded-full bg-[#A3E635] mb-3" />
-            <h3 className="text-sm font-bold text-slate-900 leading-tight">Solo</h3>
-            <p className="text-xs font-medium text-slate-400">Street</p>
-          </div>
-
-          {/* Hub 2: Active Rooms */}
-          <div 
-            onClick={() => setSelectedHub(selectedHub === 'rooms' ? null : 'rooms')}
-            className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-b from-[#FFE4E6]/50 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-lg active:scale-95 transition-transform"
-          >
-            <div className="h-1.5 w-10 rounded-full bg-[#FB7185] mb-3" />
-            <h3 className="text-sm font-bold text-slate-900 leading-tight">Active</h3>
-            <p className="text-xs font-medium text-slate-400">Rooms</p>
-          </div>
-
-          {/* Hub 3: Settled Archives */}
-          <div 
-            onClick={() => setSelectedHub(selectedHub === 'settled' ? null : 'settled')}
-            className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-b from-[#E0F2FE]/50 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-lg active:scale-95 transition-transform"
-          >
-            <div className="h-1.5 w-10 rounded-full bg-[#38BDF8] mb-3" />
-            <h3 className="text-sm font-bold text-slate-900 leading-tight">Settled</h3>
-            <p className="text-xs font-medium text-slate-400">Archives</p>
-          </div>
-
-          {/* Hub 4: Vault History */}
-          <div 
-            onClick={() => setSelectedHub(selectedHub === 'vault' ? null : 'vault')}
-            className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-b from-[#F1F5F9]/80 to-white/90 p-4 shadow-[0_8px_20px_rgba(0,0,0,0.02)] backdrop-blur-lg active:scale-95 transition-transform"
-          >
-            <div className="h-1.5 w-10 rounded-full bg-[#94A3B8] mb-3" />
-            <h3 className="text-sm font-bold text-slate-900 leading-tight">Vault</h3>
-            <p className="text-xs font-medium text-slate-400">History</p>
-          </div>
-        </div>
-
-        {/* 6. Floating Ledger Popover (Rendered OUTSIDE the grid so it doesn't break it) */}
-        {selectedHub && (
-          <div className="mt-3.5 rounded-2xl border border-white/90 bg-white/85 p-3.5 shadow-[0_12px_30px_rgba(0,0,0,0.04)] backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-200">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-700 pb-2 border-b border-slate-100">
-              <span className="capitalize">{selectedHub} Ledger</span>
-              <button type="button" onClick={() => setSelectedHub(null)} className="text-slate-400 hover:text-slate-600">
-                <X className="h-3.5 w-3.5" />
+              <button
+                type="button"
+                onClick={() => setModalState(null)}
+                className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="mt-2.5 space-y-2 text-xs">
-              <div className="flex justify-between items-center text-slate-700">
-                <span className="flex items-center gap-2"><Car className="h-3.5 w-3.5 text-slate-400" /> Auto Ride</span>
-                <span className="font-semibold text-slate-900">₹40</span>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                  Full Display Name
+                </label>
+                <input
+                  value={profileName}
+                  onChange={(e) => setProfileName(e.target.value)}
+                  className="w-full rounded-2xl border border-slate-200/70 bg-slate-100/90 px-4 py-2.5 text-xs text-slate-900 font-medium outline-none focus:ring-2 focus:ring-lime-400"
+                />
               </div>
-              <div className="flex justify-between items-center text-slate-700">
-                <span className="flex items-center gap-2"><Coffee className="h-3.5 w-3.5 text-slate-400" /> Snacks</span>
-                <span className="font-semibold text-slate-900">₹110</span>
+
+              <div>
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                  Default Receiving UPI VPA
+                </label>
+                <input
+                  value={upiId}
+                  onChange={(e) => setUpiId(e.target.value)}
+                  className="w-full rounded-2xl border border-slate-200/70 bg-slate-100/90 px-4 py-2.5 text-xs font-mono text-slate-900 font-medium outline-none focus:ring-2 focus:ring-lime-400"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                  Monthly Budget Cap (₹)
+                </label>
+                <input
+                  type="number"
+                  value={monthlyCap}
+                  onChange={(e) => setMonthlyCap(Number(e.target.value) || 6000)}
+                  className="w-full rounded-2xl border border-slate-200/70 bg-slate-100/90 px-4 py-2.5 text-xs font-mono text-slate-900 font-medium outline-none focus:ring-2 focus:ring-lime-400"
+                />
               </div>
             </div>
-          </div>
-        )}
-      </section>
 
-      {/* 7. Floating Bottom Navigation Dock */}
+            <button
+              type="button"
+              onClick={() => {
+                setModalState(null);
+                toast.success("Profile & Settings saved successfully!");
+              }}
+              className="w-full rounded-2xl bg-gradient-to-r from-[#A3E635] to-[#84CC16] py-3.5 font-extrabold text-xs text-slate-950 shadow-[0_6px_20px_rgba(163,230,53,0.35)] hover:brightness-105 active:scale-98 transition"
+            >
+              Save Settings
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 3. QUICK-LOG SPEND MODAL */}
+      {modalState === "quickLog" && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/30 backdrop-blur-md p-4 animate-in fade-in duration-200">
+          <div className="w-full max-w-sm rounded-[32px] border border-white/90 bg-white/95 backdrop-blur-2xl p-6 shadow-2xl space-y-4 text-slate-900 animate-in slide-in-from-bottom-6 duration-300">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-lime-100 text-lime-800">
+                  <Plus className="w-5 h-5 stroke-[2.5]" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900 font-display">Quick Log Spend</h3>
+                  <p className="text-xs text-slate-500">Record a personal or group item</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalState(null)}
+                className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Quick Micro Chips */}
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  handleQuickSpend("Chai", 20);
+                  setModalState(null);
+                }}
+                className="p-3 rounded-2xl border border-slate-200/70 bg-slate-100/80 hover:bg-lime-50 hover:border-lime-300 transition text-center space-y-1"
+              >
+                <Coffee className="w-5 h-5 mx-auto text-amber-600" />
+                <p className="text-xs font-bold text-slate-800">Chai</p>
+                <p className="text-[10px] font-mono text-slate-500">₹20</p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleQuickSpend("Auto Ride", 40);
+                  setModalState(null);
+                }}
+                className="p-3 rounded-2xl border border-slate-200/70 bg-slate-100/80 hover:bg-lime-50 hover:border-lime-300 transition text-center space-y-1"
+              >
+                <Car className="w-5 h-5 mx-auto text-sky-600" />
+                <p className="text-xs font-bold text-slate-800">Auto</p>
+                <p className="text-[10px] font-mono text-slate-500">₹40</p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleQuickSpend("Snacks", 60);
+                  setModalState(null);
+                }}
+                className="p-3 rounded-2xl border border-slate-200/70 bg-slate-100/80 hover:bg-lime-50 hover:border-lime-300 transition text-center space-y-1"
+              >
+                <UtensilsCrossed className="w-5 h-5 mx-auto text-orange-600" />
+                <p className="text-xs font-bold text-slate-800">Snacks</p>
+                <p className="text-[10px] font-mono text-slate-500">₹60</p>
+              </button>
+            </div>
+
+            {/* Custom Amount Form */}
+            <form onSubmit={handleCustomQuickLog} className="space-y-3 pt-1">
+              <div>
+                <input
+                  type="number"
+                  value={quickAmount}
+                  onChange={(e) => setQuickAmount(e.target.value)}
+                  placeholder="Enter amount (₹)..."
+                  className="w-full rounded-2xl border border-slate-200/70 bg-slate-100/90 px-4 py-2.5 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-lime-400"
+                />
+              </div>
+              <div>
+                <input
+                  type="text"
+                  value={quickNote}
+                  onChange={(e) => setQuickNote(e.target.value)}
+                  placeholder="Note (e.g. Lunch with team)..."
+                  className="w-full rounded-2xl border border-slate-200/70 bg-slate-100/90 px-4 py-2.5 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-lime-400"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#A3E635] to-[#84CC16] text-slate-950 font-extrabold text-xs shadow-[0_6px_20px_rgba(163,230,53,0.35)] hover:brightness-105 active:scale-98 transition flex items-center justify-center gap-2"
+              >
+                <Receipt className="w-4 h-4" /> Log to Ledger
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* -------------------------------------------------------------
+          BOTTOM DOCK: 5-SLOT STATEFUL TAB NAVIGATION DOCK
+          ------------------------------------------------------------- */}
       <nav className="fixed inset-x-5 bottom-4 z-50 mx-auto max-w-sm flex items-center justify-between rounded-full border border-white/80 bg-white/85 px-6 py-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.06)] backdrop-blur-2xl">
+        {/* 1. Home */}
         <button
           type="button"
-          onClick={() => setActiveNavTab("home")}
-          className={`flex flex-col items-center gap-0.5 ${
-            activeNavTab === "home" ? "text-[#65A30D]" : "text-slate-400 hover:text-slate-600"
+          onClick={() => setActiveTab("home")}
+          className={`flex flex-col items-center gap-0.5 transition-colors ${
+            activeTab === "home" ? "text-[#65A30D]" : "text-slate-400 hover:text-slate-600"
           }`}
+          aria-label="Home Tab"
         >
           <Home className="h-5 w-5 stroke-[2.2]" />
           <span className="text-[10px] font-bold">Home</span>
         </button>
 
+        {/* 2. Rooms */}
         <button
           type="button"
-          onClick={() => {
-            setActiveNavTab("rooms");
-            if (onOpenJoin) onOpenJoin();
-          }}
-          className={`flex flex-col items-center gap-0.5 ${
-            activeNavTab === "rooms" ? "text-[#65A30D]" : "text-slate-400 hover:text-slate-600"
+          onClick={() => setActiveTab("rooms")}
+          className={`flex flex-col items-center gap-0.5 transition-colors ${
+            activeTab === "rooms" ? "text-[#65A30D]" : "text-slate-400 hover:text-slate-600"
           }`}
+          aria-label="Rooms Tab"
         >
           <Users className="h-5 w-5 stroke-[2]" />
           <span className="text-[10px] font-medium">Rooms</span>
         </button>
 
-        {/* Floating Center (+) with Real Lime Glow */}
+        {/* 3. Floating (+) Quick-Log Trigger */}
         <button
           type="button"
-          onClick={() => (onOpenCreate ? onOpenCreate() : toast.info("Create room"))}
+          onClick={() => setModalState("quickLog")}
           className="-mt-6 flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-gradient-to-tr from-[#A3E635] to-[#BEF264] text-slate-950 shadow-[0_8px_20px_rgba(163,230,53,0.55)] active:scale-90 transition-transform"
+          aria-label="Quick Log"
         >
           <Plus className="h-6 w-6 stroke-[2.5]" />
         </button>
 
+        {/* 4. Friends */}
         <button
           type="button"
-          onClick={() => {
-            setActiveNavTab("friends");
-            toast.info("Friends ledger");
-          }}
-          className={`flex flex-col items-center gap-0.5 ${
-            activeNavTab === "friends" ? "text-[#65A30D]" : "text-slate-400 hover:text-slate-600"
+          onClick={() => setActiveTab("friends")}
+          className={`flex flex-col items-center gap-0.5 transition-colors ${
+            activeTab === "friends" ? "text-[#65A30D]" : "text-slate-400 hover:text-slate-600"
           }`}
+          aria-label="Friends Tab"
         >
           <UserCheck className="h-5 w-5 stroke-[2]" />
           <span className="text-[10px] font-medium">Friends</span>
         </button>
 
+        {/* 5. Vault */}
         <button
           type="button"
-          onClick={() => {
-            setActiveNavTab("vault");
-            toast.info("Vault history");
-          }}
-          className={`flex flex-col items-center gap-0.5 ${
-            activeNavTab === "vault" ? "text-[#65A30D]" : "text-slate-400 hover:text-slate-600"
+          onClick={() => setActiveTab("vault")}
+          className={`flex flex-col items-center gap-0.5 transition-colors ${
+            activeTab === "vault" ? "text-[#65A30D]" : "text-slate-400 hover:text-slate-600"
           }`}
+          aria-label="Vault Tab"
         >
           <FolderLock className="h-5 w-5 stroke-[2]" />
           <span className="text-[10px] font-medium">Vault</span>
