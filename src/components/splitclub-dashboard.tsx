@@ -187,100 +187,79 @@ export function SplitClubDashboard({
           )}
 
           {/* =========================================================
-              1. HERO BUDGET CARD (PASTEL GRADIENT BORDER & INTERIOR AURAS)
+              1. HERO BUDGET CARD (GLOWING AURA & INNER BODY)
               ========================================================= */}
           <section className="relative mt-2">
-            {/* 1.5px Gradient Border Container with Ambient Glow Shadow */}
-            <div className="p-[1.5px] rounded-[28px] bg-gradient-to-r from-[#D9F99D] via-[#E0E7FF] to-[#DDD6FE] shadow-[0_16px_35px_-10px_rgba(163,230,53,0.2)]">
-              {/* Card Interior with Ambient Blurred Glow Divs */}
+            {/* Hero Card Container with Glowing Aura */}
+            <div className="relative rounded-[28px] p-[1.5px] bg-gradient-to-r from-[#D9F99D] via-[#E0E7FF] to-[#DDD6FE] shadow-[0_16px_35px_-10px_rgba(163,230,53,0.18)]">
+              {/* Inner Card Body */}
               <div
-                className="relative overflow-hidden rounded-[26.5px] bg-white/80 backdrop-blur-xl p-6 transition-all duration-300 cursor-pointer select-none"
+                className="relative overflow-hidden rounded-[26px] bg-white/85 p-6 backdrop-blur-2xl cursor-pointer select-none"
                 onClick={() => setActiveCard((prev) => (prev === 0 ? 1 : 0))}
               >
-                {/* Ambient blurred aura div top-left */}
-                <div className="pointer-events-none absolute -top-8 -left-8 h-40 w-40 rounded-full bg-lime-300/40 blur-2xl" />
-                {/* Ambient blurred aura div bottom-right */}
-                <div className="pointer-events-none absolute -bottom-8 -right-8 h-40 w-40 rounded-full bg-indigo-300/30 blur-2xl" />
+                {/* Soft Corner Gradient Bleeds inside the card */}
+                <div className="pointer-events-none absolute -top-12 -left-12 h-36 w-36 rounded-full bg-lime-300/40 blur-2xl" />
+                <div className="pointer-events-none absolute -bottom-12 -right-12 h-36 w-36 rounded-full bg-indigo-300/30 blur-2xl" />
 
-                {/* CARD A: Monthly Budget Pace */}
-                {activeCard === 0 && (
-                  <div className="relative z-10 space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
-                    {/* Header Row */}
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold tracking-wider text-[#64748B] uppercase">
-                        MONTHLY BUDGET PACE
-                      </span>
-                      <span className="rounded-full bg-slate-100/90 border border-slate-200/50 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
-                        {budgetPercentage}%
-                      </span>
-                    </div>
+                {/* Content */}
+                <div className="relative z-10">
+                  {activeCard === 0 ? (
+                    <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold tracking-wider uppercase text-slate-500">
+                          Monthly Budget Pace
+                        </span>
+                        <span className="rounded-full bg-white/90 border border-slate-200/60 px-2.5 py-0.5 text-xs font-bold text-slate-700 shadow-sm">
+                          {budgetPercentage}%
+                        </span>
+                      </div>
 
-                    {/* Spend Metric */}
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-2xl font-bold text-[#0F172A] font-display tracking-tight">
-                        ₹{spentAmount.toLocaleString()}
-                      </span>
-                      <span className="text-sm font-medium text-[#64748B]">
-                        / ₹{totalCap.toLocaleString()} spent
-                      </span>
-                    </div>
+                      <div className="mt-3 flex items-baseline gap-1.5 text-3xl font-black tracking-tight text-slate-900">
+                        <span>₹{spentAmount.toLocaleString()}</span>
+                        <span className="text-base font-medium text-slate-400">
+                          / ₹{totalCap.toLocaleString()} spent
+                        </span>
+                      </div>
 
-                    {/* Radiant Gradient Pacing Slider */}
-                    <div className="pt-2 pb-1">
-                      <div className="relative h-2.5 w-full rounded-full bg-slate-100/90 overflow-visible">
-                        {/* Radiant Electric Lime Gradient Fill with Drop Shadow */}
+                      {/* Progress Track with Vivid Lime Gradient */}
+                      <div className="relative mt-5 h-3 w-full rounded-full bg-slate-100/90 p-0.5">
                         <div
                           className="h-full rounded-full bg-gradient-to-r from-[#A3E635] to-[#4ADE80] shadow-[0_2px_8px_rgba(163,230,53,0.5)] transition-all duration-500"
                           style={{ width: `${budgetPercentage}%` }}
                         />
-
-                        {/* Black Circular Indicator Node */}
                         <div
-                          className="absolute -top-6 -translate-x-1/2 transition-all duration-500 flex flex-col items-center"
-                          style={{ left: `${Math.max(10, Math.min(90, budgetPercentage))}%` }}
-                        >
-                          <div className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white shadow-md font-mono">
-                            {budgetPercentage}%
-                          </div>
-                          <div className="w-2 h-2 rounded-full bg-slate-900 mt-0.5 ring-2 ring-white" />
+                          className="absolute top-1/2 -mt-2 h-4 w-4 -ml-2 rounded-full border-2 border-white bg-slate-900 shadow-md transition-all duration-500"
+                          style={{ left: `${budgetPercentage}%` }}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-4 animate-in fade-in slide-in-from-left-4 duration-300">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold tracking-wider uppercase text-slate-500">
+                          Social Net Position
+                        </span>
+                        <span className="rounded-full bg-emerald-50 border border-emerald-200/60 px-2.5 py-0.5 text-xs font-bold text-emerald-700 shadow-sm">
+                          All Good / Positive
+                        </span>
+                      </div>
+
+                      <div className="mt-3 space-y-1">
+                        <div className="text-3xl font-black tracking-tight text-emerald-600">
+                          Owed: +₹1,420
+                        </div>
+                        <div className="text-sm font-medium text-rose-500">
+                          vs Owe: -₹340
                         </div>
                       </div>
-                    </div>
-                  </div>
-                )}
 
-                {/* CARD B: Social Net Position */}
-                {activeCard === 1 && (
-                  <div className="relative z-10 space-y-4 animate-in fade-in slide-in-from-left-4 duration-300">
-                    {/* Header Row */}
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold tracking-wider text-[#64748B] uppercase">
-                        SOCIAL NET POSITION
-                      </span>
-                      <span className="rounded-full bg-emerald-50 border border-emerald-200/60 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                        All Good / Positive
-                      </span>
-                    </div>
-
-                    {/* Spend Metric */}
-                    <div className="space-y-1">
-                      <div className="text-2xl font-bold text-emerald-600 font-display tracking-tight">
-                        Owed: +₹1,420
-                      </div>
-                      <div className="text-sm font-medium text-[#FB7185]">
-                        vs Owe: -₹340
-                      </div>
-                    </div>
-
-                    {/* Pacing bar fallback */}
-                    <div className="pt-1 flex items-center gap-2">
-                      <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden flex">
+                      <div className="mt-5 h-3 w-full rounded-full bg-slate-100 overflow-hidden flex">
                         <div className="w-[80%] bg-emerald-400 h-full rounded-l-full" />
                         <div className="w-[20%] bg-rose-400 h-full rounded-r-full" />
                       </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </div>
 
