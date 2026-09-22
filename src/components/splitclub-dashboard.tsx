@@ -25,6 +25,8 @@ import {
   ShieldCheck,
   Check,
   Share2,
+  Clock,
+  Zap,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { parseReceiptImage, getStoredKey } from "@/components/receipt-scanner";
@@ -147,6 +149,16 @@ export function SplitClubDashboard({
   const [roomCodeError, setRoomCodeError] = useState<string>("");
 
   const budgetPercentage = Math.min(100, Math.round((spentAmount / monthlyCap) * 100));
+
+  // SVG Arch Gauge Calculations
+  const progressFraction = Math.max(0, Math.min(1, budgetPercentage / 100));
+  const arcRadius = 85;
+  const arcCx = 100;
+  const arcCy = 100;
+  const arcAngle = Math.PI * (1 - progressFraction);
+  const pinX = arcCx + arcRadius * Math.cos(arcAngle);
+  const pinY = arcCy - arcRadius * Math.sin(arcAngle);
+  const totalArcLength = Math.PI * arcRadius;
 
   // Quick spend logging handler
   const handleQuickSpend = (title: string, amount: number) => {
@@ -271,7 +283,7 @@ export function SplitClubDashboard({
               </div>
             )}
 
-            {/* Swipable Hero Card (NO MASCOT, Touch Gesture Enabled, Locked Height h-[168px]) */}
+            {/* Swipable Hero Card featuring Semi-Circular Arch Meter (Reference 150075.jpg) */}
             <div
               className="relative cursor-pointer select-none"
               onTouchStart={handleTouchStart}
@@ -279,69 +291,176 @@ export function SplitClubDashboard({
               onClick={() => setActiveHeroCard((prev) => (prev === 0 ? 1 : 0))}
             >
               <div className="relative rounded-[32px] p-[1.5px] bg-gradient-to-r from-[#D9F99D] via-[#EEF2FF] to-[#DDD6FE] shadow-[0_16px_36px_-10px_rgba(163,230,53,0.22)]">
-                <div className="relative h-[168px] overflow-hidden rounded-[30.5px] bg-white/85 p-6 backdrop-blur-2xl flex flex-col justify-between">
+                <div className="relative overflow-hidden rounded-[30.5px] bg-white/90 p-6 backdrop-blur-2xl border border-white/90 shadow-[0_16px_36px_-10px_rgba(163,230,53,0.22)]">
                   
                   {/* Internal ambient bleeds */}
-                  <div className="pointer-events-none absolute -top-10 -left-10 h-32 w-32 rounded-full bg-lime-300/30 blur-2xl" />
-                  <div className="pointer-events-none absolute -bottom-10 -right-10 h-32 w-32 rounded-full bg-indigo-200/30 blur-2xl" />
+                  <div className="pointer-events-none absolute -top-10 -left-10 h-36 w-36 rounded-full bg-lime-300/30 blur-2xl" />
+                  <div className="pointer-events-none absolute -bottom-10 -right-10 h-36 w-36 rounded-full bg-emerald-200/20 blur-2xl" />
 
-                  <div className="relative z-10 h-full flex flex-col justify-between">
+                  <div className="relative z-10">
                     {activeHeroCard === 0 ? (
-                      <div className="animate-in fade-in slide-in-from-right-4 duration-300 h-full flex flex-col justify-between">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold tracking-wider uppercase text-slate-400">
-                            Monthly Budget Pace
-                          </span>
-                          <span className="rounded-full bg-slate-100/90 border border-slate-200/50 px-2.5 py-0.5 text-xs font-bold text-slate-700">
-                            {budgetPercentage}%
-                          </span>
+                      <div className="animate-in fade-in slide-in-from-right-4 duration-300 space-y-4">
+                        {/* 1. Header & Metrics */}
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <div className="text-3xl font-black tracking-tight text-slate-900">
+                              ₹{spentAmount.toLocaleString()}
+                            </div>
+                            <div className="text-xs font-semibold text-slate-400 mt-0.5">
+                              Monthly Budget Pace
+                            </div>
+                          </div>
+                          
+                          {/* Cycle countdown pill badge */}
+                          <div className="flex items-center gap-1.5 rounded-full bg-slate-100/90 border border-slate-200/60 px-3 py-1 text-xs font-bold text-slate-700 shadow-sm">
+                            <Clock className="h-3.5 w-3.5 text-slate-500" />
+                            <span>{cycleDaysLeft}d left</span>
+                          </div>
                         </div>
 
-                        <div className="my-auto flex items-baseline gap-1.5 text-3xl font-black tracking-tight text-slate-900">
-                          <span>₹{spentAmount.toLocaleString()}</span>
-                          <span className="text-sm font-medium text-slate-400">
-                            / ₹{monthlyCap.toLocaleString()} spent
-                          </span>
+                        {/* 2. SVG Arc Gauge Layout */}
+                        <div className="relative flex flex-col items-center justify-center my-1">
+                          <svg viewBox="0 0 200 115" className="w-full max-w-[240px] overflow-visible">
+                            <defs>
+                              <linearGradient id="electricLimeArc" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" stopColor="#A3E635" />
+                                <stop offset="100%" stopColor="#4ADE80" />
+                              </linearGradient>
+                              <filter id="beadShadow" x="-50%" y="-50%" width="200%" height="200%">
+                                <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#0F172A" floodOpacity="0.2" />
+                              </filter>
+                            </defs>
+
+                            {/* Soft Slate Background Track (#F1F5F9) */}
+                            <path
+                              d="M 15 100 A 85 85 0 0 1 185 100"
+                              fill="none"
+                              stroke="#F1F5F9"
+                              strokeWidth="14"
+                              strokeLinecap="round"
+                            />
+
+                            {/* Perimeter Milestone Dots */}
+                            {[0.0, 0.2, 0.4, 0.6, 0.8, 1.0].map((frac) => {
+                              const mAng = Math.PI * (1 - frac);
+                              const mx = 100 + 85 * Math.cos(mAng);
+                              const my = 100 - 85 * Math.sin(mAng);
+                              return <circle key={frac} cx={mx} cy={my} r="2.2" fill="#CBD5E1" />;
+                            })}
+
+                            {/* Active Progress Track (Electric Lime to Emerald Gradient) */}
+                            <path
+                              d="M 15 100 A 85 85 0 0 1 185 100"
+                              fill="none"
+                              stroke="url(#electricLimeArc)"
+                              strokeWidth="14"
+                              strokeLinecap="round"
+                              strokeDasharray={totalArcLength}
+                              strokeDashoffset={totalArcLength * (1 - progressFraction)}
+                              className="transition-all duration-700 ease-out"
+                            />
+
+                            {/* Node Pin: Floating indicator bead (white fill, dark slate border, subtle glow aura) */}
+                            <circle
+                              cx={pinX}
+                              cy={pinY}
+                              r="7.5"
+                              fill="white"
+                              stroke="#0F172A"
+                              strokeWidth="2.5"
+                              filter="url(#beadShadow)"
+                              className="transition-all duration-700 ease-out"
+                            />
+                            <circle
+                              cx={pinX}
+                              cy={pinY}
+                              r="2.5"
+                              fill="#0F172A"
+                              className="transition-all duration-700 ease-out"
+                            />
+                          </svg>
+
+                          {/* Center Metric Text inside Arc */}
+                          <div className="absolute top-[52%] left-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none">
+                            <div className="text-4xl font-black text-slate-900 tracking-tight leading-none">
+                              {budgetPercentage}%
+                            </div>
+                            <div className="mt-1 text-xs font-semibold text-slate-400 whitespace-nowrap">
+                              ₹{spentAmount.toLocaleString()} / ₹{monthlyCap.toLocaleString()} spent
+                            </div>
+                          </div>
                         </div>
 
-                        {/* Lime Gradient Progress Bar */}
-                        <div className="relative h-2.5 w-full rounded-full bg-slate-100">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#A3E635] to-[#84CC16] shadow-[0_2px_8px_rgba(163,230,53,0.5)] transition-all duration-500"
-                            style={{ width: `${budgetPercentage}%` }}
-                          />
-                          <div
-                            className="absolute top-1/2 -mt-2 h-4 w-4 -ml-2 rounded-full border-2 border-white bg-slate-950 shadow-md transition-all duration-500"
-                            style={{ left: `${budgetPercentage}%` }}
-                          />
+                        {/* 3. Bottom Utility Bar */}
+                        <div className="pt-2 flex items-center justify-between border-t border-slate-100">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="w-fit rounded-lg bg-indigo-50/90 border border-indigo-100/80 px-2.5 py-0.5 text-[11px] font-bold text-indigo-600 tracking-wide">
+                              okhdfc••••8024
+                            </span>
+                            <span className="text-xs font-semibold text-slate-500">
+                              ₹{Math.max(0, monthlyCap - spentAmount).toLocaleString()} safe buffer
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setModalState("quickLog");
+                            }}
+                            className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#A3E635] to-[#84CC16] px-4 py-2 text-xs font-bold text-slate-950 shadow-[0_4px_16px_rgba(163,230,53,0.35)] hover:brightness-105 active:scale-95 transition-all"
+                          >
+                            <Zap className="h-3.5 w-3.5 fill-slate-950 stroke-none" />
+                            <span>Quick Log</span>
+                          </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="animate-in fade-in slide-in-from-left-4 duration-300 h-full flex flex-col justify-between">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold tracking-wider uppercase text-slate-400">
-                            Social Net Position
-                          </span>
-                          <span className="rounded-full bg-emerald-50 border border-emerald-200/50 px-2.5 py-0.5 text-xs font-bold text-emerald-600">
+                      <div className="animate-in fade-in slide-in-from-left-4 duration-300 space-y-4">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <div className="text-3xl font-black tracking-tight text-slate-900">
+                              +₹1,420
+                            </div>
+                            <div className="text-xs font-semibold text-slate-400 mt-0.5">
+                              Social Net Position
+                            </div>
+                          </div>
+                          <span className="rounded-full bg-emerald-50 border border-emerald-200/50 px-3 py-1 text-xs font-bold text-emerald-600">
                             Positive
                           </span>
                         </div>
 
-                        <div className="my-auto">
-                          <div className="text-3xl font-black tracking-tight text-slate-900">
-                            Owed: <span className="text-emerald-600">+₹1,420</span>
+                        <div className="py-6 text-center">
+                          <div className="text-sm font-semibold text-slate-600">
+                            You are owed <span className="font-bold text-emerald-600">₹1,420</span> across 3 active rooms
                           </div>
-                          <p className="mt-0.5 text-xs font-semibold text-rose-500">
-                            vs Owe: -₹340
-                          </p>
+                          <div className="text-xs font-medium text-rose-500 mt-1">
+                            You owe ₹340 in Settled Archives
+                          </div>
                         </div>
 
-                        {/* Soft Emerald-to-Teal Bottom Accent Bar matching Card 1 visual mass */}
-                        <div className="relative h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 shadow-[0_2px_8px_rgba(16,185,129,0.4)] transition-all duration-500"
-                            style={{ width: "70%" }}
-                          />
+                        <div className="pt-2 flex items-center justify-between border-t border-slate-100">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="w-fit rounded-lg bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                              3 active balances
+                            </span>
+                            <span className="text-xs font-semibold text-slate-500">
+                              Net balance safe
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveTab("vault");
+                            }}
+                            className="flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-slate-800 active:scale-95 transition-all"
+                          >
+                            <span>View Vault</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       </div>
                     )}
