@@ -111,12 +111,16 @@ export function SplitClubDashboard({
 
   // Touch gesture handlers for Hero Carousel
   const handleTouchStart = (e: React.TouchEvent) => {
-    setTouchStartX(e.touches[0].clientX);
+    const touch = e.touches[0];
+    if (!touch) return;
+    setTouchStartX(touch.clientX);
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (touchStartX === null) return;
-    const touchEndX = e.changedTouches[0].clientX;
+    const touch = e.changedTouches[0];
+    if (!touch) return;
+    const touchEndX = touch.clientX;
     const diffX = touchStartX - touchEndX;
     if (diffX > 30) {
       // Swiped Left -> Move to Social Net Position (Card 1)
