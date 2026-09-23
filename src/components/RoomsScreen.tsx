@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useState, useEffect } from "react";
-import { ArrowLeft, Plus, Hash, Users, Loader2 } from "lucide-react";
+import { ArrowLeft, Plus, Hash, Users, Loader2, AlertCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 interface RoomsScreenProps {
@@ -11,31 +13,54 @@ interface RoomsScreenProps {
 export function RoomsScreen({ onBack, onSelectRoom, onCreateRoom }: RoomsScreenProps) {
   const [rooms, setRooms] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   useEffect(() => {
-    async function fetchRooms() {
+    let isMounted = true;
+    async function loadRooms() {
       try {
         setLoading(true);
-        const { data, error } = await supabase
-          .from("bills")
+        setFetchError(null);
+
+        if (!supabase) {
+          throw new Error("Supabase client not initialized");
+        }
+
+        // Attempt fetching from 'rooms' table, fallback to 'bills' if needed
+        let { data, error } = await supabase
+          .from("rooms")
           .select("*")
           .order("created_at", { ascending: false });
 
         if (error) {
-          console.warn("Error fetching rooms from Supabase, using local fallback:", error.message);
-          setRooms([]);
-        } else {
-          setRooms(data ?? []);
+          const { data: billsData, error: billsError } = await supabase
+            .from("bills")
+            .select("*")
+            .order("created_at", { ascending: false });
+
+          if (!billsError && billsData) {
+            data = billsData;
+            error = null;
+          }
         }
-      } catch (err) {
-        console.error("Rooms fetch error:", err);
-        setRooms([]);
+
+        if (error) throw error;
+        if (isMounted) setRooms(data || []);
+      } catch (err: any) {
+        console.error("Failed to load rooms:", err);
+        if (isMounted) {
+          setFetchError(err?.message || "Failed to load rooms");
+          setRooms([]); // Fallback to empty array so page renders safely
+        }
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     }
 
-    fetchRooms();
+    loadRooms();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   return (
@@ -45,7 +70,7 @@ export function RoomsScreen({ onBack, onSelectRoom, onCreateRoom }: RoomsScreenP
         <button 
           onClick={onBack}
           type="button"
-          className="h-10 w-10 flex items-center justify-center rounded-full bg-white/80 border border-white/90 shadow-sm transition hover:bg-slate-50"
+          className="h-10 w-10 flex items-center justify-center rounded-full bg-white/80 border border-white/90 shadow-sm transition hover:bg-slate-50 active:scale-95"
         >
           <ArrowLeft className="h-4 w-4 text-slate-700" />
         </button>
@@ -76,11 +101,21 @@ export function RoomsScreen({ onBack, onSelectRoom, onCreateRoom }: RoomsScreenP
         </button>
       </div>
 
-      {/* Rooms List / Skeleton */}
+      {/* Rooms List / Skeleton / Soft Fallback */}
       {loading ? (
         <div className="flex flex-col items-center justify-center p-10 text-slate-400">
           <Loader2 className="h-6 w-6 animate-spin text-lime-600 mb-2" />
           <p className="text-xs font-semibold">Fetching active tables...</p>
+        </div>
+      ) : fetchError ? (
+        <div className="rounded-3xl border border-amber-200/70 bg-amber-50/80 p-6 text-center backdrop-blur-xl shadow-sm">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 mb-2">
+            <AlertCircle className="h-5 w-5" />
+          </div>
+          <h3 className="text-xs font-bold text-slate-800">
+            Unable to sync cloud rooms right now. Create a new room to get started.
+          </h3>
+          <p className="text-[10px] text-slate-400 mt-1">({fetchError})</p>
         </div>
       ) : rooms.length === 0 ? (
         <div className="rounded-3xl border border-white/90 bg-white/80 p-8 text-center backdrop-blur-xl">
@@ -116,3 +151,4 @@ export function RoomsScreen({ onBack, onSelectRoom, onCreateRoom }: RoomsScreenP
 }
 
 export default RoomsScreen;
+
