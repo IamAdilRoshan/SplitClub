@@ -574,15 +574,17 @@ function CreateBill() {
             </div>
 
             <div className="flex flex-col items-center gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200/60">
-              <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&bgcolor=FFFFFF&color=0F172A&data=${encodeURIComponent(
-                  typeof window !== "undefined"
-                    ? `${window.location.origin}/bill/${launchedBill.code}`
-                    : `/bill/${launchedBill.code}`,
-                )}`}
-                alt={`QR Code for room ${launchedBill.code}`}
-                className="h-40 w-40 rounded-xl border border-slate-200 shadow-sm"
-              />
+              <div className="w-24 h-24 p-2 bg-white rounded-xl shadow-sm border border-slate-100 flex items-center justify-center shrink-0">
+                <img
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=2&bgcolor=FFFFFF&color=0F172A&data=${encodeURIComponent(
+                    typeof window !== "undefined"
+                      ? `${window.location.origin}/bill/${launchedBill.code}`
+                      : `/bill/${launchedBill.code}`,
+                  )}`}
+                  alt={`QR Code for room ${launchedBill.code}`}
+                  className="w-full h-full object-contain"
+                />
+              </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">ROOM CODE:</span>
                 <span className="font-mono text-2xl font-black tracking-[0.3em] text-slate-900">

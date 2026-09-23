@@ -52,6 +52,46 @@ const MONTH_SERIES: MonthData[] = [
   { month: "Nov", amount: 310.0, x: 280, y: 102, dateRange: "Nov 1 – Nov 30, 2026" },
 ];
 
+interface ChartConfig {
+  pathD: string;
+  areaD: string;
+  nodeX: number;
+  nodeY: number;
+  peakText: string;
+  labels: string[];
+  defaultActiveIdx: number;
+}
+
+const TIMEFRAME_CHARTS: Record<Timeframe, ChartConfig> = {
+  week: {
+    pathD: "M 20,95 C 45,105 60,75 75,82 C 105,92 120,98 135,92 C 155,85 175,25 202,32 C 225,45 240,90 255,88 C 270,85 282,105 290,98",
+    areaD: "M 20,95 C 45,105 60,75 75,82 C 105,92 120,98 135,92 C 155,85 175,25 202,32 C 225,45 240,90 255,88 C 270,85 282,105 290,98 L 290,130 L 20,130 Z",
+    nodeX: 202,
+    nodeY: 32,
+    peakText: "Peak Burn: ₹280.00",
+    labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    defaultActiveIdx: 4,
+  },
+  month: {
+    pathD: "M 30,85 C 55,95 65,55 80,70 C 105,85 115,98 130,92 C 150,85 160,25 180,38 C 205,50 215,85 230,75 C 255,65 265,115 280,102",
+    areaD: "M 30,85 C 55,95 65,55 80,70 C 105,85 115,98 130,92 C 150,85 160,25 180,38 C 205,50 215,85 230,75 C 255,65 265,115 280,102 L 280,130 L 30,130 Z",
+    nodeX: 180,
+    nodeY: 38,
+    peakText: "Peak Burn: ₹620.00",
+    labels: ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"],
+    defaultActiveIdx: 3,
+  },
+  year: {
+    pathD: "M 40,100 C 70,110 90,75 120,80 C 150,85 170,20 200,30 C 230,40 250,90 275,85",
+    areaD: "M 40,100 C 70,110 90,75 120,80 C 150,85 170,20 200,30 C 230,40 250,90 275,85 L 275,130 L 40,130 Z",
+    nodeX: 200,
+    nodeY: 30,
+    peakText: "Peak Burn: ₹4,200.00",
+    labels: ["Q1", "Q2", "Q3", "Q4"],
+    defaultActiveIdx: 2,
+  },
+};
+
 const INITIAL_SPENDS: SpendItem[] = [
   {
     id: "sp-1",
@@ -107,12 +147,26 @@ const INITIAL_SPENDS: SpendItem[] = [
 
 export function SpendStatisticsPage({ onBack }: SpendStatisticsPageProps) {
   const [timeframe, setTimeframe] = useState<Timeframe>("month");
-  const [activeMonthIdx, setActiveMonthIdx] = useState<number>(3); // Sep
+  const [activeLabelIdx, setActiveLabelIdx] = useState<number>(TIMEFRAME_CHARTS.month.defaultActiveIdx);
   const [sortBy, setSortBy] = useState<SortOption>("amount");
   const [filterCategory, setFilterCategory] = useState<CategoryFilter>("all");
   const [showFilterBar, setShowFilterBar] = useState<boolean>(false);
 
-  const activeMonthData = MONTH_SERIES[activeMonthIdx] || MONTH_SERIES[3];
+  const currentChart = TIMEFRAME_CHARTS[timeframe];
+  const activeMonthData =
+    MONTH_SERIES[activeLabelIdx] ||
+    MONTH_SERIES[3] || {
+      month: "Sep",
+      amount: 620.0,
+      x: 180,
+      y: 38,
+      dateRange: "Sep 1 – Sep 22, 2026",
+    };
+
+  const handleTimeframeChange = (t: Timeframe) => {
+    setTimeframe(t);
+    setActiveLabelIdx(TIMEFRAME_CHARTS[t].defaultActiveIdx);
+  };
 
   // Dynamic Total Spend metric calculation
   const baseTotal = 5480.0;
@@ -224,7 +278,7 @@ export function SpendStatisticsPage({ onBack }: SpendStatisticsPageProps) {
               <button
                 key={t}
                 type="button"
-                onClick={() => setTimeframe(t)}
+                onClick={() => handleTimeframeChange(t)}
                 className={`rounded-full px-5 py-1.5 text-xs transition-all ${
                   timeframe === t
                     ? "bg-[#0F172A] font-bold text-white shadow-sm"
@@ -260,59 +314,61 @@ export function SpendStatisticsPage({ onBack }: SpendStatisticsPageProps) {
 
               {/* Gradient Area Fill Underneath Curve */}
               <path
-                d="M 30,85 C 55,95 65,55 80,70 C 105,85 115,98 130,92 C 150,85 160,25 180,38 C 205,50 215,85 230,75 C 255,65 265,115 280,102 L 280,130 L 30,130 Z"
+                d={currentChart.areaD}
                 fill="url(#splineLimeGradient)"
+                className="transition-all duration-500 ease-out"
               />
 
               {/* Smooth Deep Slate Spline Stroke */}
               <path
-                d="M 30,85 C 55,95 65,55 80,70 C 105,85 115,98 130,92 C 150,85 160,25 180,38 C 205,50 215,85 230,75 C 255,65 265,115 280,102"
+                d={currentChart.pathD}
                 fill="none"
                 stroke="#0F172A"
                 strokeWidth="3.2"
                 strokeLinecap="round"
+                className="transition-all duration-500 ease-out"
               />
 
               {/* Vertical Dotted Line from Active Node Pin */}
               <line
-                x1={activeMonthData.x}
-                y1={activeMonthData.y}
-                x2={activeMonthData.x}
+                x1={currentChart.nodeX}
+                y1={currentChart.nodeY}
+                x2={currentChart.nodeX}
                 y2={125}
                 stroke="#CBD5E1"
                 strokeWidth="1.5"
                 strokeDasharray="4 4"
-                className="transition-all duration-300"
+                className="transition-all duration-500 ease-out"
               />
 
               {/* Active Node Pin: White Bead with Lime Glow Aura */}
               <circle
-                cx={activeMonthData.x}
-                cy={activeMonthData.y}
+                cx={currentChart.nodeX}
+                cy={currentChart.nodeY}
                 r="7.5"
                 fill="white"
                 stroke="#A3E635"
                 strokeWidth="3"
                 filter="url(#activeNodeGlow)"
-                className="transition-all duration-300 cursor-pointer"
+                className="transition-all duration-500 ease-out cursor-pointer"
               />
               <circle
-                cx={activeMonthData.x}
-                cy={activeMonthData.y}
+                cx={currentChart.nodeX}
+                cy={currentChart.nodeY}
                 r="2.5"
                 fill="#0F172A"
-                className="transition-all duration-300"
+                className="transition-all duration-500 ease-out"
               />
 
               {/* Floating Pinned Pill Callout above Node */}
               <g
-                transform={`translate(${activeMonthData.x}, ${Math.max(22, activeMonthData.y - 26)})`}
-                className="transition-all duration-300"
+                transform={`translate(${currentChart.nodeX}, ${Math.max(22, currentChart.nodeY - 26)})`}
+                className="transition-all duration-500 ease-out"
               >
                 <rect
-                  x="-62"
+                  x="-65"
                   y="-12"
-                  width="124"
+                  width="130"
                   height="24"
                   rx="12"
                   fill="#0F172A"
@@ -327,26 +383,26 @@ export function SpendStatisticsPage({ onBack }: SpendStatisticsPageProps) {
                   fontWeight="800"
                   fontFamily="sans-serif"
                 >
-                  Peak Burn: ₹{activeMonthData.amount.toFixed(2)}
+                  {currentChart.peakText}
                 </text>
               </g>
             </svg>
           </div>
 
-          {/* X-Axis Month Labels */}
+          {/* X-Axis Dynamic Labels */}
           <div className="flex justify-between px-1 pt-1 border-t border-slate-100">
-            {MONTH_SERIES.map((m, idx) => (
+            {currentChart.labels.map((lbl, idx) => (
               <button
-                key={m.month}
+                key={lbl}
                 type="button"
-                onClick={() => setActiveMonthIdx(idx)}
+                onClick={() => setActiveLabelIdx(idx)}
                 className={`text-xs transition-all ${
-                  activeMonthIdx === idx
+                  activeLabelIdx === idx
                     ? "font-extrabold text-slate-900 underline underline-offset-4 decoration-[#A3E635] decoration-2"
                     : "font-medium text-slate-400 hover:text-slate-600"
                 }`}
               >
-                {m.month}
+                {lbl}
               </button>
             ))}
           </div>
@@ -360,14 +416,14 @@ export function SpendStatisticsPage({ onBack }: SpendStatisticsPageProps) {
             <h3 className="text-sm font-bold tracking-tight text-slate-900">Top Spending</h3>
 
             <div className="flex items-center gap-2">
-              {/* Sort Toggle Button */}
+              {/* Sort Toggle Button with Fixed Width w-32 to prevent layout shift */}
               <button
                 type="button"
                 onClick={() => setSortBy((prev) => (prev === "amount" ? "date" : "amount"))}
-                className="flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/80 px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm active:scale-95 transition-transform"
+                className="w-32 justify-center text-center flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/80 px-2 py-1 text-xs font-semibold text-slate-700 shadow-sm active:scale-95 transition-all shrink-0"
               >
-                <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" />
-                <span>{sortBy === "amount" ? "Highest Amount" : "Most Recent"}</span>
+                <ArrowUpDown className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                <span className="truncate">{sortBy === "amount" ? "Highest Amount" : "Most Recent"}</span>
               </button>
 
               {/* Filter Button */}

@@ -467,15 +467,17 @@ function BillView() {
         {/* Table QR Live Card */}
         {host === 1 && (
           <section className="bg-white/80 border border-white/90 rounded-2xl p-4 shadow-sm flex items-center gap-4">
-            <img
-              src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&bgcolor=FFFFFF&color=0F172A&data=${encodeURIComponent(
-                typeof window !== "undefined"
-                  ? window.location.origin + `/bill/${code}`
-                  : `/bill/${code}`,
-              )}`}
-              alt={`QR code for room ${code}`}
-              className="w-20 h-20 rounded-xl border border-slate-200 shadow-2xs shrink-0 bg-white p-1"
-            />
+            <div className="w-24 h-24 p-2 bg-white rounded-xl shadow-sm border border-slate-100 flex items-center justify-center shrink-0">
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=2&bgcolor=FFFFFF&color=0F172A&data=${encodeURIComponent(
+                  typeof window !== "undefined"
+                    ? window.location.origin + `/bill/${code}`
+                    : `/bill/${code}`,
+                )}`}
+                alt={`QR code for room ${code}`}
+                className="w-full h-full object-contain"
+              />
+            </div>
             <div className="space-y-1">
               <p className="text-sm font-bold text-slate-900">Table QR Live</p>
               <p className="text-xs text-slate-400">

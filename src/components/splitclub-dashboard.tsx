@@ -27,10 +27,12 @@ import {
   Share2,
   Clock,
   Zap,
+  Hash,
+  Copy,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { parseReceiptImage, getStoredKey } from "@/components/receipt-scanner";
-import { listBills, inr, guestTotals, type Bill } from "@/lib/splitclub";
+import { listBills, inr, guestTotals, saveProfile, type Bill } from "@/lib/splitclub";
 import { toast } from "sonner";
 
 import { SpendStatisticsPage } from "@/components/spend-statistics-page";
@@ -310,7 +312,7 @@ export function SplitClubDashboard({
 
                   <div className="relative z-10">
                     {activeHeroCard === 0 ? (
-                      <div className="animate-in fade-in slide-in-from-right-4 duration-300 space-y-4">
+                      <div className="animate-in fade-in slide-in-from-right-4 duration-300 h-[220px] w-full flex flex-col justify-between">
                         {/* 1. Header & Metrics */}
                         <div className="flex items-start justify-between">
                           <div>
@@ -425,14 +427,9 @@ export function SplitClubDashboard({
 
                         {/* 3. Bottom Utility Bar */}
                         <div className="pt-2 flex items-center justify-between border-t border-slate-100">
-                          <div className="flex flex-col gap-0.5">
-                            <span className="w-fit rounded-lg bg-indigo-50/90 border border-indigo-100/80 px-2.5 py-0.5 text-[11px] font-bold text-indigo-600 tracking-wide">
-                              okhdfc••••8024
-                            </span>
-                            <span className="text-xs font-semibold text-slate-500">
-                              ₹{Math.max(0, monthlyCap - spentAmount).toLocaleString()} safe buffer
-                            </span>
-                          </div>
+                          <span className="text-xs font-semibold text-slate-500">
+                            ₹{Math.max(0, monthlyCap - spentAmount).toLocaleString()} safe buffer
+                          </span>
 
                           <button
                             type="button"
@@ -448,50 +445,51 @@ export function SplitClubDashboard({
                         </div>
                       </div>
                     ) : (
-                      <div className="animate-in fade-in slide-in-from-left-4 duration-300 space-y-4">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <div className="text-3xl font-black tracking-tight text-slate-900">
-                              +₹1,420
-                            </div>
-                            <div className="text-xs font-semibold text-slate-400 mt-0.5">
-                              Social Net Position
-                            </div>
-                          </div>
-                          <span className="rounded-full bg-emerald-50 border border-emerald-200/50 px-3 py-1 text-xs font-bold text-emerald-600">
+                      <div className="animate-in fade-in slide-in-from-left-4 duration-300 h-[220px] w-full flex flex-col justify-between">
+                        {/* Header */}
+                        <div className="flex items-center justify-between">
+                          <span className="uppercase text-[11px] font-bold text-slate-400 tracking-wider font-mono">
+                            SOCIAL NET POSITION
+                          </span>
+                          <span className="rounded-full bg-emerald-50/90 border border-emerald-200/60 px-3 py-1 text-xs font-bold text-emerald-600 shadow-xs">
                             Positive
                           </span>
                         </div>
 
-                        <div className="py-6 text-center">
-                          <div className="text-sm font-semibold text-slate-600">
-                            You are owed <span className="font-bold text-emerald-600">₹1,420</span> across 3 active rooms
-                          </div>
-                          <div className="text-xs font-medium text-rose-500 mt-1">
-                            You owe ₹340 in Settled Archives
+                        {/* Hero Number */}
+                        <div className="my-1">
+                          <div className="text-3xl font-black tracking-tight text-emerald-600">
+                            +₹1,420
                           </div>
                         </div>
 
-                        <div className="pt-2 flex items-center justify-between border-t border-slate-100">
-                          <div className="flex flex-col gap-0.5">
-                            <span className="w-fit rounded-lg bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                              3 active balances
-                            </span>
-                            <span className="text-xs font-semibold text-slate-500">
-                              Net balance safe
-                            </span>
+                        {/* Dual Frosted Micro-Cards Side-by-Side */}
+                        <div className="grid grid-cols-2 gap-3 my-1">
+                          <div className="rounded-2xl border border-emerald-100/80 bg-emerald-50/50 p-2.5 backdrop-blur-md">
+                            <div className="text-xs font-bold text-emerald-600">+₹1,420</div>
+                            <div className="text-[11px] font-semibold text-slate-400 mt-0.5">To Collect</div>
                           </div>
+                          <div className="rounded-2xl border border-rose-100/80 bg-rose-50/50 p-2.5 backdrop-blur-md">
+                            <div className="text-xs font-bold text-rose-500">-₹340</div>
+                            <div className="text-[11px] font-semibold text-slate-400 mt-0.5">To Settle</div>
+                          </div>
+                        </div>
+
+                        {/* Bottom Action Bar */}
+                        <div className="pt-2 flex items-center justify-between border-t border-slate-100">
+                          <span className="text-xs font-semibold text-slate-500">
+                            3 active room balances
+                          </span>
 
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setActiveTab("vault");
+                              setActiveTab("friends");
                             }}
-                            className="flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-slate-800 active:scale-95 transition-all"
+                            className="flex items-center gap-1.5 rounded-full bg-slate-900 border border-slate-800 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-slate-800 active:scale-95 transition-all"
                           >
-                            <span>View Vault</span>
-                            <ArrowRight className="h-3.5 w-3.5" />
+                            <span>View Ledger →</span>
                           </button>
                         </div>
                       </div>

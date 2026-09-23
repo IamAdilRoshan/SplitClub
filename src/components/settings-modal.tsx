@@ -56,6 +56,25 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
     }
   }, [authProfile]);
 
+  if (loading) {
+    return (
+      <div className="space-y-4 p-6 bg-white/80 border border-slate-100 rounded-3xl shadow-sm animate-pulse">
+        <div className="flex items-center gap-4">
+          <div className="h-14 w-14 rounded-full bg-slate-200" />
+          <div className="space-y-2 flex-1">
+            <div className="h-4 w-1/2 rounded bg-slate-200" />
+            <div className="h-3 w-1/3 rounded bg-slate-200" />
+          </div>
+        </div>
+        <div className="space-y-3 pt-2">
+          <div className="h-10 w-full rounded-2xl bg-slate-200" />
+          <div className="h-10 w-full rounded-2xl bg-slate-200" />
+          <div className="h-12 w-full rounded-2xl bg-slate-200" />
+        </div>
+      </div>
+    );
+  }
+
   const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -120,9 +139,8 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
     }
     setIsSaving(true);
     try {
-      const {
-        data: { user: currentUser },
-      } = await supabase.auth.getUser();
+      const userRes = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+      const currentUser = userRes?.data?.user;
 
       const targetUser = currentUser || user;
       if (!targetUser) {
@@ -201,7 +219,7 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
   // Dynamic live UPI QR payload
   const cleanUpi = upiId.trim();
   const upiQrUrl = cleanUpi
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=180x180&bgcolor=18191D&color=CCFF00&data=${encodeURIComponent(
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=2&bgcolor=FFFFFF&color=0F172A&data=${encodeURIComponent(
         `upi://pay?pa=${cleanUpi}&pn=${encodeURIComponent(displayName || "Host")}&cu=INR`
       )}`
     : "";
@@ -355,11 +373,13 @@ export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
           {/* Dark Substrate Live UPI QR Preview */}
           {cleanUpi ? (
             <div className="flex items-center gap-4 p-3 rounded-2xl bg-[#121316] border border-white/5 mt-2">
-              <img
-                src={upiQrUrl}
-                alt={`UPI QR for ${cleanUpi}`}
-                className="h-20 w-20 rounded-xl border border-zinc-800 bg-[#18191D] p-1 shrink-0"
-              />
+              <div className="w-24 h-24 p-2 bg-white rounded-xl shadow-sm border border-slate-100 flex items-center justify-center shrink-0">
+                <img
+                  src={upiQrUrl}
+                  alt={`UPI QR for ${cleanUpi}`}
+                  className="w-full h-full object-contain"
+                />
+              </div>
               <div className="space-y-1 text-xs">
                 <span className="flex items-center gap-1.5 font-bold text-[#CCFF00] uppercase tracking-wider text-[10px] font-mono">
                   <QrCode className="h-3.5 w-3.5 text-[#CCFF00]" /> Verified Live UPI QR

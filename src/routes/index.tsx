@@ -391,7 +391,15 @@ function Home() {
 
       {/* VIEW 2: DEDICATED ROOMS TAB */}
       {activeTab === "rooms" && (
-        <div className="mt-5 space-y-5 animate-in fade-in duration-200">
+        !ready ? (
+          <div className="mt-5 space-y-4 p-6 bg-white/80 border border-slate-100 rounded-3xl shadow-sm animate-pulse">
+            <div className="h-6 w-1/3 bg-slate-200 rounded" />
+            <div className="h-10 w-full bg-slate-200 rounded-2xl" />
+            <div className="h-20 w-full bg-slate-200 rounded-2xl" />
+            <div className="h-20 w-full bg-slate-200 rounded-2xl" />
+          </div>
+        ) : (
+          <div className="mt-5 space-y-5 animate-in fade-in duration-200">
           <header className="flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold font-display text-white">All Table Rooms</h1>
@@ -482,6 +490,7 @@ function Home() {
             </div>
           )}
         </div>
+        )
       )}
 
       {/* VIEW 3: DEDICATED ANALYTICS / STATISTICS TAB */}
@@ -637,14 +646,17 @@ function RoomCard({
   onNavigate: (code: string, host: 1 | undefined) => void;
   onDelete: (code: string) => void;
 }) {
-  const isHost = bill.hostName === userName;
+  if (!bill) return null;
+  const hostName = bill?.hostName || (bill as any)?.host_name || "";
+  const isHost = hostName === userName;
+  const items = bill?.items || [];
   const grandTotal =
-    bill.items.reduce((sum, item) => sum + item.price, 0) +
-    (bill.taxAmount || 0) +
-    (bill.serviceCharge || 0);
+    items.reduce((sum, item) => sum + (item?.price || 0), 0) +
+    (bill?.taxAmount || 0) +
+    (bill?.serviceCharge || 0);
 
-  const userTotals = guestTotals(bill, userName);
-  const isUserPaid = userTotals.isPaid;
+  const userTotals = guestTotals(bill, userName || "");
+  const isUserPaid = userTotals?.isPaid;
 
   let amountDisplay = inr(grandTotal);
   let badgeText = "ACTIVE";
@@ -652,10 +664,10 @@ function RoomCard({
   let amountStyle = "text-white font-mono";
 
   if (isHost) {
-    const owedToHost = bill.items.reduce((sum, item) => {
-      const claimants = item.claims.filter(Boolean);
+    const owedToHost = items.reduce((sum, item) => {
+      const claimants = (item?.claims || []).filter(Boolean);
       if (claimants.length > 0 && !claimants.includes(userName)) {
-        return sum + item.price;
+        return sum + (item?.price || 0);
       }
       return sum;
     }, 0);

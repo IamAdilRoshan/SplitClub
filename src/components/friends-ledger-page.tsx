@@ -230,7 +230,7 @@ export function FriendsLedgerPage() {
       }
     }
 
-    const namePart = clean.includes("@") ? clean.split("@")[0] : clean.replace("SPLIT-", "");
+    const namePart = (clean.includes("@") ? clean.split("@")[0] : clean.replace("SPLIT-", "")) || "friend";
     const formattedName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
 
     const newFriend: FriendEntry = {
@@ -322,9 +322,11 @@ export function FriendsLedgerPage() {
   };
 
   const getInitials = (name: string) => {
-    const parts = name.trim().split(" ");
+    const parts = name.trim().split(" ").filter(Boolean);
     if (parts.length >= 2) {
-      return (parts[0][0] + parts[1][0]).toUpperCase();
+      const p0 = parts[0] || "";
+      const p1 = parts[1] || "";
+      return (p0.charAt(0) + p1.charAt(0)).toUpperCase();
     }
     return name.slice(0, 2).toUpperCase();
   };
@@ -498,7 +500,7 @@ export function FriendsLedgerPage() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <h3 className="text-sm font-bold text-slate-900 truncate">{friend.name}</h3>
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" title="Verified UPI Friend" />
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" aria-label="Verified UPI Friend" />
                     </div>
                     <p className="text-[11px] font-mono text-slate-400 truncate">
                       {friend.vpa} • <span className="text-slate-500">{friend.userCode}</span>

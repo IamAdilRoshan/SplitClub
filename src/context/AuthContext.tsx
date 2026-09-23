@@ -45,9 +45,14 @@ export type ProfileUpsertPayload = {
 };
 
 export async function upsertProfileRow(userId: string, payload: ProfileUpsertPayload) {
-  return await supabase
-    .from("profiles")
-    .upsert({ id: userId, updated_at: new Date().toISOString(), ...payload }, { onConflict: "id" });
+  try {
+    return await supabase
+      .from("profiles")
+      .upsert({ id: userId, updated_at: new Date().toISOString(), ...payload }, { onConflict: "id" });
+  } catch (err) {
+    console.warn("Profile upsert rejection:", err);
+    return { data: null, error: err as any };
+  }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -62,36 +67,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .from("profiles")
         .select("*")
         .eq("id", userId)
-        .single();
+        .maybeSingle();
 
-      if (error && error.code !== "PGRST116") {
-        console.error("Profile fetch error:", error);
+      if (error) {
+        console.warn("Profile fetch error:", error);
       }
 
       const userMeta = (user?.user_metadata || {}) as Record<string, string | undefined>;
       const metaName =
-        userMeta["full_name"] || userMeta["name"] || user?.email?.split("@")[0] || "";
-      const metaAvatar = userMeta["avatar_url"] || "";
+        userMeta?.["full_name"] || userMeta?.["name"] || user?.email?.split("@")?.[0] || "";
+      const metaAvatar = userMeta?.["avatar_url"] || "";
 
       if (data) {
         const fetchedProfile: UserProfile = {
-          id: data.id || userId,
-          email: user?.email || data.email || "",
-          username: data.username || (user?.email ? `@${user.email.split("@")[0]}` : "@user"),
-          displayName: data.display_name || data.full_name || metaName || "User",
-          avatarUrl: data.avatar_url || metaAvatar || "",
-          upiId: data.upi_id || data.upi_vpa || "",
-          monthlyCap: data.monthly_budget
+          id: data?.id || userId,
+          email: user?.email || data?.email || "",
+          username: data?.username || (user?.email ? `@${user.email.split("@")[0]}` : "@user"),
+          displayName: data?.display_name || data?.full_name || metaName || "User",
+          avatarUrl: data?.avatar_url || metaAvatar || "",
+          upiId: data?.upi_id || data?.upi_vpa || "",
+          monthlyCap: data?.monthly_budget
             ? Number(data.monthly_budget)
-            : data.monthly_cap
+            : data?.monthly_cap
               ? Number(data.monthly_cap)
               : 6000,
           defaultTipPercent:
-            typeof data.default_tip_percent === "number" ? data.default_tip_percent : 0,
+            typeof data?.default_tip_percent === "number" ? data.default_tip_percent : 0,
           roundingEnabled:
-            typeof data.rounding_enabled === "boolean" ? data.rounding_enabled : true,
+            typeof data?.rounding_enabled === "boolean" ? data.rounding_enabled : true,
           defaultSplitMode:
-            data.split_preference || data.default_split_mode || "itemized",
+            data?.split_preference || data?.default_split_mode || "itemized",
         };
 
         setProfile(fetchedProfile);
@@ -112,7 +117,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setProfile(defaultProfile);
       }
     } catch (err) {
-      console.error("Profile fetch exception:", err);
+      console.warn("Profile fetch exception:", err);
     } finally {
       setLoading(false);
     }
