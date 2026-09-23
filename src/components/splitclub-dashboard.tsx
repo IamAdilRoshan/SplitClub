@@ -29,14 +29,17 @@ import {
   Zap,
   Hash,
   Copy,
+  Trash2,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { parseReceiptImage, getStoredKey } from "@/components/receipt-scanner";
-import { listBills, inr, guestTotals, saveProfile, type Bill } from "@/lib/splitclub";
+import { listBills, deleteBill, inr, guestTotals, saveProfile, type Bill } from "@/lib/splitclub";
+import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 
 import { SpendStatisticsPage } from "@/components/spend-statistics-page";
 import { FriendsLedgerPage } from "@/components/friends-ledger-page";
+
 
 export interface SplitClubDashboardProps {
   userName?: string;
@@ -656,7 +659,7 @@ export function SplitClubDashboard({
                 className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#A3E635] to-[#84CC16] py-3.5 px-4 text-xs font-extrabold text-slate-950 shadow-[0_6px_20px_rgba(163,230,53,0.35)] hover:brightness-105 active:scale-95 transition"
               >
                 <Plus className="h-4 w-4 stroke-[3]" />
-                <span>+ Create Room</span>
+                <span>Create Room</span>
               </button>
 
               <button
@@ -665,7 +668,7 @@ export function SplitClubDashboard({
                 className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white/90 backdrop-blur-xl py-3.5 px-4 text-xs font-extrabold text-slate-700 shadow-sm hover:bg-white active:scale-95 transition"
               >
                 <Hash className="h-4 w-4 text-slate-500" />
-                <span># Join with Code</span>
+                <span>Join with Code</span>
               </button>
             </div>
 
@@ -682,6 +685,26 @@ export function SplitClubDashboard({
                   const isHost = b.hostName === profileName;
                   const grandTotal = b.items.reduce((s, item) => s + item.price, 0) + (b.taxAmount || 0) + (b.serviceCharge || 0);
                   const userTotals = guestTotals(b, profileName);
+
+                  const handleDeleteRoom = async (e: React.MouseEvent, roomId: string) => {
+                    e.stopPropagation();
+                    if (!confirm("Delete this room?")) return;
+                    try {
+                      if (supabase) {
+                        await supabase.from("claims").delete().eq("room_id", roomId);
+                        await supabase.from("room_items").delete().eq("room_id", roomId);
+                        await supabase.from("items").delete().eq("bill_id", roomId);
+                        await supabase.from("rooms").delete().eq("id", roomId);
+                        await supabase.from("rooms").delete().eq("room_code", roomId);
+                        await supabase.from("bills").delete().eq("id", roomId);
+                        await supabase.from("bills").delete().eq("room_code", roomId);
+                      }
+                    } catch (err) {
+                      console.error("Failed to delete room:", err);
+                    }
+                    deleteBill(roomId);
+                    setSavedBills((prev) => prev.filter((r) => r.code !== roomId));
+                  };
 
                   return (
                     <div
@@ -704,11 +727,21 @@ export function SplitClubDashboard({
                           <p className="text-xs text-slate-400 font-mono">Room #{b.code} · {b.items.length} Items</p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <span className="text-xs font-extrabold text-slate-900 block">{inr(grandTotal)}</span>
-                        <span className="text-[10px] font-semibold text-slate-400 uppercase">
-                          {isHost ? "HOST" : userTotals.total > 0 ? "PARTICIPANT" : "JOINED"}
-                        </span>
+                      <div className="flex items-center gap-3">
+                        <div className="text-right">
+                          <span className="text-xs font-extrabold text-slate-900 block">{inr(grandTotal)}</span>
+                          <span className="text-[10px] font-semibold text-slate-400 uppercase">
+                            {isHost ? "HOST" : userTotals.total > 0 ? "PARTICIPANT" : "JOINED"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteRoom(e, b.code)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 active:scale-90 transition-all"
+                          title="Delete room"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
                       </div>
                     </div>
                   );
