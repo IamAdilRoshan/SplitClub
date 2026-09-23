@@ -17,6 +17,7 @@ import { useAuth, upsertProfileRow, type UserProfile } from "@/context/AuthConte
 import { getProfile, saveProfile as saveLocalProfile } from "@/lib/splitclub";
 import { supabase } from "@/lib/supabase";
 import { AvatarCropModal } from "./avatar-crop-modal";
+import { SafeErrorBoundary } from "./SafeErrorBoundary";
 
 export function SettingsForm({ onSuccess }: { onSuccess?: () => void }) {
   const { user, profile: authProfile, fetchProfile, uploadAvatarBlob, signOut, loading, signInWithGoogle } = useAuth();
@@ -576,7 +577,9 @@ export function SettingsModal({
           </button>
         </header>
 
-        <SettingsForm onSuccess={onClose} />
+        <SafeErrorBoundary fallbackTitle="User Settings & Profile" onReset={onClose}>
+          <SettingsForm onSuccess={onClose} />
+        </SafeErrorBoundary>
       </div>
     </div>
   );

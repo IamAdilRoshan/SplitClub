@@ -1,0 +1,118 @@
+import React, { useState, useEffect } from "react";
+import { ArrowLeft, Plus, Hash, Users, Loader2 } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+
+interface RoomsScreenProps {
+  onBack: () => void;
+  onSelectRoom: (roomId: string) => void;
+  onCreateRoom: () => void;
+}
+
+export function RoomsScreen({ onBack, onSelectRoom, onCreateRoom }: RoomsScreenProps) {
+  const [rooms, setRooms] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchRooms() {
+      try {
+        setLoading(true);
+        const { data, error } = await supabase
+          .from("bills")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          console.warn("Error fetching rooms from Supabase, using local fallback:", error.message);
+          setRooms([]);
+        } else {
+          setRooms(data ?? []);
+        }
+      } catch (err) {
+        console.error("Rooms fetch error:", err);
+        setRooms([]);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchRooms();
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-[#F8F9FA] text-slate-900 px-5 pt-8 pb-20 font-sans">
+      {/* Header */}
+      <header className="flex items-center justify-between mb-6">
+        <button 
+          onClick={onBack}
+          type="button"
+          className="h-10 w-10 flex items-center justify-center rounded-full bg-white/80 border border-white/90 shadow-sm transition hover:bg-slate-50"
+        >
+          <ArrowLeft className="h-4 w-4 text-slate-700" />
+        </button>
+        <h1 className="text-base font-black">Split Rooms</h1>
+        <div className="w-10" />
+      </header>
+
+      {/* Primary Top Actions */}
+      <div className="grid grid-cols-2 gap-3 mb-6">
+        <button
+          type="button"
+          onClick={onCreateRoom}
+          className="flex items-center justify-center gap-2 p-3.5 rounded-2xl bg-gradient-to-r from-[#A3E635] to-[#84CC16] text-slate-950 font-bold shadow-sm active:scale-95 transition-transform"
+        >
+          <Plus className="h-4 w-4" />
+          <span className="text-xs">Create Room</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const code = prompt("Enter Room Code:");
+            if (code) onSelectRoom(code.trim());
+          }}
+          className="flex items-center justify-center gap-2 p-3.5 rounded-2xl bg-white/90 border border-slate-200/80 text-slate-700 font-bold shadow-sm active:scale-95 transition-transform"
+        >
+          <Hash className="h-4 w-4 text-slate-500" />
+          <span className="text-xs">Join Code</span>
+        </button>
+      </div>
+
+      {/* Rooms List / Skeleton */}
+      {loading ? (
+        <div className="flex flex-col items-center justify-center p-10 text-slate-400">
+          <Loader2 className="h-6 w-6 animate-spin text-lime-600 mb-2" />
+          <p className="text-xs font-semibold">Fetching active tables...</p>
+        </div>
+      ) : rooms.length === 0 ? (
+        <div className="rounded-3xl border border-white/90 bg-white/80 p-8 text-center backdrop-blur-xl">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 mb-3">
+            <Users className="h-5 w-5" />
+          </div>
+          <h3 className="text-sm font-bold text-slate-800">No active rooms found</h3>
+          <p className="text-xs text-slate-400 mt-1">Create a room or enter a room code above to start splitting.</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {rooms.map((room) => (
+            <div
+              key={room.id || room.room_code}
+              onClick={() => onSelectRoom(room.room_code || room.code || room.id)}
+              className="rounded-3xl border border-white/90 bg-white/85 p-4 shadow-sm backdrop-blur-xl active:scale-98 transition-transform cursor-pointer"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-extrabold text-slate-900">{room.restaurant_name || room.title || "Split Room"}</h4>
+                  <p className="text-xs text-slate-400">Code: {room.room_code || room.code || room.id?.slice(0, 6)}</p>
+                </div>
+                <span className="text-xs font-bold text-slate-900 font-mono">
+                  ₹{Number(room.total_bill ?? room.totalAmount ?? 0).toFixed(2)}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default RoomsScreen;

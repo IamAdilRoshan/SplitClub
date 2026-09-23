@@ -43,6 +43,9 @@ import { TopNav } from "@/components/top-nav";
 import { HeroBento } from "@/components/hero-bento";
 import { SpendingAnalyticsCard } from "@/components/spending-analytics-card";
 import { FloatingDock, type NavTab } from "@/components/floating-dock";
+import { SafeErrorBoundary } from "@/components/SafeErrorBoundary";
+import { ProfileScreen } from "@/components/ProfileScreen";
+import { RoomsScreen } from "@/components/RoomsScreen";
 import { ReceiptScanner } from "@/components/receipt-scanner";
 import { SplitClubDashboard } from "@/components/splitclub-dashboard";
 import { SpendStatisticsPage } from "@/components/spend-statistics-page";
@@ -389,108 +392,21 @@ function Home() {
       {/* Top App Bar Component */}
       <TopNav onOpenSettings={handleOpenProfile} />
 
-      {/* VIEW 2: DEDICATED ROOMS TAB */}
+      {/* VIEW 2: DEDICATED ROOMS LOBBY */}
       {activeTab === "rooms" && (
-        !ready ? (
-          <div className="mt-5 space-y-4 p-6 bg-white/80 border border-slate-100 rounded-3xl shadow-sm animate-pulse">
-            <div className="h-6 w-1/3 bg-slate-200 rounded" />
-            <div className="h-10 w-full bg-slate-200 rounded-2xl" />
-            <div className="h-20 w-full bg-slate-200 rounded-2xl" />
-            <div className="h-20 w-full bg-slate-200 rounded-2xl" />
-          </div>
-        ) : (
-          <div className="mt-5 space-y-5 animate-in fade-in duration-200">
-          <header className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold font-display text-white">All Table Rooms</h1>
-              <p className="text-xs text-zinc-400">Search and manage active &amp; settled bill sessions</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate({ to: "/create" })}
-              className="rounded-2xl bg-[#CCFF00] px-3.5 py-2 text-xs font-bold text-zinc-950 hover:bg-[#b8e600] transition flex items-center gap-1.5 shadow-md"
-            >
-              <Plus className="h-4 w-4 stroke-[3]" /> Host Room
-            </button>
-          </header>
-
-          {/* Search & Status Filter */}
-          <div className="space-y-3">
-            <div className="relative">
-              <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-zinc-500" />
-              <input
-                value={roomSearch}
-                onChange={(e) => setRoomSearch(e.target.value)}
-                placeholder="Search restaurant or room code…"
-                className="input-base pl-9 text-xs font-medium"
-              />
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setRoomFilter("all")}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition border ${
-                  roomFilter === "all"
-                    ? "border-[#CCFF00] bg-[#CCFF00]/15 text-[#CCFF00]"
-                    : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
-                }`}
-              >
-                All ({bills.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setRoomFilter("owed")}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition border ${
-                  roomFilter === "owed"
-                    ? "border-[#34D399] bg-[#34D399]/15 text-[#34D399]"
-                    : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
-                }`}
-              >
-                You Get Back
-              </button>
-              <button
-                type="button"
-                onClick={() => setRoomFilter("owe")}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition border ${
-                  roomFilter === "owe"
-                    ? "border-[#F87171] bg-[#F87171]/15 text-[#F87171]"
-                    : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
-                }`}
-              >
-                You Owe
-              </button>
-            </div>
-          </div>
-
-          {/* Filtered Rooms List */}
-          {filteredBills.length === 0 ? (
-            <div className="bento-card p-8 text-center space-y-2 bg-[#18191D] border border-white/5 rounded-[28px]">
-              <Receipt className="mx-auto h-8 w-8 text-zinc-600" />
-              <p className="text-xs text-zinc-400 font-medium">No matching rooms found.</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {filteredBills.map((b, idx) => (
-                <RoomCard
-                  key={b.code}
-                  bill={b}
-                  index={idx}
-                  userName={profile.name}
-                  onNavigate={(code, host) =>
-                    navigate({
-                      to: "/bill/$code",
-                      params: { code },
-                      search: { host },
-                    })
-                  }
-                  onDelete={(code) => setDeleteCode(code)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-        )
+        <SafeErrorBoundary fallbackTitle="Split Rooms Lobby" onReset={() => setActiveTab("home")}>
+          <RoomsScreen
+            onBack={() => setActiveTab("home")}
+            onSelectRoom={(code) =>
+              navigate({
+                to: "/bill/$code",
+                params: { code },
+                search: { host: undefined },
+              })
+            }
+            onCreateRoom={() => navigate({ to: "/create" })}
+          />
+        </SafeErrorBoundary>
       )}
 
       {/* VIEW 3: DEDICATED ANALYTICS / STATISTICS TAB */}
