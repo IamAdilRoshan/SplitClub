@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from "react";
-import { ArrowLeft, Plus, Hash, Users, Loader2, AlertCircle } from "lucide-react";
+import { ArrowLeft, Plus, Hash, Users, Loader2, AlertCircle, Trash2, Receipt } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 interface RoomsScreenProps {
@@ -62,6 +62,32 @@ export function RoomsScreen({ onBack, onSelectRoom, onCreateRoom }: RoomsScreenP
       isMounted = false;
     };
   }, []);
+
+  const handleDeleteRoom = async (e: React.MouseEvent, roomId: string) => {
+    e.stopPropagation(); // Prevent card navigation
+    if (!confirm("Are you sure you want to delete this room? All claimed items and settlements will be removed.")) return;
+
+    try {
+      if (supabase) {
+        // 1. Delete associated claims/items first
+        await supabase.from("claims").delete().eq("room_id", roomId);
+        await supabase.from("room_items").delete().eq("room_id", roomId);
+        await supabase.from("items").delete().eq("bill_id", roomId);
+
+        // 2. Delete room record from potential tables
+        await supabase.from("rooms").delete().eq("id", roomId);
+        await supabase.from("bills").delete().eq("id", roomId);
+        await supabase.from("rooms").delete().eq("room_code", roomId);
+        await supabase.from("bills").delete().eq("room_code", roomId);
+      }
+
+      // 3. Update local state immediately
+      setRooms((prev) => prev.filter((r) => r.id !== roomId && r.room_code !== roomId));
+    } catch (err: any) {
+      console.error("Failed to delete room:", err?.message || err);
+      alert("Could not delete room. Please try again.");
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] text-slate-900 px-5 pt-8 pb-20 font-sans">
@@ -127,23 +153,54 @@ export function RoomsScreen({ onBack, onSelectRoom, onCreateRoom }: RoomsScreenP
         </div>
       ) : (
         <div className="space-y-3">
-          {rooms.map((room) => (
-            <div
-              key={room.id || room.room_code}
-              onClick={() => onSelectRoom(room.room_code || room.code || room.id)}
-              className="rounded-3xl border border-white/90 bg-white/85 p-4 shadow-sm backdrop-blur-xl active:scale-98 transition-transform cursor-pointer"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-sm font-extrabold text-slate-900">{room.restaurant_name || room.title || "Split Room"}</h4>
-                  <p className="text-xs text-slate-400">Code: {room.room_code || room.code || room.id?.slice(0, 6)}</p>
+          {rooms.map((room) => {
+            const roomId = room.id || room.room_code || room.code;
+            const codeDisplay = room.room_code || room.code || (room.id ? String(room.id).slice(0, 6) : "ROOM");
+            const itemCount = Array.isArray(room.items) ? room.items.length : (room.item_count || 0);
+
+            return (
+              <div
+                key={roomId}
+                onClick={() => onSelectRoom(codeDisplay)}
+                className="group rounded-3xl border border-white/90 bg-white/85 p-4 shadow-sm backdrop-blur-xl hover:shadow-md active:scale-98 transition-all cursor-pointer flex items-center justify-between gap-3"
+              >
+                {/* Left: Receipt Icon Chip */}
+                <div className="h-11 w-11 bg-lime-50 border border-lime-100 text-lime-700 p-2.5 rounded-2xl flex items-center justify-center shrink-0">
+                  <Receipt className="h-5 w-5" />
                 </div>
-                <span className="text-xs font-bold text-slate-900 font-mono">
-                  ₹{Number(room.total_bill ?? room.totalAmount ?? 0).toFixed(2)}
-                </span>
+
+                {/* Middle: Title & Metadata */}
+                <div className="flex-1 min-w-0">
+                  <h4 className="text-sm font-extrabold text-slate-900 truncate">
+                    {room.restaurant_name || room.title || "Split Room"}
+                  </h4>
+                  <p className="text-xs text-slate-400 font-medium truncate mt-0.5">
+                    #{codeDisplay.toUpperCase()} {itemCount > 0 ? `• ${itemCount} items` : ""}
+                  </p>
+                </div>
+
+                {/* Right: Amount & Actions */}
+                <div className="flex flex-col items-end justify-between shrink-0 gap-1.5">
+                  <span className="text-sm font-extrabold text-slate-900 font-mono">
+                    ₹{Number(room.total_bill ?? room.totalAmount ?? 0).toFixed(2)}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 uppercase tracking-wider">
+                      {room.is_host ? "Host" : "Active"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => handleDeleteRoom(e, roomId)}
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 active:scale-90 transition-all"
+                      title="Delete Room"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
@@ -151,4 +208,5 @@ export function RoomsScreen({ onBack, onSelectRoom, onCreateRoom }: RoomsScreenP
 }
 
 export default RoomsScreen;
+
 
