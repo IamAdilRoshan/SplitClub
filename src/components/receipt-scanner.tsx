@@ -24,40 +24,10 @@ type GeminiReceipt = {
 
 const MAX_WIDTH = 1200;
 const JPEG_QUALITY = 0.8;
-const API_KEY_STORAGE = "splitclub_gemini_key";
-const MODEL = "gemini-3.5-flash-lite";
 
-const SYSTEM_PROMPT = `You are a receipt parsing engine. Analyze this image and extract the bill line items and tax breakdown into raw JSON with NO markdown formatting:
-{
-  "restaurant_name": "string or null",
-  "items": [
-    { "title": "Item name", "price": 0.00 }
-  ],
-  "subtotal": 0.00,
-  "cgst": 0.00,
-  "sgst": 0.00,
-  "gst_total": 0.00,
-  "service_charge": 0.00,
-  "discount": 0.00,
-  "grand_total": 0.00
-}
-Rules:
-- Extract the primary store or restaurant brand name from the top header of the receipt as "restaurant_name" (fallback to "Restaurant Bill" if unreadable).
-- Only include actual dishes, drinks, or retail items in items array with "title" and "price".
-- Look for CGST, SGST, GST, VAT, Service Charge, and Discounts.
-- If no tax or GST line item exists on the receipt, return 0.00 for cgst, sgst, and gst_total.
-- If CGST and SGST are listed as percentages or currency amounts, compute the total GST amount in currency as gst_total.
-- Ensure grand_total equals subtotal + gst_total + service_charge - discount.
-- Ignore store addresses, phone numbers, invoice IDs, dates, and payment metadata.`;
-
-const ENV_API_KEY =
-  (import.meta.env["VITE_GEMINI_API_KEY"] as string | undefined)?.trim() ||
-  "REMOVED_KEY";
-
+/** Receipt scanning runs on the server (`/api/scan-receipt`); the Gemini key never reaches the browser. */
 export function getStoredKey(): string {
-  if (ENV_API_KEY) return ENV_API_KEY;
-  if (typeof window === "undefined") return "";
-  return window.localStorage.getItem(API_KEY_STORAGE)?.trim() || "";
+  return "server";
 }
 
 export async function parseReceiptImage(file: File): Promise<{
@@ -148,51 +118,18 @@ function extractJson(text: string): GeminiReceipt {
 }
 
 async function callGemini(
-  apiKey: string,
+  _apiKey: string,
   base64: string,
   mimeType: string,
 ): Promise<GeminiReceipt> {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(
-    apiKey,
-  )}`;
-
-  const res = await fetch(endpoint, {
+  const res = await fetch("/api/scan-receipt", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: SYSTEM_PROMPT }, { inline_data: { mime_type: mimeType, data: base64 } }],
-        },
-      ],
-      generationConfig: {
-        temperature: 0,
-        responseMimeType: "application/json",
-      },
-    }),
+    body: JSON.stringify({ imageBase64: base64, mimeType }),
   });
-
-  if (!res.ok) {
-    let detail = "";
-    try {
-      const errJson = await res.json();
-      detail = errJson?.error?.message ?? "";
-    } catch {
-      /* ignore */
-    }
-    if (res.status === 400 || res.status === 403) {
-      throw new Error(detail || "Invalid Gemini API key. Update it and try again.");
-    }
-    throw new Error(detail || `Gemini request failed (${res.status}).`);
-  }
-
-  const json = await res.json();
-  const text: string | undefined =
-    json?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ??
-    undefined;
-  if (!text) throw new Error("Gemini returned no text. Try another photo.");
-  return extractJson(text);
+  const body = (await res.json().catch(() => ({}))) as GeminiReceipt & { error?: string };
+  if (!res.ok) throw new Error(body.error || `Receipt scan failed (${res.status}).`);
+  return body;
 }
 
 export type ExtractedTaxDetails = {
@@ -228,7 +165,7 @@ export function ReceiptScanner({
 
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [keyInput, setKeyInput] = useState("");
-  const hasEnvKey = Boolean(ENV_API_KEY);
+  const hasEnvKey = true;
 
   const runScan = async (file: File, apiKey: string) => {
     setError("");
@@ -296,8 +233,7 @@ export function ReceiptScanner({
   const saveKeyAndScan = async () => {
     const key = keyInput.trim();
     if (!key) return;
-    window.localStorage.setItem(API_KEY_STORAGE, key);
-    setShowKeyModal(false);
+        setShowKeyModal(false);
     setKeyInput("");
     const file = pendingFileRef.current;
     pendingFileRef.current = null;
