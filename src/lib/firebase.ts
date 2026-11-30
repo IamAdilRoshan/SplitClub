@@ -9,14 +9,24 @@ import { connectFirestoreEmulator, initializeFirestore, type Firestore } from "f
  */
 const useEmulators = import.meta.env.VITE_FIREBASE_EMULATORS === "true";
 
+/** The SplitClub Firebase project. `VITE_FIREBASE_*` env vars override it (e.g. for a staging project). */
+const PROJECT = {
+  apiKey: "AIzaSyCnfvg2S5Gu5ISbozBqBFKFNPcJZ6n4zz4",
+  authDomain: "splitclub-68c14.firebaseapp.com",
+  projectId: "splitclub-68c14",
+  appId: "1:482178321295:web:6a09b361936d76662499fa",
+  messagingSenderId: "482178321295",
+};
+
 const config = useEmulators
   ? { apiKey: "demo-key", authDomain: "localhost", projectId: "demo-splitclub", appId: "demo" }
   : {
-      apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? "",
-      authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? "",
-      projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? "",
-      appId: import.meta.env.VITE_FIREBASE_APP_ID ?? "",
-      messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? "",
+      apiKey: import.meta.env.VITE_FIREBASE_API_KEY || PROJECT.apiKey,
+      authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || PROJECT.authDomain,
+      projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || PROJECT.projectId,
+      appId: import.meta.env.VITE_FIREBASE_APP_ID || PROJECT.appId,
+      messagingSenderId:
+        import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || PROJECT.messagingSenderId,
     };
 
 export const isFirebaseConfigured = Boolean(config.apiKey && config.projectId);

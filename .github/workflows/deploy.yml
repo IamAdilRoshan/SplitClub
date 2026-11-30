@@ -1,11 +1,10 @@
-# Builds the static web app and deploys it to Firebase Hosting on every push to main.
+# Builds the static web app and deploys it to Firebase Hosting
+# (https://splitclub-68c14.web.app) on every push to main.
 #
-# One-time setup (repository Settings → Secrets and variables → Actions):
-#   Variables: FIREBASE_PROJECT_ID, VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN,
-#              VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID, VITE_FIREBASE_MESSAGING_SENDER_ID
-#   Secret:    FIREBASE_SERVICE_ACCOUNT  (JSON key of a service account with the
-#              "Firebase Hosting Admin", "API Keys Viewer" and "Cloud Run Viewer" roles)
-# Until FIREBASE_PROJECT_ID is set, the deploy job is skipped.
+# One-time setup: add a repository secret named FIREBASE_SERVICE_ACCOUNT
+# (Settings → Secrets and variables → Actions) containing the JSON key of a
+# service account with the "Firebase Hosting Admin", "API Keys Viewer" and
+# "Cloud Run Viewer" roles. Until it exists, the deploy step is skipped.
 name: Deploy to Firebase Hosting
 
 on:
@@ -19,11 +18,12 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ vars.FIREBASE_PROJECT_ID != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       checks: write
+    env:
+      HAS_DEPLOY_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -36,17 +36,16 @@ jobs:
 
       - name: Build static app
         run: npm run build:web
-        env:
-          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
 
       - name: Deploy
+        if: env.HAS_DEPLOY_KEY == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          projectId: splitclub-68c14
           channelId: live
+
+      - name: Deploy skipped
+        if: env.HAS_DEPLOY_KEY != 'true'
+        run: echo "::notice::Add the FIREBASE_SERVICE_ACCOUNT secret to deploy to Firebase Hosting."
