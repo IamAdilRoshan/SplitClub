@@ -1,53 +1,45 @@
-# SplitSmart App
+# SplitClub
 
-Build a zero-friction restaurant bill-splitting app called "SplitClub" using React, Tailwind CSS, and Lucide icons.
-Theme: Sleek Dark Mode (Background: #090B0E, Cards: #12161F with border-white/10, Neon Teal: #00F5D4 for active items, Neon Pink: #FF0054 for errors/locks).
+Split restaurant bills by what each person actually ate, and settle over UPI.
 
-Implement three distinct screens with clean navigation:
+The host adds the bill and shares a room code or QR. Friends open the link (no app or
+account needed), tick what they had, and pay the host on UPI. The host sees who has
+paid in real time.
 
-1. Landing View (`/`):
-   - Hero header: "SplitClub — Split the feast, not the friendship."
-   - Button 1: "Create New Bill (Host)" -> Opens `/create`.
-   - Button 2: "Join Bill (Guest)" -> Opens a modal with:
-     - A text input: "Enter 6-digit Room Code"
-     - A "Scan Table QR" button (uses the HTML5 camera scanner or simulates a scan).
-     - Once entered, redirects to `/bill/[code]`.
+## Stack
 
-2. Host Creation Screen (`/create`):
-   - Starts 100% EMPTY (no mock data).
-   - Form fields:
-     - Restaurant Name (e.g., "Empire Restaurant")
-     - Host UPI ID (e.g., "name@okhdfcbank")
-     - Add Dish Line: Item Name, Price, and Portion Count (Default: 1, or toggle to 4 quarters for dishes like Mandi).
-     - "Snap Receipt" button placeholder.
-   - Button: "Launch Bill & Generate QR" -> Generates a dynamic 6-digit Room Code and opens the Host Live Dashboard.
+- TanStack Start + React + Tailwind CSS
+- Firebase (free Spark plan): Firestore for data and live sync, Firebase Auth for sign-in
+  (Google, email link, and silent anonymous sign-in for guests)
 
-3. Guest Bill View (`/bill/[code]`):
-   - First-time visit: Modal asks "What's your name?" (guests enter their own name; DO NOT hardcode Rahul/Arjun).
-   - Shows empty or host-created dishes only.
-   - Fractional dish card: 4 interactive slots. Tapping claims 1/4 and displays the guest's own entered name.
-   - Sticky bottom dock: Shows the guest's food subtotal + proportionate GST.
-   - "Pay via UPI" button: triggers `upi://pay?pa={host_upi}&am={total}&cu=INR`.
+## Firebase setup
 
-This project was built with [Lovable](https://lovable.dev).
+1. Create a project at <https://console.firebase.google.com>.
+2. **Authentication → Sign-in method**: enable **Google**, **Email/Password** with
+   **Email link (passwordless sign-in)**, and **Anonymous** (used for guests).
+   Under **Settings → Authorized domains**, add the domain the app is served from.
+3. **Firestore Database**: create a database.
+4. **Rules**: paste the contents of [`firestore.rules`](firestore.rules) into
+   Firestore → Rules and publish (or `npx firebase-tools deploy --only firestore:rules`).
+5. **Project settings → Your apps → Web app**: copy the config values into the
+   `VITE_FIREBASE_*` variables (see [`.env.example`](.env.example)).
+6. Recommended: in Google Cloud Console → Credentials, restrict the web API key to
+   your site's domain(s).
 
-**Live app**: https://splitclub.lovable.app
+## Develop
 
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/ed9dff98-9c81-4b1f-b9d7-0b30721551b4).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+```bash
+npm install
+npm run emulators       # terminal 1: local Firebase (needs Java)
+npm run dev:emulators   # terminal 2: app against the emulators
+npm run test:rules      # security rules checks
 ```
+
+## How the split works
+
+- Items are **shared** (split equally between whoever ticks them), **portions**
+  (e.g. 4 quarters, each person takes some), **whole table** (split by everyone),
+  or **only me** (host pays).
+- Unclaimed items count towards the host until someone ticks them.
+- GST, service charge and tip are shared in proportion to each person's food.
+- Everyone's share is rounded to whole rupees; the host absorbs the rounding.

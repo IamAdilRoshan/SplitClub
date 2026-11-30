@@ -4,128 +4,63 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * SplitClub design tokens — light, minimal, one accent.
+ * Rules: surfaces are white on a warm off-white page; text is near-black with one
+ * muted grey; emerald is the only accent and is used sparingly (primary action,
+ * "you get back", settled states). No gradients, glows or blur.
+ */
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 8px);
-  --radius-2xl: 20px;
-  --radius-3xl: 28px;
-  --radius-4xl: 32px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
   --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--secondary);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--secondary);
+  --color-accent-foreground: var(--foreground);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-foreground: #ffffff;
+  --color-destructive-soft: var(--destructive-soft);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-chart: var(--chart);
 
-  /* Neo-Tactile Consumer Finance Palette */
-  --color-volt: #CCFF00;
-  --color-volt-dark: #b8e600;
-  --color-violet-hero-from: #7C3AED;
-  --color-violet-hero-to: #5B21B6;
-  --color-periwinkle: #C4B5FD;
-  --color-soft-mint: #34D399;
-  --color-soft-coral: #F87171;
-  --color-tactile-card: #18191D;
-  --color-tactile-card-alt: #1E1F24;
-
-  --font-display: "Plus Jakarta Sans", sans-serif;
-  --font-sans: "Plus Jakarta Sans", sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 :root {
-  --radius: 1.25rem;
-  /* Calibrated OLED-safe dark base canvas */
-  --background: #0E0F12;
-  --foreground: #F4F4F5;
-  /* High-tactile bento card fill */
-  --surface: #16171C;
-  --card: #16171C;
-  --card-foreground: #F4F4F5;
-  --popover: #16171C;
-  --popover-foreground: #F4F4F5;
-  
-  /* Volt Lime primary accent */
-  --neon: #D4FF00;
-  --neon-foreground: #000000;
-  --primary: #D4FF00;
-  --primary-foreground: #000000;
-  
-  /* Soft coral red for debts */
-  --danger: #F87171;
-  --destructive: #F87171;
-  --destructive-foreground: #FFFFFF;
-  
-  --secondary: #27272A;
-  --secondary-foreground: #F4F4F5;
-  --muted: #27272A;
-  --muted-foreground: #A1A1AA;
-  --accent: #27272A;
-  --accent-foreground: #F4F4F5;
-  --border: rgba(255, 255, 255, 0.07);
-  --input: rgba(255, 255, 255, 0.1);
-  --ring: #D4FF00;
-}
+  --background: #f7f7f5;
+  --foreground: #18181b;
+  --card: #ffffff;
+  --secondary: #f1f1ef;
+  --muted-foreground: #6b6b72;
+  --border: #e6e6e2;
+  --input: #dcdcd7;
 
-@utility input-base {
-  width: 100%;
-  border-radius: 1rem;
-  border: 1px solid var(--input);
-  background-color: #16171C;
-  padding: 0.75rem 1rem;
-  color: var(--foreground);
-  outline: none;
+  --primary: #047857;
+  --primary-foreground: #ffffff;
+  --primary-soft: #ecfdf5;
+  --chart: #059669;
 
-  &::placeholder {
-    color: var(--muted-foreground);
-  }
+  --destructive: #c2410c;
+  --destructive-soft: #fff4ed;
 
-  &:focus {
-    border-color: #D4FF00;
-  }
-}
-
-@utility glass-card {
-  background-color: #16171C;
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 28px;
-}
-
-@utility bento-card {
-  background-color: #16171C;
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 28px;
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
-}
-
-@keyframes receipt-scanline {
-  0% {
-    transform: translateY(-100%);
-  }
-  100% {
-    transform: translateY(600%);
-  }
-}
-
-.scanline {
-  animation: receipt-scanline 1.6s ease-in-out infinite;
+  --ring: #047857;
 }
 
 @layer base {
@@ -134,20 +69,72 @@
   }
 
   html,
-  body,
-  #root {
-    background-color: #0E0F12;
-    color: var(--color-foreground);
-    font-family: 'Plus Jakarta Sans', sans-serif;
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
   }
 
   h1,
   h2,
   h3 {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
+/* Numbers line up in lists and totals. */
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility card {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+@utility field {
+  width: 100%;
+  height: 2.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--input);
+  background-color: var(--card);
+  padding: 0 0.875rem;
+  font-size: 0.9375rem;
+  color: var(--foreground);
+  outline: none;
+  transition: border-color 120ms;
+
+  &::placeholder {
+    color: #a1a1a8;
+  }
+
+  &:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgb(4 120 87 / 0.12);
+  }
+}
+
+@utility label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

@@ -1,638 +1,332 @@
-import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import {
-  ArrowLeft,
-  Check,
-  Copy,
-  Minus,
-  Plus,
-  QrCode,
-  Rocket,
-  Share2,
-  Sparkles,
-  Trash2,
-  Users,
-  UtensilsCrossed,
-  X,
-} from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Minus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { ReceiptScanner } from "@/components/receipt-scanner";
-import { PartyChannelManager } from "@/lib/realtime";
-import { saveBillToSupabase } from "@/lib/db";
-import {
-  getProfile,
-  makeRoomCode,
-  saveBill,
-  saveProfile,
-  setGuestName,
-  inr,
-  type Bill,
-  type Dish,
-} from "@/lib/splitclub";
-
-import { useAuth } from "@/context/AuthContext";
+import { MemberShell } from "@/components/app-shell";
+import { Button, PageHeader, SectionTitle } from "@/components/kit";
+import { authErrorMessage, useAuth } from "@/context/AuthContext";
+import { createBill } from "@/lib/bills";
+import { inr, isUpi, newId } from "@/lib/split";
+import type { Item } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/create")({
-  head: () => ({
-    meta: [
-      { title: "Create a bill — SplitClub" },
-      {
-        name: "description",
-        content:
-          "Set up your restaurant bill, add dishes with quarter-plate portions, and launch a room QR.",
-      },
-      { property: "og:title", content: "Create a bill — SplitClub" },
-      {
-        property: "og:description",
-        content: "Host a table, add dishes, and generate a 6-digit room code.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
-  component: CreateBill,
+  head: () => ({ meta: [{ title: "New bill — SplitClub" }] }),
+  component: () => (
+    <MemberShell>
+      <CreateBill />
+    </MemberShell>
+  ),
 });
+
+type Mode = "shared" | "portions" | "table" | "me";
+
+const MODES: { value: Mode; label: string; hint: string }[] = [
+  { value: "shared", label: "Shared", hint: "Split equally by whoever had it" },
+  { value: "portions", label: "Portions", hint: "Fixed pieces, e.g. 4 quarters of a mandi" },
+  { value: "table", label: "Whole table", hint: "Everyone pays an equal part" },
+  { value: "me", label: "Only me", hint: "You pay for it yourself" },
+];
+
+/** "120" → 120, "5%" → 5% of `base`. Empty/invalid → 0. */
+function amountOrPercent(raw: string, base: number): number {
+  const s = raw.trim();
+  if (!s) return 0;
+  const n = parseFloat(s);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.round((s.endsWith("%") ? (base * n) / 100 : n) * 100) / 100;
+}
 
 function CreateBill() {
   const navigate = useNavigate();
-  const { user, profile: authProfile } = useAuth();
+  const { user, profile, updateProfile } = useAuth();
   const [restaurant, setRestaurant] = useState("");
-  const [upi, setUpi] = useState("");
   const [hostName, setHostName] = useState("");
-  const [items, setItems] = useState<Dish[]>([]);
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [portions, setPortions] = useState(1);
-  const [wholeTable, setWholeTable] = useState(false);
-  const [error, setError] = useState("");
-
-  const [includeTax, setIncludeTax] = useState(false);
-  const [taxRateInput, setTaxRateInput] = useState("0");
-  const [serviceChargeInput, setServiceChargeInput] = useState("");
-  const [selectedFriends, setSelectedFriends] = useState<string[]>([]);
-
-  useEffect(() => {
-    const p = getProfile();
-    const nameToUse = authProfile?.displayName || p.name;
-    const upiToUse = authProfile?.upiId || p.upi;
-    const defaultTip = authProfile?.defaultTipPercent ?? p.defaultTipPercent;
-    if (nameToUse) setHostName(nameToUse);
-    if (upiToUse) setUpi(upiToUse);
-    if (typeof defaultTip === "number" && defaultTip > 0 && !serviceChargeInput) {
-      // Set service charge input initial state if default tip is set
-      setServiceChargeInput("");
-    }
-
-    // Check for pending OCR scan data from header or quick log scan
-    if (typeof window !== "undefined") {
-      const pendingScan = window.sessionStorage.getItem("splitclub_pending_scan");
-      if (pendingScan) {
-        try {
-          const data = JSON.parse(pendingScan);
-          if (data.restaurantName) setRestaurant(data.restaurantName);
-          if (Array.isArray(data.dishes) && data.dishes.length > 0) setItems(data.dishes);
-          if (data.gstTotal > 0) {
-            setIncludeTax(true);
-            setTaxRateInput(String(data.gstTotal));
-          }
-          if (data.serviceCharge > 0) setServiceChargeInput(String(data.serviceCharge));
-          window.sessionStorage.removeItem("splitclub_pending_scan");
-          toast.success("Scanned receipt dishes loaded!");
-        } catch (e) {
-          /* ignore */
-        }
-      }
-    }
-  }, [authProfile]);
-
-  const addDish = () => {
-    const value = Number(price);
-    if (!name.trim() || !value || value <= 0) {
-      setError("Add a dish name and a price above zero.");
-      return;
-    }
-    const slots = wholeTable ? 1 : portions;
-    setItems((prev) => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        name: name.trim(),
-        price: value,
-        portions: slots,
-        claims: Array.from({ length: slots }, () => null),
-        wholeTable: wholeTable || undefined,
-      },
-    ]);
-    setName("");
-    setPrice("");
-    setPortions(1);
-    setWholeTable(false);
-    setError("");
-  };
-
-  const [launchedBill, setLaunchedBill] = useState<Bill | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [upi, setUpi] = useState("");
+  const [items, setItems] = useState<Item[]>([]);
+  const [gst, setGst] = useState("");
+  const [service, setService] = useState("");
+  const [tip, setTip] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // New item draft
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [mode, setMode] = useState<Mode>("shared");
+  const [portions, setPortions] = useState(4);
+
+  useEffect(() => {
+    if (!profile) return;
+    setHostName((v) => v || profile.displayName);
+    setUpi((v) => v || profile.upi);
+  }, [profile]);
+
+  const food = items.reduce((s, i) => s + i.price, 0);
+  const gstAmt = amountOrPercent(gst, food);
+  const serviceAmt = amountOrPercent(service, food);
+  const tipAmt = amountOrPercent(tip, food);
+  const total = food + gstAmt + serviceAmt + tipAmt;
+
+  const addItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    const value = parseFloat(price);
+    if (!name.trim()) {
+      toast.error("Give the item a name.");
+      return;
+    }
+    if (!(value > 0)) {
+      toast.error("Enter a price above zero.");
+      return;
+    }
+    const item: Item = {
+      id: newId(),
+      name: name.trim().slice(0, 60),
+      price: Math.round(value * 100) / 100,
+      portions: mode === "portions" ? portions : 1,
+    };
+    if (mode === "table") item.wholeTable = true;
+    if (mode === "me") item.hostOnly = true;
+    setItems((prev) => [...prev, item]);
+    setName("");
+    setPrice("");
+    setMode("shared");
+  };
+
   const launch = async () => {
-    if (!restaurant.trim() || !upi.trim()) {
-      setError("Restaurant name and host UPI ID are required.");
+    if (!user) return;
+    if (!restaurant.trim()) {
+      toast.error("Where did you eat?");
+      return;
+    }
+    if (!hostName.trim()) {
+      toast.error("Add your name so friends know who to pay.");
+      return;
+    }
+    if (!isUpi(upi)) {
+      toast.error("Enter a valid UPI ID, like name@okhdfcbank.");
       return;
     }
     if (items.length === 0) {
-      setError("Add at least one dish before launching.");
+      toast.error("Add at least one item.");
       return;
     }
+
     setSaving(true);
-    const code = makeRoomCode().toUpperCase();
-    const taxNum = includeTax ? Number(taxRateInput) : 0;
-    const scNum = Number(serviceChargeInput);
-
-    const newBill: Bill = {
-      code,
-      restaurant: restaurant.trim(),
-      upi: upi.trim(),
-      hostName: hostName.trim() || undefined,
-      items,
-      createdAt: Date.now(),
-      taxRate: !isNaN(taxNum) && taxNum >= 0 ? taxNum : 0,
-      serviceCharge: !isNaN(scNum) && scNum > 0 ? scNum : undefined,
-    };
-
-    saveBill(newBill);
-    if (hostName.trim()) {
-      setGuestName(code, hostName.trim());
-      const profile = getProfile();
-      saveProfile({ ...profile, name: hostName.trim(), upi: upi.trim() });
+    try {
+      const code = await createBill(user.uid, {
+        restaurant: restaurant.trim().slice(0, 80),
+        hostName: hostName.trim().slice(0, 40),
+        upi: upi.trim(),
+        taxAmount: gstAmt,
+        serviceCharge: serviceAmt,
+        tip: tipAmt,
+        items: items.map(({ id: _id, ...rest }) => rest),
+      });
+      // Remember name/UPI for next time.
+      if (profile && (profile.upi !== upi.trim() || !profile.displayName)) {
+        void updateProfile({
+          upi: upi.trim(),
+          displayName: profile.displayName || hostName.trim(),
+        });
+      }
+      void navigate({ to: "/bill/$code", params: { code } });
+    } catch (e) {
+      toast.error(authErrorMessage(e));
+      setSaving(false);
     }
-
-    // Persist to Supabase Database
-    await saveBillToSupabase(newBill, user?.id);
-
-    setSaving(false);
-    navigate({
-      to: "/bill/$code",
-      params: { code },
-      search: { host: 1 },
-    });
   };
-
-  const copyCode = (codeText: string) => {
-    navigator.clipboard?.writeText(codeText);
-    setCopied(true);
-    toast.success("Room code copied to clipboard!");
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const total = items.reduce((sum, i) => sum + i.price, 0);
 
   return (
-    <main className="relative min-h-screen bg-[#F8F9FA] text-slate-900 antialiased selection:bg-lime-200 overflow-x-hidden">
-      {/* Diffuse Ambient Background Glows */}
-      <div className="pointer-events-none absolute -top-16 -left-16 h-80 w-80 rounded-full bg-[#D9F99D]/40 blur-[80px]" />
-      <div className="pointer-events-none absolute top-36 -right-20 h-80 w-80 rounded-full bg-[#E0E7FF]/50 blur-[90px]" />
-      <div className="pointer-events-none absolute bottom-20 left-4 h-72 w-72 rounded-full bg-[#DDD6FE]/30 blur-[90px]" />
+    <div className="pb-24">
+      <PageHeader title="New bill" back="/" />
 
-      <div className="relative z-10 mx-auto w-full max-w-xl space-y-6 px-5 py-8 pb-36 font-sans">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-slate-900 uppercase tracking-wider transition"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to Dashboard
-        </Link>
-
-        <header className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Host a new bill</h1>
-          <p className="text-xs font-medium text-slate-400">
-            Nothing is pre-filled — this table is yours.
-          </p>
-        </header>
-
-        <section className="bg-white/85 backdrop-blur-xl border border-white/90 shadow-[0_12px_36px_rgba(0,0,0,0.03)] rounded-3xl p-5 space-y-4">
-          <Field label="Merchant / Place / Bill Title">
+      <section className="card space-y-4 p-4">
+        <div>
+          <label className="label" htmlFor="restaurant">
+            Place
+          </label>
+          <input
+            id="restaurant"
+            className="field"
+            placeholder="Empire Restaurant"
+            maxLength={80}
+            value={restaurant}
+            onChange={(e) => setRestaurant(e.target.value)}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="label" htmlFor="host">
+              Your name
+            </label>
             <input
-              value={restaurant}
-              onChange={(e) => setRestaurant(e.target.value)}
-              placeholder="Empire Store / Uber Trip / Dinner"
-              className="w-full bg-white/80 border border-slate-200/80 rounded-2xl px-4 py-3.5 text-slate-900 placeholder:text-slate-400 text-sm shadow-[0_2px_8px_rgba(0,0,0,0.02)] backdrop-blur-md focus:border-lime-400 focus:ring-2 focus:ring-lime-300/30 outline-none transition"
-            />
-          </Field>
-          <Field label="Host UPI ID">
-            <input
-              value={upi}
-              onChange={(e) => setUpi(e.target.value)}
-              placeholder="name@okhdfcbank"
-              className="w-full bg-white/80 border border-slate-200/80 rounded-2xl px-4 py-3.5 text-slate-900 placeholder:text-slate-400 text-sm shadow-[0_2px_8px_rgba(0,0,0,0.02)] backdrop-blur-md focus:border-lime-400 focus:ring-2 focus:ring-lime-300/30 outline-none transition"
-            />
-          </Field>
-          <Field label="Your name (host)">
-            <input
+              id="host"
+              className="field"
+              maxLength={40}
               value={hostName}
               onChange={(e) => setHostName(e.target.value)}
-              placeholder="Who's hosting?"
-              className="w-full bg-white/80 border border-slate-200/80 rounded-2xl px-4 py-3.5 text-slate-900 placeholder:text-slate-400 text-sm shadow-[0_2px_8px_rgba(0,0,0,0.02)] backdrop-blur-md focus:border-lime-400 focus:ring-2 focus:ring-lime-300/30 outline-none transition"
             />
-          </Field>
-
-          {/* Select Friends to Table */}
-          <div className="space-y-2 pt-1">
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
-              Select Friends to Table
+          </div>
+          <div>
+            <label className="label" htmlFor="upi">
+              Your UPI ID
             </label>
-            <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-1">
-              {[
-                { id: "f-1", name: "Abhinav Sharma", vpa: "abhinav@oksbi" },
-                { id: "f-2", name: "Rohan Sharma", vpa: "rohan@okhdfc" },
-                { id: "f-3", name: "Priya Patel", vpa: "priya@upi" },
-                { id: "f-4", name: "Vikram Singh", vpa: "vikram@paytm" },
-              ].map((friend) => {
-                const isSelected = selectedFriends.includes(friend.id);
-                return (
-                  <button
-                    key={friend.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedFriends((prev) =>
-                        isSelected ? prev.filter((id) => id !== friend.id) : [...prev, friend.id]
-                      );
-                    }}
-                    className={`relative flex items-center gap-2 rounded-2xl border px-3.5 py-2 text-xs font-bold transition-all active:scale-95 whitespace-nowrap ${
-                      isSelected
-                        ? "border-lime-400 bg-lime-50 text-slate-900 shadow-xs ring-2 ring-lime-400/50"
-                        : "border-slate-200/70 bg-white/80 text-slate-600 hover:bg-white"
-                    }`}
-                  >
-                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-[10px] font-extrabold text-white">
-                      {friend.name.charAt(0)}
-                    </div>
-                    <span>{friend.name.split(" ")[0]}</span>
-                    {isSelected && (
-                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-lime-400 text-slate-950">
-                        <Check className="h-2.5 w-2.5 stroke-[3]" />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            {selectedFriends.length > 0 && (
-              <p className="text-[11px] font-semibold text-emerald-600">
-                {selectedFriends.length} friend{selectedFriends.length > 1 ? "s" : ""} pre-selected for table claims.
-              </p>
-            )}
+            <input
+              id="upi"
+              className="field"
+              placeholder="name@okhdfcbank"
+              autoCapitalize="none"
+              autoCorrect="off"
+              value={upi}
+              onChange={(e) => setUpi(e.target.value)}
+            />
           </div>
+        </div>
+      </section>
 
-          {/* Tax / GST Card */}
-          <div className="space-y-3 rounded-2xl border border-white/90 bg-white/75 p-4 shadow-sm backdrop-blur-md">
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={includeTax}
-                  onChange={(e) => setIncludeTax(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 accent-lime-500"
-                />
-                <span className="text-sm font-semibold text-slate-800">Include Tax / GST</span>
-              </label>
-              <span className="text-xs font-medium text-slate-400">
-                {includeTax ? `${taxRateInput || 0}% Tax applied` : "No Tax (₹0)"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="GST / Tax (%)">
-                <input
-                  value={taxRateInput}
-                  onChange={(e) => {
-                    setTaxRateInput(e.target.value.replace(/[^\d.]/g, ""));
-                    if (!includeTax) setIncludeTax(true);
-                  }}
-                  disabled={!includeTax}
-                  inputMode="decimal"
-                  placeholder="0"
-                  className="w-full bg-white/80 border border-slate-200/80 rounded-2xl px-4 py-3 text-slate-900 placeholder:text-slate-400 text-sm shadow-[0_2px_8px_rgba(0,0,0,0.02)] backdrop-blur-md focus:border-lime-400 focus:ring-2 focus:ring-lime-300/30 outline-none transition disabled:opacity-40"
-                />
-              </Field>
-              <Field label="Service Charge / Tip (₹)">
-                <input
-                  value={serviceChargeInput}
-                  onChange={(e) => setServiceChargeInput(e.target.value.replace(/[^\d.]/g, ""))}
-                  inputMode="decimal"
-                  placeholder="0"
-                  className="w-full bg-white/80 border border-slate-200/80 rounded-2xl px-4 py-3 text-slate-900 placeholder:text-slate-400 text-sm shadow-[0_2px_8px_rgba(0,0,0,0.02)] backdrop-blur-md focus:border-lime-400 focus:ring-2 focus:ring-lime-300/30 outline-none transition"
-                />
-              </Field>
-            </div>
-          </div>
-
-          <ReceiptScanner
-            onAddItems={(dishes) => {
-              setItems((prev) => [...prev, ...dishes]);
-              setError("");
-            }}
-            onDetectTax={(extracted) => {
-              if (extracted.restaurantName) setRestaurant(extracted.restaurantName);
-              if (extracted.includeTax !== undefined) {
-                setIncludeTax(extracted.includeTax);
-                setTaxRateInput(String(extracted.gstPercent || 0));
-              } else if (typeof extracted.gstPercent === "number" && extracted.gstPercent > 0) {
-                setTaxRateInput(String(extracted.gstPercent));
-                setIncludeTax(true);
-              } else {
-                setIncludeTax(false);
-                setTaxRateInput("0");
-              }
-              if (extracted.serviceCharge > 0) setServiceChargeInput(String(extracted.serviceCharge));
-            }}
-          />
-        </section>
-
-        {/* Bill Items Controlled Editable List */}
-        <section className="bg-white/85 backdrop-blur-xl border border-white/90 shadow-[0_12px_36px_rgba(0,0,0,0.03)] rounded-3xl p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-              <UtensilsCrossed className="h-4 w-4 text-lime-600" /> Bill Line Items ({items.length})
-            </h2>
-            <button
-              type="button"
-              onClick={() => {
-                setItems((prev) => [
-                  ...prev,
-                  {
-                    id: crypto.randomUUID(),
-                    name: "",
-                    price: 0,
-                    portions: 1,
-                    claims: [null],
-                  },
-                ]);
-              }}
-              className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50 active:scale-95 transition"
-            >
-              <Plus className="h-3.5 w-3.5 text-lime-600" /> Add Item
-            </button>
-          </div>
-
-          {/* Individual Editable Dish Rows */}
-          {items.length === 0 ? (
-            <div className="py-6 text-center border-2 border-dashed border-slate-200/80 rounded-2xl bg-white/40 p-4">
-              <p className="text-xs font-bold text-slate-500">No bill items added yet</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Use "Snap Receipt" above or tap "+ Add Item" to type manually.</p>
-            </div>
-          ) : (
-            <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1 no-scrollbar">
+      <section className="mt-6">
+        <SectionTitle>Items {items.length > 0 && `· ${items.length}`}</SectionTitle>
+        <div className="card overflow-hidden">
+          {items.length > 0 && (
+            <ul className="divide-y divide-border border-b border-border">
               {items.map((item) => (
-                <div key={item.id} className="space-y-2.5 p-3.5 rounded-2xl bg-white/90 border border-slate-200/80 shadow-sm backdrop-blur-md">
-                  <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2">
-                    <input
-                      type="text"
-                      value={item.name}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, name: val } : i)));
-                      }}
-                      placeholder="Dish or charge name"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs font-bold text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-lime-400 transition"
-                    />
-                    <div className="relative">
-                      <span className="absolute left-2.5 top-2 text-xs font-bold text-slate-400">₹</span>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={item.price || ""}
-                        onChange={(e) => {
-                          const val = Number(e.target.value.replace(/[^\d.]/g, "")) || 0;
-                          setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, price: val } : i)));
-                        }}
-                        placeholder="0"
-                        className="w-24 rounded-xl border border-slate-200 bg-slate-50/80 pl-6 pr-3 py-2 text-xs font-bold font-mono text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-lime-400 transition"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setItems((prev) => prev.filter((i) => i.id !== item.id))}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400 hover:text-rose-500 hover:border-rose-200 transition"
-                      aria-label={`Remove ${item.name}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                <li key={item.id} className="flex items-center gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{item.name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {item.hostOnly
+                        ? "Only me"
+                        : item.wholeTable
+                          ? "Whole table"
+                          : item.portions > 1
+                            ? `${item.portions} portions`
+                            : "Shared"}
+                    </p>
                   </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1.5 border-t border-slate-100">
-                    <div className="flex items-center gap-1.5">
-                      {[1, 2, 4].map((p) => (
-                        <button
-                          key={p}
-                          type="button"
-                          onClick={() =>
-                            setItems((prev) =>
-                              prev.map((i) =>
-                                i.id === item.id ? { ...i, portions: p, wholeTable: undefined } : i
-                              )
-                            )
-                          }
-                          className={`rounded-lg px-2.5 py-1 text-[10px] font-bold transition ${
-                            !item.wholeTable && item.portions === p
-                              ? "border border-lime-400 bg-lime-100/80 text-lime-900"
-                              : "border border-slate-200/60 bg-white/70 text-slate-500 hover:bg-slate-50"
-                          }`}
-                        >
-                          {p === 1 ? "Whole" : p === 2 ? "Half (2)" : "Quarters (4)"}
-                        </button>
-                      ))}
-                    </div>
-
-                    <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-slate-600">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(item.wholeTable)}
-                        onChange={(e) =>
-                          setItems((prev) =>
-                            prev.map((i) =>
-                              i.id === item.id
-                                ? { ...i, wholeTable: e.target.checked || undefined, portions: e.target.checked ? 1 : i.portions }
-                                : i
-                            )
-                          )
-                        }
-                        className="h-3.5 w-3.5 rounded border-slate-300 accent-lime-500"
-                      />
-                      <span>Whole Table</span>
-                    </label>
-                  </div>
-                </div>
+                  <span className="num">{inr(item.price, { decimals: item.price % 1 !== 0 })}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${item.name}`}
+                    onClick={() => setItems((prev) => prev.filter((i) => i.id !== item.id))}
+                    className="-mr-2 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-destructive"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
 
-          {/* Quick Manual Entry Add Box */}
-          <div className="pt-2 border-t border-slate-100 space-y-2">
-            <span className="text-[10px] font-bold tracking-wider uppercase text-slate-400 block">Quick Add Item</span>
-            <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+          <form onSubmit={addItem} className="space-y-3 p-4">
+            <div className="grid grid-cols-[2fr_1fr] gap-2">
               <input
+                aria-label="Item name"
+                className="field"
+                placeholder="Chicken mandi"
+                maxLength={60}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Item name (e.g. Pizza)"
-                className="w-full bg-white border border-slate-200/80 rounded-xl px-3 py-2 text-slate-900 placeholder:text-slate-400 text-xs outline-none focus:border-lime-400"
               />
               <input
-                value={price}
-                onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ""))}
+                aria-label="Price in rupees"
+                className="field num"
                 inputMode="decimal"
-                placeholder="Price (₹)"
-                className="w-24 bg-white border border-slate-200/80 rounded-xl px-3 py-2 text-slate-900 placeholder:text-slate-400 text-xs outline-none focus:border-lime-400"
+                placeholder="₹ 0"
+                value={price}
+                onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ""))}
               />
-              <button
-                type="button"
-                onClick={addDish}
-                className="flex items-center justify-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 transition active:scale-95"
-              >
-                <Plus className="h-3.5 w-3.5" /> Add
-              </button>
             </div>
-          </div>
-
-          {/* Dynamic Total Breakdown Summary Card */}
-          {items.length > 0 && (
-            <div className="p-3.5 space-y-2 rounded-2xl bg-slate-50/80 border border-slate-200/60">
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="bg-white p-2.5 rounded-xl border border-slate-100">
-                  <span className="text-slate-400 block text-[10px] font-bold tracking-wider uppercase">SUBTOTAL (ITEMS)</span>
-                  <span className="font-bold text-slate-900">{inr(total)}</span>
-                </div>
-                <div className="bg-white p-2.5 rounded-xl border border-slate-100">
-                  <span className="text-slate-400 block text-[10px] font-bold tracking-wider uppercase">GST ({includeTax ? taxRateInput || "0" : "0"}%)</span>
-                  <span className="font-bold text-slate-900">{inr(includeTax ? total * ((Number(taxRateInput) || 0) / 100) : 0)}</span>
-                </div>
-                <div className="bg-white p-2.5 rounded-xl border border-slate-100">
-                  <span className="text-slate-400 block text-[10px] font-bold tracking-wider uppercase">SERVICE CHARGE</span>
-                  <span className="font-bold text-slate-900">{inr(Number(serviceChargeInput) || 0)}</span>
-                </div>
-                <div className="bg-lime-100/70 p-2.5 rounded-xl border border-lime-200">
-                  <span className="text-lime-900 block text-[10px] font-bold tracking-wider uppercase">GRAND TOTAL</span>
-                  <span className="font-black text-slate-950 text-sm">
-                    {inr(total + (includeTax ? total * ((Number(taxRateInput) || 0) / 100) : 0) + (Number(serviceChargeInput) || 0))}
-                  </span>
+            <div className="flex flex-wrap gap-2">
+              {MODES.map((m) => (
+                <button
+                  key={m.value}
+                  type="button"
+                  title={m.hint}
+                  onClick={() => setMode(m.value)}
+                  className={cn(
+                    "h-8 shrink-0 rounded-full border px-3 text-sm transition-colors",
+                    mode === m.value
+                      ? "border-primary bg-primary-soft font-medium text-primary"
+                      : "border-border text-muted-foreground hover:bg-secondary",
+                  )}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {MODES.find((m) => m.value === mode)?.hint}
+            </p>
+            {mode === "portions" && (
+              <div className="flex items-center justify-between rounded-[10px] bg-secondary px-3 py-2">
+                <span className="text-sm">Number of portions</span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    aria-label="Fewer portions"
+                    onClick={() => setPortions((p) => Math.max(2, p - 1))}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-card"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <span className="num w-4 text-center font-medium">{portions}</span>
+                  <button
+                    type="button"
+                    aria-label="More portions"
+                    onClick={() => setPortions((p) => Math.min(12, p + 1))}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-card"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
-            </div>
-          )}
-        </section>
+            )}
+            <Button type="submit" variant="secondary" block>
+              <Plus className="h-4 w-4" /> Add item
+            </Button>
+          </form>
+        </div>
+      </section>
 
-        {error && (
-          <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-600">
-            {error}
+      <section className="mt-6">
+        <SectionTitle>Taxes &amp; extras</SectionTitle>
+        <div className="card grid grid-cols-3 gap-2 p-4">
+          {[
+            { id: "gst", label: "GST", value: gst, set: setGst },
+            { id: "svc", label: "Service", value: service, set: setService },
+            { id: "tip", label: "Tip", value: tip, set: setTip },
+          ].map((f) => (
+            <div key={f.id}>
+              <label className="label" htmlFor={f.id}>
+                {f.label}
+              </label>
+              <input
+                id={f.id}
+                className="field num"
+                inputMode="decimal"
+                placeholder="₹ or %"
+                value={f.value}
+                onChange={(e) => f.set(e.target.value.replace(/[^0-9.%]/g, ""))}
+              />
+            </div>
+          ))}
+          <p className="col-span-3 text-sm text-muted-foreground">
+            Type an amount, or a percentage like 5%. Shared in proportion to what each person ate.
           </p>
-        )}
-      </div>
-
-      {/* Floating CTA Bottom Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/80 bg-white/85 p-4 backdrop-blur-xl shadow-lg">
-        <div className="mx-auto max-w-xl">
-          <button
-            type="button"
-            onClick={launch}
-            disabled={saving}
-            className="w-full bg-gradient-to-r from-[#A3E635] to-[#84CC16] text-slate-950 font-bold py-4 rounded-2xl shadow-[0_8px_25px_rgba(163,230,53,0.35)] active:scale-98 transition flex items-center justify-center gap-2 text-base disabled:opacity-60"
-          >
-            <Rocket className="h-5 w-5" />{" "}
-            {saving ? "Saving to Supabase…" : "Launch Bill & Generate QR"}
-          </button>
         </div>
-      </div>
+      </section>
 
-      {/* Success QR Modal (Daylight Frosted Theme) */}
-      {launchedBill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-md">
-          <div className="relative w-full max-w-sm space-y-5 rounded-3xl border border-white/90 bg-white/95 p-6 text-center shadow-2xl backdrop-blur-2xl text-slate-900 animate-in zoom-in-95 duration-200">
-            <button
-              type="button"
-              onClick={() =>
-                navigate({
-                  to: "/bill/$code",
-                  params: { code: launchedBill.code },
-                  search: { host: 1 },
-                })
-              }
-              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600"
-            >
-              <X className="h-5 w-5" />
-            </button>
-
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-lime-100 text-lime-700 shadow-sm">
-              <Sparkles className="h-6 w-6" />
-            </div>
-
-            <div className="space-y-1">
-              <span className="inline-block rounded-full bg-lime-100 px-3 py-1 text-xs font-bold text-lime-800">
-                Table Live &amp; Saved to Cloud
-              </span>
-              <h2 className="text-2xl font-bold text-slate-900">{launchedBill.restaurant}</h2>
-              <p className="text-xs text-slate-500 font-medium">
-                Share this QR code or 6-character room code with table guests.
-              </p>
-            </div>
-
-            <div className="flex flex-col items-center gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200/60">
-              <div className="w-24 h-24 p-2 bg-white rounded-xl shadow-sm border border-slate-100 flex items-center justify-center shrink-0">
-                <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=2&bgcolor=FFFFFF&color=0F172A&data=${encodeURIComponent(
-                    typeof window !== "undefined"
-                      ? `${window.location.origin}/bill/${launchedBill.code}`
-                      : `/bill/${launchedBill.code}`,
-                  )}`}
-                  alt={`QR Code for room ${launchedBill.code}`}
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">ROOM CODE:</span>
-                <span className="font-mono text-2xl font-black tracking-[0.3em] text-slate-900">
-                  {launchedBill.code}
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={() => copyCode(launchedBill.code)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-3 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"
-              >
-                {copied ? (
-                  <Check className="h-4 w-4 text-emerald-600" />
-                ) : (
-                  <Copy className="h-4 w-4 text-slate-500" />
-                )}
-                {copied ? "Room Code Copied!" : "Copy Room Code"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  navigate({
-                    to: "/bill/$code",
-                    params: { code: launchedBill.code },
-                    search: { host: 1 },
-                  })
-                }
-                className="w-full bg-gradient-to-r from-[#A3E635] to-[#84CC16] text-slate-950 font-bold py-3.5 rounded-2xl shadow-[0_6px_20px_rgba(163,230,53,0.35)] active:scale-98 transition text-sm"
-              >
-                Enter Live Table Room
-              </button>
-            </div>
+      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-card/95 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
+          <div className="flex-1">
+            <p className="text-xs text-muted-foreground">Bill total</p>
+            <p className="num text-lg font-semibold">{inr(total, { decimals: total % 1 !== 0 })}</p>
           </div>
+          <Button onClick={launch} loading={saving} disabled={items.length === 0}>
+            Create bill
+          </Button>
         </div>
-      )}
-    </main>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block space-y-1.5">
-      <span className="text-[11px] font-bold tracking-wider uppercase text-slate-500">{label}</span>
-      {children}
-    </label>
+      </div>
+    </div>
   );
 }

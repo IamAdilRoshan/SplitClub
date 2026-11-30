@@ -1,0 +1,264 @@
+import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { ChevronLeft, Loader2, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: Variant;
+  size?: "md" | "sm";
+  loading?: boolean;
+  block?: boolean;
+};
+
+type Variant = "primary" | "secondary" | "ghost" | "danger";
+
+/** Button look, shared by <Button> and links that act as buttons. */
+export function buttonClass(variant: Variant = "primary", size: "md" | "sm" = "md", block = false) {
+  return cn(
+    "inline-flex items-center justify-center gap-2 rounded-[10px] font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none",
+    size === "md" ? "h-11 px-4 text-[15px]" : "h-9 px-3 text-sm",
+    variant === "primary" && "bg-primary text-primary-foreground hover:bg-[#065f46]",
+    variant === "secondary" && "border border-border bg-card text-foreground hover:bg-secondary",
+    variant === "ghost" && "text-muted-foreground hover:bg-secondary hover:text-foreground",
+    variant === "danger" &&
+      "border border-border bg-card text-destructive hover:bg-destructive-soft",
+    block && "w-full",
+  );
+}
+
+export function Button({
+  variant = "primary",
+  size = "md",
+  loading = false,
+  block = false,
+  className,
+  children,
+  disabled,
+  type = "button",
+  ...rest
+}: ButtonProps) {
+  return (
+    <button
+      type={type}
+      disabled={disabled || loading}
+      className={cn(buttonClass(variant, size, block), className)}
+      {...rest}
+    >
+      {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+      {children}
+    </button>
+  );
+}
+
+export function Card({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn("card", className)}>{children}</div>;
+}
+
+export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="mb-2 flex items-center justify-between px-1">
+      <h2 className="text-[13px] font-medium text-muted-foreground">{children}</h2>
+      {action}
+    </div>
+  );
+}
+
+export function PageHeader({
+  title,
+  back,
+  action,
+}: {
+  title: string;
+  back?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <header className="flex items-center gap-2 pb-4 pt-2">
+      {back && (
+        <Link
+          to={back}
+          aria-label="Back"
+          className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-secondary"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </Link>
+      )}
+      <h1 className="flex-1 truncate text-xl font-semibold">{title}</h1>
+      {action}
+    </header>
+  );
+}
+
+const AVATAR_TINTS = ["#e7f5ef", "#eef2f7", "#f6efe6", "#f3eef7", "#eef6f6"];
+
+export function Avatar({
+  name,
+  src,
+  size = 36,
+}: {
+  name: string;
+  src?: string | undefined;
+  size?: number;
+}) {
+  const initials =
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? "")
+      .join("") || "?";
+  const tint = AVATAR_TINTS[(name.charCodeAt(0) || 0) % AVATAR_TINTS.length];
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        className="shrink-0 rounded-full object-cover"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden
+      className="flex shrink-0 items-center justify-center rounded-full font-medium text-foreground"
+      style={{ width: size, height: size, background: tint, fontSize: size * 0.38 }}
+    >
+      {initials}
+    </span>
+  );
+}
+
+/** Bottom sheet on phones, centred dialog on wider screens. */
+export function Sheet({
+  open,
+  onClose,
+  title,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+      role="dialog"
+      aria-modal
+      aria-label={title}
+    >
+      <button
+        type="button"
+        aria-label="Close"
+        className="absolute inset-0 bg-black/30 animate-in fade-in"
+        onClick={onClose}
+      />
+      <div className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[18px] bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] animate-in slide-in-from-bottom-8 duration-200 sm:rounded-[18px]">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="-mr-2 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function EmptyState({
+  icon,
+  title,
+  body,
+  action,
+}: {
+  icon: ReactNode;
+  title: string;
+  body: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="card flex flex-col items-center px-6 py-10 text-center">
+      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+        {icon}
+      </div>
+      <p className="font-medium">{title}</p>
+      <p className="mt-1 max-w-xs text-sm text-muted-foreground">{body}</p>
+      {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+}
+
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="inline-flex rounded-[10px] bg-secondary p-1" role="tablist">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="tab"
+          aria-selected={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "h-8 rounded-[7px] px-3 text-sm transition-colors",
+            o.value === value
+              ? "bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+              : "text-muted-foreground",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Spinner() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center text-muted-foreground">
+      <Loader2 className="h-5 w-5 animate-spin" />
+    </div>
+  );
+}
+
+/** A label for who-owes-whom amounts. Positive = you get back. */
+export function Balance({ amount, className }: { amount: number; className?: string }) {
+  const rounded = Math.round(amount);
+  if (rounded === 0)
+    return <span className={cn("num text-muted-foreground", className)}>Settled</span>;
+  return (
+    <span
+      className={cn(
+        "num font-medium",
+        rounded > 0 ? "text-primary" : "text-destructive",
+        className,
+      )}
+    >
+      {rounded > 0 ? "+" : "−"}₹{Math.abs(rounded).toLocaleString("en-IN")}
+    </span>
+  );
+}

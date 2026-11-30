@@ -1,284 +1,199 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
-import type { User, Session } from "@supabase/supabase-js";
-import { supabase } from "@/lib/supabase";
-import { getProfile, saveProfile as saveLocalProfile } from "@/lib/splitclub";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  EmailAuthProvider,
+  GoogleAuthProvider,
+  isSignInWithEmailLink,
+  linkWithCredential,
+  linkWithPopup,
+  onAuthStateChanged,
+  sendSignInLinkToEmail,
+  signInAnonymously,
+  signInWithCredential,
+  signInWithEmailLink,
+  signInWithPopup,
+  signOut as fbSignOut,
+  type User,
+} from "firebase/auth";
+import { FirebaseError } from "firebase/app";
+import { firebase, isFirebaseConfigured } from "@/lib/firebase";
+import { DEFAULT_BUDGET, saveProfile, watchProfile } from "@/lib/profile";
+import type { Profile } from "@/lib/types";
 
-export type UserProfile = {
-  id: string;
-  email: string;
-  username?: string;
-  displayName: string;
-  avatarUrl?: string | undefined;
-  upiId?: string | undefined;
-  monthlyCap?: number | undefined;
-  defaultTipPercent?: number | undefined;
-  roundingEnabled?: boolean | undefined;
-  defaultSplitMode?: "itemized" | "equal" | undefined;
-};
+const EMAIL_KEY = "splitclub:signin-email";
 
-type AuthContextType = {
+type AuthState = {
+  /** Firebase user. Guests who joined a bill are anonymous users. */
   user: User | null;
-  session: Session | null;
-  profile: UserProfile | null;
+  /** True for a real account (Google / email), false for anonymous guests. */
+  isMember: boolean;
+  profile: Profile | null;
   loading: boolean;
+  configured: boolean;
   signInWithGoogle: () => Promise<void>;
-  sendMagicLink: (email: string) => Promise<{ error: Error | null }>;
+  sendEmailLink: (email: string) => Promise<void>;
+  /** Make sure there is at least an anonymous user (for guests joining a bill). */
+  ensureUser: () => Promise<User>;
+  updateProfile: (data: Partial<Profile>) => Promise<void>;
   signOut: () => Promise<void>;
-  fetchProfile: (userId: string) => Promise<void>;
-  updateProfile: (data: Partial<UserProfile>) => Promise<void>;
-  uploadAvatar: (file: File) => Promise<string>;
-  uploadAvatarBlob: (blob: Blob) => Promise<string>;
 };
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const AuthContext = createContext<AuthState | undefined>(undefined);
 
-export type ProfileUpsertPayload = {
-  username?: string;
-  display_name?: string;
-  full_name?: string;
-  avatar_url?: string;
-  upi_id?: string;
-  upi_vpa?: string;
-  monthly_budget?: number;
-  split_preference?: string;
-  [key: string]: any;
-};
-
-export async function upsertProfileRow(userId: string, payload: ProfileUpsertPayload) {
-  try {
-    return await supabase
-      .from("profiles")
-      .upsert({ id: userId, updated_at: new Date().toISOString(), ...payload }, { onConflict: "id" });
-  } catch (err) {
-    console.warn("Profile upsert rejection:", err);
-    return { data: null, error: err as any };
-  }
-}
-
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [loading, setLoading] = useState(isFirebaseConfigured);
 
-  const fetchProfile = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", userId)
-        .maybeSingle();
-
-      if (error) {
-        console.warn("Profile fetch error:", error);
-      }
-
-      const userMeta = (user?.user_metadata || {}) as Record<string, string | undefined>;
-      const metaName =
-        userMeta?.["full_name"] || userMeta?.["name"] || user?.email?.split("@")?.[0] || "";
-      const metaAvatar = userMeta?.["avatar_url"] || "";
-
-      if (data) {
-        const fetchedProfile: UserProfile = {
-          id: data?.id || userId,
-          email: user?.email || data?.email || "",
-          username: data?.username || (user?.email ? `@${user.email.split("@")[0]}` : "@user"),
-          displayName: data?.display_name || data?.full_name || metaName || "User",
-          avatarUrl: data?.avatar_url || metaAvatar || "",
-          upiId: data?.upi_id || data?.upi_vpa || "",
-          monthlyCap: data?.monthly_budget
-            ? Number(data.monthly_budget)
-            : data?.monthly_cap
-              ? Number(data.monthly_cap)
-              : 6000,
-          defaultTipPercent:
-            typeof data?.default_tip_percent === "number" ? data.default_tip_percent : 0,
-          roundingEnabled:
-            typeof data?.rounding_enabled === "boolean" ? data.rounding_enabled : true,
-          defaultSplitMode:
-            data?.split_preference || data?.default_split_mode || "itemized",
-        };
-
-        setProfile(fetchedProfile);
-      } else {
-        // Fallback default profile if row doesn't exist yet
-        const defaultProfile: UserProfile = {
-          id: userId,
-          email: user?.email || "",
-          username: user?.email ? `@${user.email.split("@")[0]}` : "@user",
-          displayName: metaName || "User",
-          avatarUrl: metaAvatar || "",
-          upiId: "",
-          monthlyCap: 6000,
-          defaultTipPercent: 0,
-          roundingEnabled: true,
-          defaultSplitMode: "itemized",
-        };
-        setProfile(defaultProfile);
-      }
-    } catch (err) {
-      console.warn("Profile fetch exception:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // Auth state + finishing an email sign-in link.
   useEffect(() => {
-    // Initial session fetch
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchProfile(session.user.id);
-      } else {
-        setLoading(false);
-      }
-    });
+    if (!isFirebaseConfigured) return;
+    const { auth } = firebase();
 
-    // Subscribe to Auth State Changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchProfile(session.user.id);
-      } else {
-        setProfile(null);
-        setLoading(false);
+    if (isSignInWithEmailLink(auth, window.location.href)) {
+      const email =
+        window.localStorage.getItem(EMAIL_KEY) ??
+        window.prompt("Confirm your email to finish signing in") ??
+        "";
+      if (email) {
+        const href = window.location.href;
+        const current = auth.currentUser;
+        const finish = current?.isAnonymous
+          ? linkWithCredential(current, EmailAuthProvider.credentialWithLink(email, href)).catch(
+              () => signInWithEmailLink(auth, email, href),
+            )
+          : signInWithEmailLink(auth, email, href);
+        void finish
+          .catch((e: unknown) => console.warn("Email link sign-in failed", e))
+          .finally(() => {
+            window.localStorage.removeItem(EMAIL_KEY);
+            window.history.replaceState(null, "", window.location.pathname);
+          });
       }
-    });
+    }
 
-    return () => {
-      subscription.unsubscribe();
-    };
+    return onAuthStateChanged(auth, (u) => {
+      setUser(u);
+      if (!u) setProfile(null);
+      setLoading(false);
+    });
   }, []);
 
-  const syncProfile = async (currentUser: User) => {
-    fetchProfile(currentUser.id);
-  };
-
-  const signInWithGoogle = async () => {
-    const redirectUrl = typeof window !== "undefined" ? window.location.origin : undefined;
-    await supabase.auth.signInWithOAuth({
-      provider: "google",
-      ...(redirectUrl ? { options: { redirectTo: redirectUrl } } : {}),
+  // Live profile for signed-in members; create it on first sign-in.
+  useEffect(() => {
+    if (!user || user.isAnonymous) return;
+    let created = false;
+    return watchProfile(user.uid, (p) => {
+      if (p) {
+        setProfile(p);
+      } else if (!created) {
+        created = true;
+        const fresh: Profile = {
+          displayName: user.displayName ?? user.email?.split("@")[0] ?? "",
+          upi: "",
+          monthlyBudget: DEFAULT_BUDGET,
+        };
+        setProfile(fresh);
+        void saveProfile(user.uid, fresh);
+      }
     });
-  };
+  }, [user]);
 
-  const sendMagicLink = async (email: string) => {
-    const redirectUrl = typeof window !== "undefined" ? window.location.origin : undefined;
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      ...(redirectUrl ? { options: { emailRedirectTo: redirectUrl } } : {}),
-    });
-    return { error: error as Error | null };
-  };
-
-  const signOut = async () => {
-    await supabase.auth.signOut();
-    setUser(null);
-    setSession(null);
-    setProfile(null);
-  };
-
-  const updateProfile = async (data: Partial<UserProfile>) => {
-    if (!profile) return;
-    const updated: UserProfile = { ...profile, ...data };
-
-    if (user) {
-      const res = await upsertProfileRow(user.id, {
-        display_name: updated.displayName,
-        full_name: updated.displayName,
-        avatar_url: updated.avatarUrl,
-        upi_vpa: updated.upiId,
-        monthly_budget: updated.monthlyCap,
-        split_preference: updated.defaultSplitMode,
-      } as any);
-
-      if (res.error) {
-        console.error("Supabase profile save error:", res.error);
-        throw res.error;
+  const signInWithGoogle = useCallback(async () => {
+    const { auth } = firebase();
+    const provider = new GoogleAuthProvider();
+    const current = auth.currentUser;
+    if (current?.isAnonymous) {
+      // Keep the guest's bills by upgrading the anonymous account.
+      try {
+        await linkWithPopup(current, provider);
+        return;
+      } catch (e) {
+        const cred = e instanceof FirebaseError ? GoogleAuthProvider.credentialFromError(e) : null;
+        if (cred) {
+          await signInWithCredential(auth, cred);
+          return;
+        }
+        throw e;
       }
     }
+    await signInWithPopup(auth, provider);
+  }, []);
 
-    setProfile(updated);
-  };
+  const sendEmailLink = useCallback(async (email: string) => {
+    const { auth } = firebase();
+    await sendSignInLinkToEmail(auth, email, {
+      url: `${window.location.origin}/`,
+      handleCodeInApp: true,
+    });
+    window.localStorage.setItem(EMAIL_KEY, email);
+  }, []);
 
-  const uploadAvatar = async (file: File): Promise<string> => {
-    if (!user) throw new Error("You must be signed in to upload a profile picture.");
-    const fileExt = file.name.split(".").pop() || "png";
-    const path = `${user.id}/${Date.now()}.${fileExt}`;
+  const ensureUser = useCallback(async () => {
+    const { auth } = firebase();
+    if (auth.currentUser) return auth.currentUser;
+    return (await signInAnonymously(auth)).user;
+  }, []);
 
-    const { error: uploadErr } = await supabase.storage
-      .from("avatars")
-      .upload(path, file, { upsert: true });
-
-    if (uploadErr) {
-      throw new Error(uploadErr.message || "Failed to upload avatar to Supabase storage.");
-    }
-
-    const { data: publicUrlData } = supabase.storage.from("avatars").getPublicUrl(path);
-    const publicUrl = publicUrlData.publicUrl;
-
-    await updateProfile({ avatarUrl: publicUrl });
-    return publicUrl;
-  };
-
-  const uploadAvatarBlob = async (blob: Blob): Promise<string> => {
-    if (!user) throw new Error("You must be signed in to upload a profile picture.");
-    const path = `${user.id}/${Date.now()}.jpg`;
-
-    const { error: uploadErr } = await supabase.storage
-      .from("avatars")
-      .upload(path, blob, { contentType: "image/jpeg", upsert: true });
-
-    if (uploadErr) {
-      throw new Error(uploadErr.message || "Failed to upload avatar to Supabase storage.");
-    }
-
-    const { data: publicUrlData } = supabase.storage.from("avatars").getPublicUrl(path);
-    const publicUrl = publicUrlData.publicUrl;
-
-    try {
-      await supabase
-        .from("profiles")
-        .update({ avatar_url: publicUrl, updated_at: new Date().toISOString() })
-        .eq("id", user.id);
-    } catch {
-      /* ignore DB missing errors */
-    }
-
-    await updateProfile({ avatarUrl: publicUrl });
-    return publicUrl;
-  };
-
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        session,
-        profile,
-        loading,
-        signInWithGoogle,
-        sendMagicLink,
-        signOut,
-        fetchProfile,
-        updateProfile,
-        uploadAvatar,
-        uploadAvatarBlob,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const updateProfile = useCallback(
+    async (data: Partial<Profile>) => {
+      if (!user) throw new Error("Sign in first.");
+      await saveProfile(user.uid, data);
+    },
+    [user],
   );
+
+  const signOut = useCallback(async () => {
+    await fbSignOut(firebase().auth);
+  }, []);
+
+  const value = useMemo<AuthState>(
+    () => ({
+      user,
+      isMember: Boolean(user && !user.isAnonymous),
+      profile,
+      loading,
+      configured: isFirebaseConfigured,
+      signInWithGoogle,
+      sendEmailLink,
+      ensureUser,
+      updateProfile,
+      signOut,
+    }),
+    [user, profile, loading, signInWithGoogle, sendEmailLink, ensureUser, updateProfile, signOut],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
+export function useAuth(): AuthState {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  return ctx;
+}
+
+export function authErrorMessage(e: unknown): string {
+  if (e instanceof FirebaseError) {
+    switch (e.code) {
+      case "auth/popup-closed-by-user":
+      case "auth/cancelled-popup-request":
+        return "Sign-in was cancelled.";
+      case "auth/popup-blocked":
+        return "Your browser blocked the sign-in popup. Allow popups and try again.";
+      case "auth/invalid-email":
+        return "That email address doesn't look right.";
+      case "auth/network-request-failed":
+        return "No internet connection.";
+      case "permission-denied":
+        return "You don't have permission to do that.";
+    }
   }
-  return context;
+  return e instanceof Error ? e.message : "Something went wrong.";
 }

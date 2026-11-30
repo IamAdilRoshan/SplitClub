@@ -10,8 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BillsRouteImport } from './routes/bills'
 import { Route as CreateRouteImport } from './routes/create'
-import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as FriendsRouteImport } from './routes/friends'
+import { Route as JoinRouteImport } from './routes/join'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as StatsRouteImport } from './routes/stats'
 import { Route as BillCodeRouteImport } from './routes/bill.$code'
 
@@ -20,14 +23,29 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BillsRoute = BillsRouteImport.update({
+  id: '/bills',
+  path: '/bills',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CreateRoute = CreateRouteImport.update({
   id: '/create',
   path: '/create',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
+const FriendsRoute = FriendsRouteImport.update({
+  id: '/friends',
+  path: '/friends',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinRoute = JoinRouteImport.update({
+  id: '/join',
+  path: '/join',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StatsRoute = StatsRouteImport.update({
@@ -43,38 +61,75 @@ const BillCodeRoute = BillCodeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/bills': typeof BillsRoute
   '/create': typeof CreateRoute
-  '/settings': typeof SettingsRoute
+  '/friends': typeof FriendsRoute
+  '/join': typeof JoinRoute
+  '/profile': typeof ProfileRoute
   '/stats': typeof StatsRoute
   '/bill/$code': typeof BillCodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/bills': typeof BillsRoute
   '/create': typeof CreateRoute
-  '/settings': typeof SettingsRoute
+  '/friends': typeof FriendsRoute
+  '/join': typeof JoinRoute
+  '/profile': typeof ProfileRoute
   '/stats': typeof StatsRoute
   '/bill/$code': typeof BillCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/bills': typeof BillsRoute
   '/create': typeof CreateRoute
-  '/settings': typeof SettingsRoute
+  '/friends': typeof FriendsRoute
+  '/join': typeof JoinRoute
+  '/profile': typeof ProfileRoute
   '/stats': typeof StatsRoute
   '/bill/$code': typeof BillCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/create' | '/settings' | '/stats' | '/bill/$code'
+  fullPaths:
+    | '/'
+    | '/bills'
+    | '/create'
+    | '/friends'
+    | '/join'
+    | '/profile'
+    | '/stats'
+    | '/bill/$code'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/create' | '/settings' | '/stats' | '/bill/$code'
-  id: '__root__' | '/' | '/create' | '/settings' | '/stats' | '/bill/$code'
+  to:
+    | '/'
+    | '/bills'
+    | '/create'
+    | '/friends'
+    | '/join'
+    | '/profile'
+    | '/stats'
+    | '/bill/$code'
+  id:
+    | '__root__'
+    | '/'
+    | '/bills'
+    | '/create'
+    | '/friends'
+    | '/join'
+    | '/profile'
+    | '/stats'
+    | '/bill/$code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BillsRoute: typeof BillsRoute
   CreateRoute: typeof CreateRoute
-  SettingsRoute: typeof SettingsRoute
+  FriendsRoute: typeof FriendsRoute
+  JoinRoute: typeof JoinRoute
+  ProfileRoute: typeof ProfileRoute
   StatsRoute: typeof StatsRoute
   BillCodeRoute: typeof BillCodeRoute
 }
@@ -88,6 +143,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/bills': {
+      id: '/bills'
+      path: '/bills'
+      fullPath: '/bills'
+      preLoaderRoute: typeof BillsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/create': {
       id: '/create'
       path: '/create'
@@ -95,11 +157,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CreateRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
+    '/friends': {
+      id: '/friends'
+      path: '/friends'
+      fullPath: '/friends'
+      preLoaderRoute: typeof FriendsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join': {
+      id: '/join'
+      path: '/join'
+      fullPath: '/join'
+      preLoaderRoute: typeof JoinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stats': {
@@ -121,8 +197,11 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BillsRoute: BillsRoute,
   CreateRoute: CreateRoute,
-  SettingsRoute: SettingsRoute,
+  FriendsRoute: FriendsRoute,
+  JoinRoute: JoinRoute,
+  ProfileRoute: ProfileRoute,
   StatsRoute: StatsRoute,
   BillCodeRoute: BillCodeRoute,
 }
