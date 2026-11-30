@@ -12,7 +12,8 @@
     "format": "prettier --write .",
     "test:rules": "npx -y firebase-tools@15 emulators:exec --project demo-splitclub \"node scripts/test-rules.mjs\"",
     "emulators": "npx -y firebase-tools@15 emulators:start --project demo-splitclub",
-    "dev:emulators": "VITE_FIREBASE_EMULATORS=true vite dev"
+    "dev:emulators": "VITE_FIREBASE_EMULATORS=true vite dev",
+    "build:web": "SPA=true vite build"
   },
   "overrides": {
     "rolldown": "1.2.1"
