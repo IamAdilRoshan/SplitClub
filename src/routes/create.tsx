@@ -294,17 +294,16 @@ function CreateBill() {
         <p
           className={cn(
             "mb-4 rounded-[12px] px-3 py-2 text-sm",
-            read.total && Math.abs(total - read.total) < 1
-              ? "bg-primary-soft text-primary"
-              : "bg-secondary text-muted-foreground",
+            read.verified ? "bg-primary-soft text-primary" : "bg-destructive-soft text-destructive",
           )}
         >
           Read {read.items.length} {read.items.length === 1 ? "item" : "items"} from your photo.{" "}
-          {read.total
-            ? Math.abs(total - read.total) < 1
-              ? `Matches the bill's total of ${inr(read.total)}.`
-              : `The bill says ${inr(read.total)}, this adds up to ${inr(total)}: check the lines.`
-            : "Check each line against the bill."}
+          {read.verified
+            ? "They add up to the bill's own subtotal, so they should be right."
+            : "They don't add up to the bill's subtotal: check each line against the bill."}
+          {read.total &&
+            Math.abs(total - read.total) >= 1 &&
+            ` The bill's total is ${inr(read.total)}, this comes to ${inr(total)}.`}
           {read.discount > 0 &&
             ` The bill has a ${inr(read.discount)} discount, not included here.`}
         </p>

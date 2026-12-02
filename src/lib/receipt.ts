@@ -1,7 +1,14 @@
 /**
- * Turns the text read from a photo of a restaurant bill into bill lines.
- * shortcut: keyword and layout heuristics tuned for Indian printed bills; expect to fix a line
- * or two by hand. Upgrade to a model if bills come out wrong too often.
+ * Turns the text read from a photo of a restaurant bill into bill lines, on the phone.
+ *
+ * Instead of rules for each restaurant, it leans on what printed bills share:
+ * - items sit between the column header ("Item … Amount") and the first summary line
+ *   (Sub Total / GST / Total), and each item's amount is the last number on its row;
+ * - the item amounts add up to the subtotal (or to the total minus taxes and charges).
+ * That last check picks out the real items when stray numbers (phone, licence, notes) get in,
+ * and tells the user whether the result can be trusted.
+ * shortcut: printed bills only; handwritten bills and very crumpled photos still need fixing
+ * by hand.
  */
 
 export type ReadBill = {
@@ -16,45 +23,170 @@ export type ReadBill = {
   total: number | null;
   /** Restaurant name from the top of the bill, if one was readable. */
   place: string;
+  /** True when the items add up exactly to the bill's own subtotal or total. */
+  verified: boolean;
 };
 
-type Box = { text: string; top: number; bottom: number; left: number };
+export type Box = {
+  text: string;
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  /** Slope of the text line (radians), when the reader gives its corners. */
+  angle?: number | undefined;
+};
 
 /**
- * OCR returns names and prices as separate columns; put back together the pieces that sit on
- * the same printed row (their vertical centres are within half a line of each other).
+ * OCR returns names and prices as separate pieces; put back together the pieces that sit on
+ * the same printed row. Photos are rarely straight, so positions are first turned by the
+ * typical slope of the text, then pieces whose centres are within half a line share a row.
  */
 export function rowsFromBoxes(boxes: Box[]): string[] {
-  const sorted = [...boxes].sort((a, b) => a.top + a.bottom - (b.top + b.bottom));
-  const rows: Box[][] = [];
-  for (const b of sorted) {
-    const mid = (b.top + b.bottom) / 2;
+  const angles = boxes
+    .map((b) => b.angle)
+    .filter((a): a is number => typeof a === "number")
+    .sort((a, b) => a - b);
+  const tilt = angles.length ? angles[Math.floor(angles.length / 2)]! : 0;
+  const placed = boxes.map((b) => {
+    const cx = (b.left + b.right) / 2;
+    const cy = (b.top + b.bottom) / 2;
+    return {
+      text: b.text,
+      x: cx * Math.cos(tilt) + cy * Math.sin(tilt),
+      y: cy * Math.cos(tilt) - cx * Math.sin(tilt),
+      h: b.bottom - b.top,
+    };
+  });
+  placed.sort((a, b) => a.y - b.y);
+  const rows: (typeof placed)[] = [];
+  for (const p of placed) {
     const row = rows.at(-1);
-    const prev = row?.[0];
-    if (prev && Math.abs(mid - (prev.top + prev.bottom) / 2) <= (prev.bottom - prev.top) / 2)
-      row!.push(b);
-    else rows.push([b]);
+    const first = row?.[0];
+    if (first && Math.abs(p.y - first.y) <= Math.min(first.h, p.h) / 2) row!.push(p);
+    else rows.push([p]);
   }
   return rows.map((r) =>
     r
-      .sort((a, b) => a.left - b.left)
-      .map((b) => b.text)
+      .sort((a, b) => a.x - b.x)
+      .map((p) => p.text)
       .join(" "),
   );
 }
 
-// "1,23,456.50" → 123456.5. Last number on the row is its amount.
+// "1,23,456.50" → 123456.5. The last number on a row is its amount.
 const NUM = /(\d[\d,]*(?:\.\d{1,2})?)(?!.*\d)/;
 const toNum = (s: string) => parseFloat(s.replace(/,/g, ""));
+
+/** A money amount as printed on a bill: up to 6 digits, optionally ".00". IDs are longer. */
+const isMoney = (s: string) => /^\d{1,3}(,\d{2,3})*(\.\d{1,2})?$|^\d{1,6}(\.\d{1,2})?$/.test(s);
+
+/**
+ * Common reading slips inside numbers: "1OO.00" → "100.00", "2l5.50" → "215.50", "75 .00" →
+ * "75.00". Only touches tokens that are clearly meant to be numbers.
+ */
+function fixDigits(row: string): string {
+  return row
+    .replace(/(\d)\s+\.(\d{2})\b/g, "$1.$2")
+    .replace(/\b[\dOoIl|]+\.[\dOo]{2}\b/g, (t) =>
+      /\d/.test(t) ? t.replace(/[Oo]/g, "0").replace(/[Il|]/g, "1") : t,
+    );
+}
 
 // Header and footer lines that carry numbers but aren't money: licence numbers, phone numbers,
 // reference numbers, token numbers, cash tendered. Whole words only, so dishes like
 // "Dates Shake" or "Lichi Juice" aren't mistaken for "Date" or "Lic. No".
 const SKIP =
-  /\b(bill\s*no|invoice|ref(\s*no)?|table|tbl|date|time|gstin|gst\s*no|fssai?|lic(ence|ense)?|sac|hsn|phone|ph|tel|mob(ile)?|contact|cashier|captain|waiter|steward|served|server|terminal|kot|order\s*no|token|pax|covers?|qty|rate|particulars|thank|visit|cash|card|upi|paid|change|balance|tender|received|remarks?|name)\b/i;
+  /\b(bill\s*no|invoice|ref(\s*no)?|table|tbl|date|time|gstin|gst\s*no|fssai?|lic(ence|ense)?|sac|hsn|phone|ph|tel|mob(ile)?|contact|cashier|captain|waiter|steward|served|server|terminal|kot|order\s*no|token|pax|covers?|particulars|thank|visit|cash|card|upi|paid|change|balance|tender|received|remarks?|name)\b/i;
 
-/** A money amount as printed on a bill: up to 6 digits, optionally ".00". IDs are longer. */
-const isMoney = (s: string) => /^\d{1,3}(,\d{2,3})*(\.\d{1,2})?$|^\d{1,6}(\.\d{1,2})?$/.test(s);
+/** The column header above the items: "Item Qty Rate Amount", "Particulars … Amt". */
+const HEADER =
+  /\b(item|items|particulars|description|dish|menu)\b.*\b(amount|amt|price|total|qty|rate)\b/i;
+
+type Kind =
+  "item" | "subtotal" | "total" | "taxTotal" | "tax" | "service" | "fees" | "discount" | "skip";
+
+type Line = {
+  kind: Kind;
+  name: string;
+  amount: number;
+  decimals: boolean;
+  /** "Bun 20.00 5 100.00": rate × qty = amount, a strong sign this is an item. */
+  rateQty: boolean;
+};
+
+function classify(label: string): Kind {
+  const l = label.toLowerCase();
+  if (/round/.test(l)) return "skip";
+  if (/sub\s*-?\s*total|item\s*total|food\s*total|gross/.test(l)) return "subtotal";
+  if (/total\s*tax|tax\s*total|total\s*gst/.test(l)) return "taxTotal";
+  if (/total|net\s*(amount|payable)|amount\s*payable|bill\s*amount|grand|payable/.test(l))
+    return "total";
+  if (/\b(c\s*gst|s\s*gst|i\s*gst|u\s*gst|gst|vat|tax|cess)\b/.test(l)) return "tax";
+  if (/service/.test(l)) return "service";
+  if (/deliver|packing|packaging|platform|handling|convenience|container/.test(l)) return "fees";
+  if (/discount|offer|coupon|promo|less\b/.test(l)) return "discount";
+  if (SKIP.test(l)) return "skip";
+  return "item";
+}
+
+/** Item name: drop the rate / qty columns and currency signs, keep numbers inside the name. */
+const cleanName = (label: string) =>
+  label
+    .replace(/(\s+(rs\.?|₹|inr)?\s*[\d.,]+)+$/i, "")
+    .replace(/(rs\.?|₹)\s*$/i, "")
+    .replace(/[^a-z0-9 &()'/.%+-]/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+function readLine(raw: string): Line | null {
+  const row = fixDigits(raw.replace(/\s+/g, " ").trim());
+  const m = NUM.exec(row);
+  if (!m || !isMoney(m[1]!)) return null;
+  const amount = toNum(m[1]!);
+  if (!(amount > 0)) return null;
+  const label = row.slice(0, m.index).trim();
+  const nums =
+    label
+      .match(/[\d.,]+/g)
+      ?.map(toNum)
+      .filter((n) => n > 0) ?? [];
+  const [a, b] = nums.slice(-2);
+  const rateQty = a !== undefined && b !== undefined && Math.abs(a * b - amount) < 0.6;
+  return {
+    kind: classify(label),
+    name: cleanName(label),
+    amount,
+    decimals: /\.\d{2}$/.test(m[1]!),
+    rateQty,
+  };
+}
+
+const close = (a: number, b: number) => Math.abs(a - b) < 0.6;
+const sum = (xs: Line[]) => xs.reduce((s, x) => s + x.amount, 0);
+
+/**
+ * The items whose amounts add up to `target`, dropping as few lines as possible (at most two),
+ * least item-like first. Null if no such set.
+ */
+function matchTotal(cands: Line[], target: number): Line[] | null {
+  if (close(sum(cands), target)) return cands;
+  // Lines without paise on a bill that prints paise are usually notes under an item.
+  const strong = cands.filter((c) => c.decimals || c.rateQty);
+  if (strong.length && strong.length < cands.length && close(sum(strong), target)) return strong;
+  const n = cands.length;
+  if (n > 40) return null;
+  for (let i = 0; i < n; i++) {
+    const rest = cands.filter((_, k) => k !== i);
+    if (close(sum(rest), target)) return rest;
+  }
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++) {
+      const rest = cands.filter((_, k) => k !== i && k !== j);
+      if (close(sum(rest), target)) return rest;
+    }
+  return null;
+}
 
 export function parseReceipt(rows: string[]): ReadBill {
   const out: ReadBill = {
@@ -65,74 +197,108 @@ export function parseReceipt(rows: string[]): ReadBill {
     discount: 0,
     total: null,
     place: placeFrom(rows),
+    verified: false,
   };
-  let taxParts = 0;
-  let taxTotal: number | null = null;
-  const candidates: { name: string; price: number; decimals: boolean }[] = [];
 
+  // Item names that wrap onto two rows are one item: a row of words with no amount, followed
+  // by a row with just an amount, or by the rest of the name when the first row clearly
+  // breaks off ("Paneer Butter Masala with" / "Butter Naan Combo 340.00").
+  const joined: string[] = [];
   for (const raw of rows) {
-    const row = raw.replace(/\s+/g, " ").trim();
-    const m = NUM.exec(row);
-    if (!m || !isMoney(m[1]!)) continue;
-    const amount = toNum(m[1]!);
-    if (!(amount > 0)) continue;
-    const label = row.slice(0, m.index).trim();
-    const l = label.toLowerCase();
-
-    if (/round/.test(l)) continue;
-    if (/sub\s*-?\s*total|item\s*total|food\s*total/.test(l)) continue;
-    // "Total Tax to be collected 38.70" is the tax, already summed; it wins over CGST + SGST.
-    if (/total\s*tax|tax\s*total|total\s*gst/.test(l)) {
-      taxTotal = amount;
-      continue;
-    }
-    if (/total|net\s*amount|amount\s*payable|bill\s*amount|grand/.test(l)) {
-      out.total = Math.max(out.total ?? 0, amount);
-      continue;
-    }
-    if (/\b(c\s*gst|s\s*gst|i\s*gst|u\s*gst|gst|vat|tax)\b/.test(l)) {
-      // "CGST 2.5% 41.75": the last number is the rupees, the % is just the rate.
-      taxParts += amount;
-      continue;
-    }
-    if (/service/.test(l)) {
-      out.service += amount;
-      continue;
-    }
-    if (/deliver|packing|packaging|platform|handling|convenience/.test(l)) {
-      out.fees += amount;
-      continue;
-    }
-    if (/discount|offer|coupon|promo/.test(l)) {
-      out.discount += amount;
-      continue;
-    }
-    if (SKIP.test(l)) continue;
-    // Item name: drop the rate and quantity columns at the end, keep numbers inside the name
-    // ("Biggest Deal (10 Pcs) 599.00 1" → "Biggest Deal (10 Pcs)").
-    const name = label
-      .replace(/(\s+[\d.,]+)+$/, "")
-      .replace(/[^a-z0-9 &()'/.%-]/gi, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-    if ((name.match(/[a-z]/gi) ?? []).length < 3) continue;
-    candidates.push({ name: name.slice(0, 60), price: amount, decimals: /\.\d{2}$/.test(m[1]!) });
+    const prev = joined.at(-1);
+    const amountOnly = !/[a-z]{3}/i.test(raw.replace(/\b(rs|inr)\b/gi, ""));
+    const brokenOff = /(\bwith|\band|\bof|\bin|[&,/(+-])\s*$/i.test(prev ?? "");
+    if (
+      prev !== undefined &&
+      !NUM.test(prev) &&
+      /[a-z]{3}/i.test(prev) &&
+      !HEADER.test(prev) &&
+      (amountOnly || brokenOff) &&
+      NUM.test(raw)
+    )
+      joined[joined.length - 1] = `${prev} ${raw}`;
+    else joined.push(raw);
   }
 
-  // Bills that print "599.00" for items print every item that way; plain numbers are notes
-  // under an item ("Pav Bun 6", "Chicken - Spicy 10").
-  const withDecimals = candidates.filter((c) => c.decimals);
-  let items = withDecimals.length > 0 ? withDecimals : candidates;
-  // Nothing on the bill costs more than the whole bill.
-  const total = out.total;
-  if (total) items = items.filter((c) => c.price <= total);
-  out.items = items.map(({ name, price }) => ({ name, price: Math.round(price * 100) / 100 }));
+  // The item area: after the column header, before the first summary line. Without a header,
+  // everything before the first summary line.
+  const headerAt = joined.findIndex(
+    (r) => HEADER.test(r) && !NUM.test(r.replace(/\b\d{1,2}\b/g, "")),
+  );
+  const lines = joined.map((r, i) => ({ i, line: readLine(r) }));
+  const firstSummary = lines.find(
+    (x) => x.i > headerAt && x.line && x.line.kind !== "item" && x.line.kind !== "skip",
+  )?.i;
 
+  let subtotal: number | null = null;
+  let taxParts = 0;
+  let taxTotal: number | null = null;
+  const cands: Line[] = [];
+  for (const { i, line } of lines) {
+    if (!line) continue;
+    switch (line.kind) {
+      case "subtotal":
+        subtotal ??= line.amount;
+        break;
+      case "total":
+        out.total = Math.max(out.total ?? 0, line.amount);
+        break;
+      case "taxTotal":
+        taxTotal = line.amount;
+        break;
+      case "tax":
+        taxParts += line.amount;
+        break;
+      case "service":
+        out.service += line.amount;
+        break;
+      case "fees":
+        out.fees += line.amount;
+        break;
+      case "discount":
+        out.discount += line.amount;
+        break;
+      case "item": {
+        const inArea = i > headerAt && (firstSummary === undefined || i < firstSummary);
+        if (inArea && (line.name.match(/[a-z]/gi) ?? []).length >= 2) cands.push(line);
+      }
+    }
+  }
   const r2 = (n: number) => Math.round(n * 100) / 100;
   out.tax = r2(taxTotal ?? taxParts);
   out.service = r2(out.service);
   out.fees = r2(out.fees);
   out.discount = r2(out.discount);
+
+  // Nothing on the bill costs more than the whole bill.
+  let items = out.total ? cands.filter((c) => c.amount <= out.total!) : cands;
+  // What the items should add up to: the printed subtotal, or the total less the extras.
+  const targets = [
+    subtotal,
+    out.total !== null ? out.total - out.tax - out.service - out.fees + out.discount : null,
+  ].filter((t): t is number => t !== null && t > 0);
+  let match: Line[] | null = null;
+  for (const t of targets) {
+    match = matchTotal(items, t);
+    if (match) break;
+    // The total is often rounded (₹812.70 printed as ₹813).
+    if (t !== subtotal) {
+      for (const d of [-1, -0.5, 0.5, 1]) {
+        match = matchTotal(items, t + d);
+        if (match) break;
+      }
+      if (match) break;
+    }
+  }
+  if (match) {
+    items = match;
+    out.verified = true;
+  } else {
+    // Couldn't make it add up: keep the most item-like lines and let the user check.
+    const strong = items.filter((c) => c.decimals || c.rateQty);
+    if (strong.length) items = strong;
+  }
+  out.items = items.map((c) => ({ name: c.name.slice(0, 60), price: r2(c.amount) }));
   return out;
 }
 
@@ -141,7 +307,8 @@ export function placeFrom(rows: string[]): string {
   for (const raw of rows.slice(0, 8)) {
     const row = raw.trim();
     if (/\d/.test(row) || (row.match(/[a-z]/gi) ?? []).length < 3) continue;
-    if (/tax\s*invoice|invoice|bill|receipt|welcome|gstin|original|duplicate/i.test(row)) continue;
+    if (/tax\s*invoice|invoice|bill|receipt|welcome|gstin|original|duplicate|estimate/i.test(row))
+      continue;
     return row.slice(0, 80);
   }
   return "";

@@ -38,18 +38,14 @@ export async function scanBill(): Promise<ReadBill | null> {
   const path = /^[a-z]+:\/\//i.test(uri) ? uri : `file://${uri}`;
   const { blocks } = await TextRecognition.processImage({ path });
   const boxes = blocks.flatMap((b) =>
-    b.lines.flatMap((l) =>
-      l.boundingBox
-        ? [
-            {
-              text: l.text,
-              top: l.boundingBox.top,
-              bottom: l.boundingBox.bottom,
-              left: l.boundingBox.left,
-            },
-          ]
-        : [],
-    ),
+    b.lines.flatMap((l) => {
+      const r = l.boundingBox;
+      if (!r) return [];
+      // Corners run top-left, top-right, …: their slope tells how tilted the photo is.
+      const [p0, p1] = l.cornerPoints ?? [];
+      const angle = p0 && p1 && p1.x !== p0.x ? Math.atan2(p1.y - p0.y, p1.x - p0.x) : undefined;
+      return [{ text: l.text, top: r.top, bottom: r.bottom, left: r.left, right: r.right, angle }];
+    }),
   );
   return parseReceipt(rowsFromBoxes(boxes));
 }
