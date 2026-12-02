@@ -1,21 +1,34 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Plus, ReceiptText, ScanLine } from "lucide-react";
+import { ReceiptText } from "lucide-react";
 import { MemberShell } from "@/components/app-shell";
 import { BillList } from "@/components/bill-row";
 import { ExpenseSheet } from "@/components/expense-sheet";
-import { Avatar, buttonClass, EmptyState, SectionTitle } from "@/components/kit";
+import { Avatar, EmptyState, SectionTitle } from "@/components/kit";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import {
   daysLeftInMonth,
   friendBalances,
+  recentActivity,
   spendBetween,
   startOfMonth,
   totals,
 } from "@/lib/insights";
+import { inFolder } from "@/lib/folders";
 import { DEFAULT_BUDGET } from "@/lib/profile";
 import { inr } from "@/lib/split";
+import { cn } from "@/lib/utils";
+
+/** "just now", "5 min ago", "3 h ago", "2 d ago", then a date. */
+function ago(at: number) {
+  const m = Math.round((Date.now() - at) / 60_000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  if (m < 24 * 60) return `${Math.round(m / 60)} h ago`;
+  if (m < 7 * 24 * 60) return `${Math.round(m / 1440)} d ago`;
+  return new Date(at).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
 
 export const Route = createFileRoute("/")({
   component: () => (
@@ -36,8 +49,11 @@ function Home() {
   const spent = spendBetween(bills, expenses, user.uid, startOfMonth(), Infinity);
   const pct = Math.min(100, Math.round((spent / budget) * 100));
   const over = spent > budget;
-  const { owedToMe, iOwe } = totals(friendBalances(bills, user.uid));
-  const open = bills.filter((b) => b.status !== "closed").slice(0, 4);
+  const friends = friendBalances(bills, user.uid, profile?.nicknames);
+  const { owedToMe, iOwe } = totals(friends);
+  const owesMe = friends.filter((f) => Math.round(f.net) > 0);
+  const open = bills.filter((b) => inFolder(b, "open")).slice(0, 4);
+  const activity = recentActivity(bills, expenses, user.uid);
 
   return (
     <div className="space-y-6">
@@ -57,30 +73,46 @@ function Home() {
         </Link>
       </header>
 
-      <section className="card p-5">
+      <section className="hero p-5">
         <div className="flex items-baseline justify-between">
           <p className="text-sm text-muted-foreground">Spent this month</p>
           <p className="text-sm text-muted-foreground">
             {daysLeftInMonth() === 1 ? "Last day" : `${daysLeftInMonth()} days left`}
           </p>
         </div>
-        <p className="num mt-1 text-[32px] font-semibold leading-tight">{inr(spent)}</p>
         <div
-          className="mt-4 h-1.5 overflow-hidden rounded-full bg-secondary"
+          className="relative mx-auto mt-3 w-full max-w-[240px]"
           role="meter"
           aria-valuemin={0}
           aria-valuemax={budget}
           aria-valuenow={Math.round(spent)}
           aria-label="Monthly budget used"
         >
-          <div
-            className={
-              over ? "h-full rounded-full bg-destructive" : "h-full rounded-full bg-primary"
-            }
-            style={{ width: `${pct}%` }}
-          />
+          <svg viewBox="0 0 200 108" className="w-full" aria-hidden>
+            <path
+              d="M12 100 A88 88 0 0 1 188 100"
+              fill="none"
+              strokeWidth="10"
+              strokeLinecap="round"
+              className="stroke-input"
+            />
+            <path
+              d="M12 100 A88 88 0 0 1 188 100"
+              fill="none"
+              strokeWidth="10"
+              strokeLinecap="round"
+              pathLength={100}
+              // Amber from 80% so the warning comes before the limit, not after.
+              className={cn("arc-fill", pct >= 80 ? "stroke-destructive" : "stroke-primary")}
+              style={{ "--to": pct } as React.CSSProperties}
+            />
+          </svg>
+          <div className="absolute inset-x-0 bottom-0 text-center">
+            <p className="num text-[32px] font-semibold leading-tight">{inr(spent)}</p>
+            <p className="num text-sm text-muted-foreground">of {inr(budget)}</p>
+          </div>
         </div>
-        <div className="mt-2 flex justify-between text-sm">
+        <div className="mt-4 flex justify-between text-sm">
           <span className={over ? "text-destructive" : "text-muted-foreground"}>
             {over ? `${inr(spent - budget)} over budget` : `${inr(budget - spent)} left`}
           </span>
@@ -95,24 +127,48 @@ function Home() {
       </section>
 
       <section className="grid grid-cols-2 gap-3">
-        <Link to="/friends" className="card p-4">
+        <Link to="/friends" className="card press p-4 hover:border-input">
           <p className="text-sm text-muted-foreground">You'll get back</p>
-          <p className="num mt-1 text-xl font-semibold text-primary">{inr(owedToMe)}</p>
+          <p
+            className={cn(
+              "num mt-1 text-xl font-semibold",
+              Math.round(owedToMe) > 0 ? "text-primary" : "text-muted-foreground",
+            )}
+          >
+            {inr(owedToMe)}
+          </p>
         </Link>
-        <Link to="/friends" className="card p-4">
+        <Link to="/friends" className="card press p-4 hover:border-input">
           <p className="text-sm text-muted-foreground">You owe</p>
-          <p className="num mt-1 text-xl font-semibold">{inr(iOwe)}</p>
+          <p
+            className={cn(
+              "num mt-1 text-xl font-semibold",
+              Math.round(iOwe) > 0 ? "text-destructive" : "text-muted-foreground",
+            )}
+          >
+            {inr(iOwe)}
+          </p>
         </Link>
       </section>
 
-      <section className="grid grid-cols-2 gap-3">
-        <Link to="/create" className={buttonClass("primary", "md", true)}>
-          <Plus className="h-4 w-4" /> New bill
-        </Link>
-        <Link to="/join" className={buttonClass("secondary", "md", true)}>
-          <ScanLine className="h-4 w-4" /> Join a table
-        </Link>
-      </section>
+      {owesMe.length > 0 && (
+        <section>
+          <SectionTitle>Settle up</SectionTitle>
+          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4">
+            {owesMe.map((f) => (
+              <Link
+                key={f.key}
+                to="/friends"
+                className="card press flex w-[88px] shrink-0 flex-col items-center px-2 py-3 text-center hover:border-input"
+              >
+                <Avatar name={f.name} size={40} />
+                <span className="mt-2 w-full truncate text-sm">{f.name === f.realName ? f.name.split(" ")[0] : f.name}</span>
+                <span className="num text-sm font-medium text-primary">{inr(f.net)}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section>
         <SectionTitle
@@ -138,6 +194,52 @@ function Home() {
           />
         )}
       </section>
+
+      {activity.length > 0 && (
+        <section>
+          <SectionTitle>Recent activity</SectionTitle>
+          <ul className="divide-y divide-border border-y border-border">
+            {activity.map((a) => {
+              const row = (
+                <>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{a.title}</span>
+                    <span className="block truncate text-sm text-muted-foreground">
+                      {a.detail} · {ago(a.at)}
+                    </span>
+                  </span>
+                  {Math.round(a.amount) !== 0 && (
+                    <span
+                      className={cn(
+                        "num shrink-0 text-sm",
+                        a.amount > 0 ? "text-primary" : "text-muted-foreground",
+                      )}
+                    >
+                      {a.amount > 0 ? "+" : "−"}
+                      {inr(Math.abs(a.amount))}
+                    </span>
+                  )}
+                </>
+              );
+              return (
+                <li key={a.id}>
+                  {a.code ? (
+                    <Link
+                      to="/bill/$code"
+                      params={{ code: a.code }}
+                      className="-mx-2 flex items-center gap-3 rounded-[14px] px-2 py-3 active:bg-secondary"
+                    >
+                      {row}
+                    </Link>
+                  ) : (
+                    <div className="flex items-center gap-3 py-3">{row}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <ExpenseSheet open={expenseOpen} onClose={() => setExpenseOpen(false)} />
     </div>

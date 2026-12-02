@@ -1,4 +1,5 @@
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -15,9 +16,9 @@ type Variant = "primary" | "secondary" | "ghost" | "danger";
 /** Button look, shared by <Button> and links that act as buttons. */
 export function buttonClass(variant: Variant = "primary", size: "md" | "sm" = "md", block = false) {
   return cn(
-    "inline-flex items-center justify-center gap-2 rounded-[10px] font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none",
-    size === "md" ? "h-11 px-4 text-[15px]" : "h-9 px-3 text-sm",
-    variant === "primary" && "bg-primary text-primary-foreground hover:bg-[#065f46]",
+    "press inline-flex items-center justify-center gap-2 rounded-full font-medium disabled:opacity-50 disabled:pointer-events-none",
+    size === "md" ? "h-11 px-5 text-[15px]" : "h-9 px-4 text-sm",
+    variant === "primary" && "bg-button text-primary-foreground font-semibold hover:bg-button/90",
     variant === "secondary" && "border border-border bg-card text-foreground hover:bg-secondary",
     variant === "ghost" && "text-muted-foreground hover:bg-secondary hover:text-foreground",
     variant === "danger" &&
@@ -89,7 +90,13 @@ export function PageHeader({
   );
 }
 
-const AVATAR_TINTS = ["#e7f5ef", "#eef2f7", "#f6efe6", "#f3eef7", "#eef6f6"];
+const AVATAR_TINTS = [
+  "rgb(150 190 172 / 0.18)",
+  "rgb(140 160 196 / 0.18)",
+  "rgb(227 178 119 / 0.16)",
+  "rgb(176 160 200 / 0.16)",
+  "rgb(120 170 176 / 0.18)",
+];
 
 export function Avatar({
   name,
@@ -151,7 +158,9 @@ export function Sheet({
   }, [open, onClose]);
 
   if (!open) return null;
-  return (
+  // Portal to <body>: a sheet inside an animated section would otherwise be trapped under
+  // the tab bar (animations create their own stacking layer).
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
       role="dialog"
@@ -161,10 +170,10 @@ export function Sheet({
       <button
         type="button"
         aria-label="Close"
-        className="absolute inset-0 bg-black/30 animate-in fade-in"
+        className="absolute inset-0 bg-black/60 backdrop-blur-[2px] animate-in fade-in duration-200"
         onClick={onClose}
       />
-      <div className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[18px] bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] animate-in slide-in-from-bottom-8 duration-200 sm:rounded-[18px]">
+      <div className="hero relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] animate-in fade-in slide-in-from-bottom-10 duration-300 ease-out sm:rounded-b-[24px]">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button
@@ -178,7 +187,8 @@ export function Sheet({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -215,7 +225,7 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="inline-flex rounded-[10px] bg-secondary p-1" role="tablist">
+    <div className="inline-flex rounded-full bg-secondary p-1" role="tablist">
       {options.map((o) => (
         <button
           key={o.value}
@@ -224,9 +234,9 @@ export function Segmented<T extends string>({
           aria-selected={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-8 rounded-[7px] px-3 text-sm transition-colors",
+            "h-8 rounded-full px-3.5 text-sm transition-colors duration-200",
             o.value === value
-              ? "bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+              ? "bg-card font-medium text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]"
               : "text-muted-foreground",
           )}
         >

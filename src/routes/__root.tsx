@@ -77,7 +77,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { name: "theme-color", content: "#f7f7f5" },
+      { name: "theme-color", content: "#0a0e0d" },
       { title: "SplitClub — split restaurant bills over UPI" },
       {
         name: "description",
@@ -113,8 +113,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // The boot script sets data-theme before React hydrates.
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         <HeadContent />
       </head>
       <body>
@@ -128,9 +130,13 @@ function RootShell({ children }: { children: ReactNode }) {
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/context/AuthContext";
 import { DataProvider } from "@/context/DataContext";
+import { THEME_BOOT, useTheme } from "@/lib/theme";
+import { useAndroidBack } from "@/hooks/use-android-back";
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const { theme } = useTheme();
+  useAndroidBack();
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -139,7 +145,7 @@ function RootComponent() {
         <DataProvider>
           <Outlet />
         </DataProvider>
-        <Toaster position="top-center" theme="light" />
+        <Toaster position="top-center" theme={theme} />
       </AuthProvider>
     </QueryClientProvider>
   );

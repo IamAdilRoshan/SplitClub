@@ -1,6 +1,11 @@
 // Checks firestore.rules against the local emulator: npm run test:rules
 import { initializeApp } from "firebase/app";
-import { getAuth, connectAuthEmulator, signInAnonymously } from "firebase/auth";
+import {
+  getAuth,
+  connectAuthEmulator,
+  createUserWithEmailAndPassword,
+  signInAnonymously,
+} from "firebase/auth";
 import {
   initializeFirestore,
   connectFirestoreEmulator,
@@ -16,6 +21,7 @@ import {
   where,
   getDocs,
   addDoc,
+  writeBatch,
 } from "firebase/firestore";
 
 const cfg = { apiKey: "demo-key", projectId: "demo-splitclub", appId: "demo" };
@@ -26,6 +32,17 @@ async function person(name) {
   const db = initializeFirestore(app, {});
   connectFirestoreEmulator(db, "127.0.0.1", 8080);
   const { user } = await signInAnonymously(auth);
+  return { db, uid: user.uid };
+}
+/** A signed-up (non-anonymous) account. */
+async function member(name) {
+  const app = initializeApp(cfg, `m-${name}`);
+  const auth = getAuth(app);
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  const db = initializeFirestore(app, {});
+  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+  const email = `${name}-${Date.now()}@test.local`;
+  const { user } = await createUserWithEmailAndPassword(auth, email, "test-pass-123");
   return { db, uid: user.uid };
 }
 let pass = 0,
@@ -107,7 +124,13 @@ await expect("guest can't add a fake offline member", false, () =>
   }),
 );
 await expect("host marks guest paid", true, () =>
-  updateDoc(r(host), { [`members.${guest.uid}.paid`]: true }),
+  updateDoc(r(host), {
+    [`members.${guest.uid}.paid`]: true,
+    [`members.${guest.uid}.paidAmount`]: 200,
+  }),
+);
+await expect("guest can't lower the amount they paid", false, () =>
+  updateDoc(r(guest), { [`members.${guest.uid}.paidAmount`]: 1 }),
 );
 await expect("host adds offline friend", true, () =>
   updateDoc(r(host), {
@@ -118,7 +141,27 @@ await expect("host adds offline friend", true, () =>
 await expect("host can't hand the bill to someone else", false, () =>
   updateDoc(r(host), { hostId: stranger.uid }),
 );
+await expect("host adds a friend's account and closes (quick split)", true, () =>
+  updateDoc(r(host), {
+    [`members.${stranger.uid}`]: { name: "Friend", joinedAt: 4, claims: {} },
+    memberIds: arrayUnion(stranger.uid),
+    status: "closed",
+  }),
+);
+await expect("host reopens", true, () => updateDoc(r(host), { status: "open" }));
 await expect("host locks bill", true, () => updateDoc(r(host), { status: "locked" }));
+await expect("guest says they paid on a locked bill", true, () =>
+  updateDoc(r(guest), { [`members.${guest.uid}.saidPaid`]: 200 }),
+);
+await expect("guest can't say someone else paid", false, () =>
+  updateDoc(r(guest), { [`members.${host.uid}.saidPaid`]: 200 }),
+);
+await expect("guest can't slip a claim in with it", false, () =>
+  updateDoc(r(guest), {
+    [`members.${guest.uid}.saidPaid`]: 1,
+    [`members.${guest.uid}.claims.i1`]: 1,
+  }),
+);
 await expect("guest can't claim on a locked bill", false, () =>
   updateDoc(r(guest), { [`members.${guest.uid}.claims.i1`]: 1 }),
 );
@@ -162,6 +205,64 @@ await expect("user can't add to someone else's expenses", false, () =>
     note: "x",
     createdAt: 1,
   }),
+);
+
+console.log("Usernames");
+const run = Date.now().toString(36); // fresh handles each run, so re-runs against a live emulator work
+const h1 = `ravi_${run}`,
+  h2 = `ravi2_${run}`;
+const a = await member("a"),
+  b = await member("b");
+const claim = (p, handle, old) => {
+  const batch = writeBatch(p.db);
+  if (old) batch.delete(doc(p.db, "usernames", old));
+  batch.set(doc(p.db, "usernames", handle), { uid: p.uid });
+  batch.set(doc(p.db, "users", p.uid), { displayName: "X", username: handle }, { merge: true });
+  return batch.commit();
+};
+await expect("member claims a free username", true, () => claim(a, h1));
+await expect("someone else can't claim a taken username", false, () => claim(b, h1));
+await expect("profile can't use a username it doesn't own", false, () =>
+  setDoc(doc(b.db, "users", b.uid), { displayName: "B", username: h1 }),
+);
+await expect("can't reserve a username without using it", false, () =>
+  setDoc(doc(b.db, "usernames", `spare_${run}`), { uid: b.uid }),
+);
+await expect("guests (anonymous) can't claim usernames", false, () =>
+  claim(stranger, `guest_${run}`),
+);
+await expect("bad handle is refused", false, () => claim(b, `Ravi!${run}`));
+await expect("others can't delete your username", false, () =>
+  deleteDoc(doc(b.db, "usernames", h1)),
+);
+await expect("username lock can carry a display name", true, () => {
+  const batch = writeBatch(b.db);
+  batch.set(doc(b.db, "usernames", `bee_${run}`), { uid: b.uid, name: "Bee" });
+  batch.set(doc(b.db, "users", b.uid), { displayName: "Bee", username: `bee_${run}` }, { merge: true });
+  return batch.commit();
+});
+await expect("anyone signed in can look up a username", true, () => getDoc(doc(a.db, "usernames", `bee_${run}`)));
+await expect("profile saves added friends", true, () =>
+  setDoc(doc(a.db, "users", a.uid), { friends: { [b.uid]: { name: "Bee", uid: b.uid } } }, { merge: true }),
+);
+await expect("friends must be a map", false, () =>
+  setDoc(doc(a.db, "users", a.uid), { friends: "x" }, { merge: true }),
+);
+await expect("normal profile edits still work with a username", true, () =>
+  setDoc(doc(a.db, "users", a.uid), { upi: "a@upi" }, { merge: true }),
+);
+await expect("member renames (old one released)", true, () => claim(a, h2, h1));
+await expect("released username can be claimed by someone else", true, () => claim(b, h1));
+
+console.log("Nicknames");
+await expect("user saves a private nickname", true, () =>
+  setDoc(doc(a.db, "users", a.uid), { nicknames: { [b.uid]: "Bhai" } }, { merge: true }),
+);
+await expect("nicknames must be a map", false, () =>
+  setDoc(doc(a.db, "users", a.uid), { nicknames: "Bhai" }, { merge: true }),
+);
+await expect("can't set nicknames on someone else's profile", false, () =>
+  setDoc(doc(b.db, "users", a.uid), { nicknames: { x: "y" } }, { merge: true }),
 );
 
 console.log(`\n${pass} passed, ${fail} failed`);

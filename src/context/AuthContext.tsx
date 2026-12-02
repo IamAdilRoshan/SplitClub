@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  createUserWithEmailAndPassword,
   EmailAuthProvider,
   GoogleAuthProvider,
   isSignInWithEmailLink,
@@ -17,13 +18,16 @@ import {
   sendSignInLinkToEmail,
   signInAnonymously,
   signInWithCredential,
+  signInWithEmailAndPassword,
   signInWithEmailLink,
   signInWithPopup,
   signOut as fbSignOut,
   type User,
 } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
-import { firebase, isFirebaseConfigured } from "@/lib/firebase";
+import { Capacitor } from "@capacitor/core";
+import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
+import { firebase, isFirebaseConfigured, useEmulators } from "@/lib/firebase";
 import { DEFAULT_BUDGET, saveProfile, watchProfile } from "@/lib/profile";
 import type { Profile } from "@/lib/types";
 
@@ -108,8 +112,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInWithGoogle = useCallback(async () => {
     const { auth } = firebase();
-    const provider = new GoogleAuthProvider();
     const current = auth.currentUser;
+    // Google blocks its sign-in popup inside apps, so the Android app signs in natively and
+    // hands the token to the web SDK.
+    if (Capacitor.isNativePlatform()) {
+      const { credential } = await FirebaseAuthentication.signInWithGoogle();
+      if (!credential?.idToken) throw new Error("Google sign-in was cancelled.");
+      const cred = GoogleAuthProvider.credential(credential.idToken, credential.accessToken);
+      if (current?.isAnonymous) {
+        // Keep the guest's bills; if this Google account already exists, just sign in to it.
+        await linkWithCredential(current, cred).catch(() => signInWithCredential(auth, cred));
+        return;
+      }
+      await signInWithCredential(auth, cred);
+      return;
+    }
+    const provider = new GoogleAuthProvider();
     if (current?.isAnonymous) {
       // Keep the guest's bills by upgrading the anonymous account.
       try {
@@ -151,6 +169,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    // Also forget the native Google account, so the next sign-in can pick a different one.
+    if (Capacitor.isNativePlatform()) await FirebaseAuthentication.signOut().catch(() => {});
     await fbSignOut(firebase().auth);
   }, []);
 
@@ -177,6 +197,17 @@ export function useAuth(): AuthState {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
+}
+
+/** Local emulators only: one-tap test account, no Google. Matches `npm run seed -- host@test.local`. */
+export async function signInTestUser(): Promise<void> {
+  if (!useEmulators) return;
+  const { auth } = firebase();
+  const email = "host@test.local";
+  const password = "local-emulator-only";
+  await signInWithEmailAndPassword(auth, email, password).catch(() =>
+    createUserWithEmailAndPassword(auth, email, password),
+  );
 }
 
 export function authErrorMessage(e: unknown): string {

@@ -24,6 +24,7 @@ export type NewBill = {
   taxAmount: number;
   serviceCharge: number;
   tip: number;
+  equalFees: number;
   items: Omit<Item, "id">[];
 };
 
@@ -46,6 +47,7 @@ export async function createBill(hostId: string, input: NewBill): Promise<string
         taxAmount: input.taxAmount,
         serviceCharge: input.serviceCharge,
         tip: input.tip,
+        equalFees: input.equalFees,
         items: input.items.map((i) => ({ ...i, id: newId() })),
         members: { [hostId]: { name: input.hostName, joinedAt: Date.now(), claims: {} } },
         memberIds: [hostId],
@@ -128,14 +130,78 @@ export async function setClaim(
   });
 }
 
+/** A guest telling the host they've paid (null takes it back). Only the host can confirm it. */
+export async function setSaidPaid(code: string, uid: string, amount: number | null): Promise<void> {
+  await updateDoc(billRef(code), { [`members.${uid}.saidPaid`]: amount ?? deleteField() });
+}
+
+/**
+ * Quick split: one amount you paid, shared equally with friends (canteen, chai). Saved as a
+ * closed bill with one whole-table item, so balances, Friends and Mark paid all work as usual.
+ * Friends with an account see it in their app; others are added like people without a phone.
+ */
+export async function createQuickSplit(
+  hostId: string,
+  input: {
+    note: string;
+    upi: string;
+    hostName: string;
+    amount: number;
+    friends: { uid?: string | undefined; name: string }[];
+    /** Index into `friends` of who paid; omitted means you did. */
+    paidBy?: number | undefined;
+  },
+): Promise<string> {
+  const code = await createBill(hostId, {
+    restaurant: input.note,
+    upi: input.upi,
+    hostName: input.hostName,
+    taxAmount: 0,
+    serviceCharge: 0,
+    tip: 0,
+    equalFees: 0,
+    items: [{ name: input.note, price: input.amount, portions: 1, wholeTable: true }],
+  });
+  // Rules only let a bill be created with the host alone, so the friends go in a second write.
+  const update: Record<string, unknown> = { status: "closed" };
+  const ids: string[] = [];
+  input.friends.forEach((f, i) => {
+    if (f.uid === hostId) return;
+    const id = f.uid ?? `offline_${newId()}`;
+    ids.push(id);
+    if (i === input.paidBy) update["paidBy"] = id;
+    update[`members.${id}`] = {
+      name: f.name,
+      joinedAt: Date.now(),
+      claims: {},
+      ...(f.uid ? {} : { offline: true }),
+    };
+  });
+  await updateDoc(billRef(code), { ...update, memberIds: arrayUnion(...ids) });
+  return code;
+}
+
 // ---- Host-only actions (enforced by firestore.rules) ----
 
 export async function setStatus(code: string, status: BillStatus): Promise<void> {
   await updateDoc(billRef(code), { status });
 }
 
-export async function setPaid(code: string, memberId: string, paid: boolean): Promise<void> {
-  await updateDoc(billRef(code), { [`members.${memberId}.paid`]: paid });
+/**
+ * Mark someone paid and freeze the amount they paid, so a late joiner or a changed pick
+ * can't move a share that's already settled. Unmarking unfreezes it.
+ */
+export async function setPaid(
+  code: string,
+  memberId: string,
+  paid: boolean,
+  amount: number,
+): Promise<void> {
+  await updateDoc(billRef(code), {
+    [`members.${memberId}.paid`]: paid,
+    [`members.${memberId}.paidAmount`]: paid ? amount : deleteField(),
+    [`members.${memberId}.saidPaid`]: deleteField(),
+  });
 }
 
 export async function setItems(code: string, items: Item[]): Promise<void> {

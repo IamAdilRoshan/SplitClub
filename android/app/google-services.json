@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "482178321295",
+    "project_id": "splitclub-68c14",
+    "storage_bucket": "splitclub-68c14.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:482178321295:android:93a65d4084f548962499fa",
+        "android_client_info": {
+          "package_name": "com.splitclub.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "482178321295-gf5qn2l013ahl7utvf1g9rs7rtcff7rk.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.splitclub.app",
+            "certificate_hash": "5cb6933fb001ef913cf305c1204085614832ce22"
+          }
+        },
+        {
+          "client_id": "482178321295-nc8h08oq5cuojvadmrt4bkollg7bhh3n.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBL90_ARlaD-EapsXH3nR_LJsZgD0BHa_4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "482178321295-nc8h08oq5cuojvadmrt4bkollg7bhh3n.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

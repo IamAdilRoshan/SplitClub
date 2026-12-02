@@ -3,15 +3,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Camera, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { MemberShell } from "@/components/app-shell";
-import { Avatar, Button, PageHeader, SectionTitle } from "@/components/kit";
+import { Avatar, Button, PageHeader, SectionTitle, Segmented } from "@/components/kit";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { avatarFromFile, DEFAULT_BUDGET } from "@/lib/profile";
 import { isUpi } from "@/lib/split";
+import { setThemePref, useTheme } from "@/lib/theme";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({ meta: [{ title: "Profile — SplitClub" }] }),
   component: () => (
-    <MemberShell>
+    <MemberShell back="/">
       <ProfilePage />
     </MemberShell>
   ),
@@ -25,6 +26,7 @@ function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const { pref } = useTheme();
 
   useEffect(() => {
     if (!profile) return;
@@ -85,7 +87,7 @@ function ProfilePage() {
 
   return (
     <div>
-      <PageHeader title="Profile" />
+      <PageHeader title="Profile" back="/" />
       <div className="mb-6 flex items-center gap-4">
         <button
           type="button"
@@ -102,7 +104,11 @@ function ProfilePage() {
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={pickPhoto} />
         <div className="min-w-0">
           <p className="truncate text-lg font-semibold">{profile?.displayName || "Your name"}</p>
-          <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
+          <p className="truncate text-sm text-muted-foreground">
+            {profile?.username && <span className="text-primary">@{profile.username}</span>}
+            {profile?.username && user?.email && " · "}
+            {user?.email}
+          </p>
         </div>
       </div>
 
@@ -157,6 +163,25 @@ function ProfilePage() {
           Save changes
         </Button>
       </form>
+
+      <section className="mt-8">
+        <SectionTitle>Appearance</SectionTitle>
+        <div className="card flex items-center justify-between gap-3 p-4">
+          <div>
+            <p className="font-medium">Theme</p>
+            <p className="text-sm text-muted-foreground">Saved on this device</p>
+          </div>
+          <Segmented
+            value={pref}
+            onChange={setThemePref}
+            options={[
+              { value: "system", label: "Auto" },
+              { value: "dark", label: "Dark" },
+              { value: "light", label: "Light" },
+            ]}
+          />
+        </div>
+      </section>
 
       <Button
         variant="ghost"

@@ -4,6 +4,7 @@ rules_version = '2';
 // - Anyone signed in (guests use anonymous sign-in) can open a bill by its room code.
 // - Only the host can change the bill, mark people paid, lock or delete it.
 // - A guest can only add themselves and change their own name/claims, and only while the bill is open.
+//   The one exception: they can flag their own entry "I've paid" at any time.
 // - Users can only read and write their own profile and expenses.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -12,11 +13,52 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // A real account (Google / email), not an anonymous guest.
+    function member() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function validHandle(h) {
+      return h is string && h.matches('^[a-z0-9_]{3,20}$');
+    }
+
+    // Usernames are unique: /usernames/{handle} = { uid } is the lock. A profile may only
+    // carry a username whose lock it owns, and a lock may only exist for the profile using it,
+    // so both are written together in one transaction (see claimUsername).
+    match /usernames/{handle} {
+      allow get: if signedIn();
+      allow create: if member()
+        && validHandle(handle)
+        && request.resource.data.keys().hasOnly(['uid', 'name'])
+        && request.resource.data.uid == request.auth.uid
+        // Display name shown to people who add you as a friend.
+        && request.resource.data.get('name', '') is string
+        && request.resource.data.get('name', '').size() <= 40
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '') == handle;
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '') != handle;
+    }
+
+    function usernameUnchangedOrOwned(uid) {
+      let next = request.resource.data.get('username', null);
+      let prev = resource == null ? null : resource.data.get('username', null);
+      return next == prev
+        || (validHandle(next)
+          && getAfter(/databases/$(database)/documents/usernames/$(next)).data.uid == uid);
+    }
+
     match /users/{uid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['displayName', 'upi', 'monthlyBudget', 'avatar'])
-        && (!('avatar' in request.resource.data) || request.resource.data.avatar.size() < 200000);
+        && request.resource.data.keys().hasOnly(['displayName', 'upi', 'monthlyBudget', 'avatar', 'username', 'nicknames', 'friends'])
+        && (!('avatar' in request.resource.data) || request.resource.data.avatar.size() < 200000)
+        // Private nicknames for friends; capped so the profile doc stays small.
+        && (!('nicknames' in request.resource.data)
+          || (request.resource.data.nicknames is map && request.resource.data.nicknames.size() <= 500))
+        && (!('friends' in request.resource.data)
+          || (request.resource.data.friends is map && request.resource.data.friends.size() <= 500))
+        && usernameUnchangedOrOwned(uid);
 
       match /expenses/{expenseId} {
         allow read, delete: if signedIn() && request.auth.uid == uid;
@@ -52,7 +94,20 @@ service cloud.firestore {
           && uid in after.memberIds
           && validName(after.members[uid].name)
           && after.members[uid].get('paid', false) == wasPaid
+          && after.members[uid].get('paidAmount', null) == before.members.get(uid, {}).get('paidAmount', null)
           && after.members[uid].get('offline', false) == false;
+      }
+
+      // A guest may say "I've paid" even after picks are locked; only the host marks them paid.
+      function saidPaidUpdate() {
+        let uid = request.auth.uid;
+        let before = resource.data;
+        let after = request.resource.data;
+        return uid in before.memberIds
+          && after.diff(before).affectedKeys().hasOnly(['members'])
+          && after.members.diff(before.members).affectedKeys().hasOnly([uid])
+          && after.members[uid].diff(before.members[uid]).affectedKeys().hasOnly(['saidPaid'])
+          && after.members[uid].get('saidPaid', 0) is number;
       }
 
       allow get: if signedIn();
@@ -75,7 +130,7 @@ service cloud.firestore {
           && request.resource.data.code == resource.data.code
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.status in ['open', 'locked', 'closed'])
-        || (signedIn() && guestUpdate());
+        || (signedIn() && (guestUpdate() || saidPaidUpdate()));
 
       allow delete: if isHost();
     }

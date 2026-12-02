@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Keyboard, Minus, Plus, ScanLine, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { MemberShell } from "@/components/app-shell";
 import { Button, PageHeader, SectionTitle } from "@/components/kit";
@@ -8,12 +8,23 @@ import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { createBill } from "@/lib/bills";
 import { inr, isUpi, newId } from "@/lib/split";
 import type { Item } from "@/lib/types";
+import { canScan } from "@/lib/scan";
 import { cn } from "@/lib/utils";
 
+const text = (v: unknown) =>
+  typeof v === "string" || typeof v === "number" ? String(v) : undefined;
+
 export const Route = createFileRoute("/create")({
+  // Filled in by Scan & pay: where you paid, and how much.
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { place?: string | undefined; paid?: string | undefined } => ({
+    place: text(s["place"]),
+    paid: text(s["paid"]),
+  }),
   head: () => ({ meta: [{ title: "New bill — SplitClub" }] }),
   component: () => (
-    <MemberShell>
+    <MemberShell back="/">
       <CreateBill />
     </MemberShell>
   ),
@@ -28,26 +39,51 @@ const MODES: { value: Mode; label: string; hint: string }[] = [
   { value: "me", label: "Only me", hint: "You pay for it yourself" },
 ];
 
-/** "120" → 120, "5%" → 5% of `base`. Empty/invalid → 0. */
-function amountOrPercent(raw: string, base: number): number {
-  const s = raw.trim();
-  if (!s) return 0;
-  const n = parseFloat(s);
-  if (!Number.isFinite(n) || n < 0) return 0;
-  return Math.round((s.endsWith("%") ? (base * n) / 100 : n) * 100) / 100;
+/**
+ * Sum of "+"-separated parts, split into rupees and percent: "41.75+41.75" (CGST + SGST)
+ * → 83.5 rupees; "2.5%+2.5%" → 5 percent. Invalid parts count as 0.
+ */
+function parseParts(raw: string): { amt: number; pct: number } {
+  let amt = 0;
+  let pct = 0;
+  for (const part of raw.split("+")) {
+    const s = part.trim();
+    const n = parseFloat(s);
+    if (!s || !Number.isFinite(n) || n < 0) continue;
+    if (s.endsWith("%")) pct += n;
+    else amt += n;
+  }
+  return { amt, pct };
 }
+
+/** "120" → 120, "5%" → 5% of `base`, "40+40" → 80. Empty/invalid → 0. */
+function amountOrPercent(raw: string, base: number): number {
+  const { amt, pct } = parseParts(raw);
+  return Math.round((amt + (base * pct) / 100) * 100) / 100;
+}
+
+// GST slabs on Indian bills. Anything else from a typed amount is probably a typo.
+const GST_SLABS = [0, 5, 12, 18, 28];
+const fmtPct = (n: number) => `${Math.round(n * 100) / 100}%`;
 
 function CreateBill() {
   const navigate = useNavigate();
   const { user, profile, updateProfile } = useAuth();
-  const [restaurant, setRestaurant] = useState("");
+  const search = Route.useSearch();
+  const [restaurant, setRestaurant] = useState(search.place ?? "");
+  const paid = parseFloat(search.paid ?? "") || 0;
+  // In the app, New bill starts by asking: scan the shop's QR and pay, or type the bill out.
+  const [typing, setTyping] = useState(() => !canScan() || Boolean(search.place));
   const [hostName, setHostName] = useState("");
   const [upi, setUpi] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const [gst, setGst] = useState("");
   const [service, setService] = useState("");
   const [tip, setTip] = useState("");
+  const [fees, setFees] = useState("");
   const [saving, setSaving] = useState(false);
+  // Shows a GST % box on each item, for bills that print different rates per item.
+  const [perItemGst, setPerItemGst] = useState(false);
 
   // New item draft
   const [name, setName] = useState("");
@@ -62,10 +98,52 @@ function CreateBill() {
   }, [profile]);
 
   const food = items.reduce((s, i) => s + i.price, 0);
-  const gstAmt = amountOrPercent(gst, food);
+  // GST: items with their own rate are taxed at it; the GST box covers everything else,
+  // either as a rate ("5%") or as the bill's total GST in rupees. Mirrors breakdown().
+  const gstParts = parseParts(gst);
+  // Only percentages typed ("5%" or "2.5%+2.5%") → a rate; otherwise it's the bill's GST in ₹.
+  const gstPct = gstParts.pct > 0 && gstParts.amt === 0 ? gstParts.pct : null;
+  const ownRate = (i: Item) => typeof i.taxRate === "number";
+  const explicitTax = items.reduce(
+    (s, i) => s + (ownRate(i) ? (i.price * i.taxRate!) / 100 : 0),
+    0,
+  );
+  const restFood = items.reduce((s, i) => s + (ownRate(i) ? 0 : i.price), 0);
+  const restTax =
+    restFood === 0
+      ? 0
+      : gstPct !== null
+        ? (restFood * gstPct) / 100
+        : Math.max(0, gstParts.amt - explicitTax);
+  const gstAmt = Math.round((explicitTax + restTax) * 100) / 100;
+  // From a GST amount, work back to the rate it implies on the items without their own rate:
+  // ₹83.50 on ₹1,670 of food = 5%. Each of those items is then taxed at that rate.
+  const impliedRate =
+    gstPct === null && restFood > 0 && restTax > 0 ? (restTax / restFood) * 100 : null;
+  const offSlab = impliedRate !== null && !GST_SLABS.some((s) => Math.abs(s - impliedRate) <= 0.15);
+  const gstNote =
+    gstAmt <= 0
+      ? null
+      : impliedRate !== null
+        ? `= ${fmtPct(impliedRate)} on ${inr(restFood)}${explicitTax > 0 ? " (other items)" : ""}`
+        : `= ${inr(gstAmt, { decimals: gstAmt % 1 !== 0 })}`;
   const serviceAmt = amountOrPercent(service, food);
   const tipAmt = amountOrPercent(tip, food);
-  const total = food + gstAmt + serviceAmt + tipAmt;
+  // Delivery, packaging, platform fees: rupees only, split equally in the bill.
+  const feesAmt = Math.round((parseFloat(fees) || 0) * 100) / 100;
+  const exact = food + gstAmt + serviceAmt + tipAmt + feesAmt;
+  // The bill room rounds to whole rupees (like the restaurant's round-off), so show the same.
+  const total = Math.round(exact);
+  const setItemRate = (id: string, raw: string) => {
+    const v = parseFloat(raw);
+    setItems((prev) =>
+      prev.map((i) => {
+        if (i.id !== id) return i;
+        const { taxRate: _old, ...rest } = i;
+        return Number.isFinite(v) && v >= 0 && v <= 40 ? { ...rest, taxRate: v } : rest;
+      }),
+    );
+  };
 
   const addItem = (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,6 +198,7 @@ function CreateBill() {
         taxAmount: gstAmt,
         serviceCharge: serviceAmt,
         tip: tipAmt,
+        equalFees: feesAmt,
         items: items.map(({ id: _id, ...rest }) => rest),
       });
       // Remember name/UPI for next time.
@@ -136,9 +215,57 @@ function CreateBill() {
     }
   };
 
+  if (!typing)
+    return (
+      <div className="space-y-3">
+        <PageHeader title="New bill" back="/" />
+        <Link to="/pay" className="card press flex items-center gap-3 p-4 hover:border-input">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+            <ScanLine className="h-5 w-5" />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-medium">Scan & pay</span>
+            <span className="block text-sm text-muted-foreground">
+              Scan the restaurant's QR, pay in your UPI app, then split it
+            </span>
+          </span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setTyping(true)}
+          className="card press flex w-full items-center gap-3 p-4 text-left hover:border-input"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+            <Keyboard className="h-5 w-5" />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-medium">Type it out</span>
+            <span className="block text-sm text-muted-foreground">
+              Already paid, or paying later? Enter the bill yourself
+            </span>
+          </span>
+        </button>
+      </div>
+    );
+
   return (
-    <div className="pb-24">
+    <div className="pb-20">
       <PageHeader title="New bill" back="/" />
+      {paid > 0 && (
+        <p
+          className={cn(
+            "mb-4 rounded-[12px] px-3 py-2 text-sm",
+            Math.abs(total - paid) < 1
+              ? "bg-primary-soft text-primary"
+              : "bg-secondary text-muted-foreground",
+          )}
+        >
+          You paid {inr(paid, { decimals: paid % 1 !== 0 })}.{" "}
+          {Math.abs(total - paid) < 1
+            ? "The bill adds up."
+            : `Add the items and taxes until the total matches (now ${inr(total)}).`}
+        </p>
+      )}
 
       <section className="card space-y-4 p-4">
         <div>
@@ -201,8 +328,34 @@ function CreateBill() {
                           : item.portions > 1
                             ? `${item.portions} portions`
                             : "Shared"}
+                      {!perItemGst && typeof item.taxRate === "number" && ` · ${item.taxRate}% GST`}
                     </p>
                   </div>
+                  {perItemGst && (
+                    <label className="relative shrink-0">
+                      <span className="sr-only">GST % for {item.name}</span>
+                      <input
+                        aria-label={`GST % for ${item.name}`}
+                        className="field num h-9 w-[4.25rem] pl-2.5 pr-6 text-sm"
+                        inputMode="decimal"
+                        // Empty means "use the general GST above".
+                        placeholder={
+                          gstPct !== null
+                            ? String(gstPct)
+                            : impliedRate !== null
+                              ? String(Math.round(impliedRate * 100) / 100)
+                              : "–"
+                        }
+                        defaultValue={item.taxRate ?? ""}
+                        onChange={(e) =>
+                          setItemRate(item.id, e.target.value.replace(/[^0-9.]/g, ""))
+                        }
+                      />
+                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                        %
+                      </span>
+                    </label>
+                  )}
                   <span className="num">{inr(item.price, { decimals: item.price % 1 !== 0 })}</span>
                   <button
                     type="button"
@@ -241,7 +394,7 @@ function CreateBill() {
                 <button
                   key={m.value}
                   type="button"
-                  title={m.hint}
+                  aria-pressed={mode === m.value}
                   onClick={() => setMode(m.value)}
                   className={cn(
                     "h-8 shrink-0 rounded-full border px-3 text-sm transition-colors",
@@ -290,11 +443,19 @@ function CreateBill() {
 
       <section className="mt-6">
         <SectionTitle>Taxes &amp; extras</SectionTitle>
-        <div className="card grid grid-cols-3 gap-2 p-4">
+        <div className="card grid grid-cols-2 gap-x-3 gap-y-2 p-4">
           {[
-            { id: "gst", label: "GST", value: gst, set: setGst },
-            { id: "svc", label: "Service", value: service, set: setService },
-            { id: "tip", label: "Tip", value: tip, set: setTip },
+            { id: "gst", label: "GST", value: gst, set: setGst, amt: gstAmt },
+            { id: "svc", label: "Service", value: service, set: setService, amt: serviceAmt },
+            { id: "tip", label: "Tip", value: tip, set: setTip, amt: tipAmt },
+            {
+              id: "fees",
+              label: "Delivery & fees",
+              value: fees,
+              set: setFees,
+              amt: feesAmt,
+              placeholder: "₹",
+            },
           ].map((f) => (
             <div key={f.id}>
               <label className="label" htmlFor={f.id}>
@@ -303,24 +464,67 @@ function CreateBill() {
               <input
                 id={f.id}
                 className="field num"
-                inputMode="decimal"
-                placeholder="₹ or %"
+                // Phone number pads have no % or + key, so boxes that take them use the
+                // normal keyboard; the rupee-only box keeps the number pad.
+                inputMode={f.placeholder ? "decimal" : "text"}
+                autoComplete="off"
+                placeholder={f.placeholder ?? "₹ or %"}
                 value={f.value}
-                onChange={(e) => f.set(e.target.value.replace(/[^0-9.%]/g, ""))}
+                onChange={(e) =>
+                  f.set(e.target.value.replace(f.placeholder ? /[^0-9.]/g : /[^0-9.%+]/g, ""))
+                }
               />
+              {/* What a "5%" comes to, or which rate a GST amount implies, to check against the bill. */}
+              <p className="num mt-1 min-h-4 text-xs text-muted-foreground" aria-live="polite">
+                {f.id === "gst"
+                  ? gstNote
+                  : f.amt > 0 && `= ${inr(f.amt, { decimals: f.amt % 1 !== 0 })}`}
+              </p>
             </div>
           ))}
-          <p className="col-span-3 text-sm text-muted-foreground">
-            Type an amount, or a percentage like 5%. Shared in proportion to what each person ate.
+          {offSlab && (
+            <p className="col-span-2 rounded-[10px] bg-destructive-soft px-3 py-2 text-sm text-destructive">
+              That works out to {fmtPct(impliedRate!)} GST. Bills usually use 5%, 12% or 18%, so
+              check the GST amount, or whether some items have a different rate.
+            </p>
+          )}
+          <p className="col-span-2 text-sm text-muted-foreground">
+            Type the bill&apos;s GST in ₹ (CGST + SGST together, like 41.75+41.75) or as a rate like
+            5%. Each person pays GST on what they ate; service and tip follow how much they ate.
+            Delivery, packaging and platform fees are split equally.
           </p>
+          <button
+            type="button"
+            onClick={() => {
+              // Turning it off drops the per-item rates, so one GST applies again.
+              if (perItemGst) setItems((prev) => prev.map(({ taxRate: _r, ...rest }) => rest));
+              setPerItemGst((v) => !v);
+            }}
+            className="col-span-2 -mb-1 text-left text-sm font-medium text-primary"
+          >
+            {perItemGst
+              ? "Use one GST rate for everything"
+              : "Different GST on some items? Set it per item"}
+          </button>
+          {perItemGst && (
+            <p className="col-span-2 -mt-1 text-sm text-muted-foreground">
+              Type each item's rate from the bill in the list above. Items left empty use the GST
+              box.
+            </p>
+          )}
         </div>
       </section>
 
-      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-card/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
-          <div className="flex-1">
-            <p className="text-xs text-muted-foreground">Bill total</p>
-            <p className="num text-lg font-semibold">{inr(total, { decimals: total % 1 !== 0 })}</p>
+      {/* No tab bar on this screen, so the total bar sits at the bottom. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto flex max-w-md items-center gap-3 rounded-full border border-border bg-card/90 py-1.5 pl-5 pr-1.5 shadow-[0_16px_32px_-12px_var(--shadow)] backdrop-blur-md">
+          <div className="min-w-0 flex-1">
+            <p className="num truncate text-xs text-muted-foreground">
+              {Math.abs(exact - total) >= 0.01
+                ? `Total · exact ${inr(exact, { decimals: true })}`
+                : "Bill total"}
+            </p>
+            <p className="num text-lg font-semibold">{inr(total)}</p>
           </div>
           <Button onClick={launch} loading={saving} disabled={items.length === 0}>
             Create bill

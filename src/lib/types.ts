@@ -8,6 +8,8 @@ export type Item = {
   wholeTable?: boolean;
   /** Host pays for it alone. */
   hostOnly?: boolean;
+  /** This item's own GST %, when the bill prints a different rate for it (e.g. 18%). */
+  taxRate?: number;
 };
 
 export type Member = {
@@ -15,6 +17,10 @@ export type Member = {
   joinedAt: number;
   /** Set by the host once the member has paid. */
   paid?: boolean;
+  /** What they paid, frozen when marked paid so later changes don't move it. */
+  paidAmount?: number;
+  /** The amount the member says they paid, waiting for the host to confirm. */
+  saidPaid?: number;
   /** itemId → number of portions claimed. */
   claims?: Record<string, number>;
   /** Added by the host for someone without a phone at the table. */
@@ -34,15 +40,25 @@ export type Bill = {
   taxAmount: number;
   serviceCharge: number;
   tip: number;
+  /** Delivery, packaging and platform fees, split equally between everyone. */
+  equalFees?: number;
   items: Item[];
   members: Record<string, Member>;
   memberIds: string[];
+  /** Who paid the bill, when it wasn't the host (Quick split). Everyone else owes them. */
+  paidBy?: string;
 };
 
 export type Profile = {
   displayName: string;
   upi: string;
   monthlyBudget: number;
+  /** Unique handle, lowercase a–z 0–9 _, 3–20 chars. Missing until account setup is done. */
+  username?: string;
+  /** My private labels for friends, keyed by FriendBalance.key. Only I see these. */
+  nicknames?: Record<string, string>;
+  /** Friends I added myself, keyed like FriendBalance.key (account id, or `n_<name>`). */
+  friends?: Record<string, { name: string; uid?: string }>;
   /** Small JPEG data URL (≈15 KB). Firebase Storage needs a paid plan, so it lives on the doc. */
   avatar?: string;
 };

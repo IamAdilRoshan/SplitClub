@@ -7,7 +7,7 @@ import { connectFirestoreEmulator, initializeFirestore, type Firestore } from "f
  * project, they don't grant access) — access is enforced by firestore.rules.
  * Read with dot access so Vite inlines only these, never the whole env object.
  */
-const useEmulators = import.meta.env.VITE_FIREBASE_EMULATORS === "true";
+export const useEmulators = import.meta.env.VITE_FIREBASE_EMULATORS === "true";
 
 /** The SplitClub Firebase project. `VITE_FIREBASE_*` env vars override it (e.g. for a staging project). */
 const PROJECT = {
@@ -17,6 +17,9 @@ const PROJECT = {
   appId: "1:482178321295:web:6a09b361936d76662499fa",
   messagingSenderId: "482178321295",
 };
+
+/** The hosted website, for links shared from the Android app. */
+export const PUBLIC_URL = `https://${PROJECT.projectId}.web.app`;
 
 const config = useEmulators
   ? { apiKey: "demo-key", authDomain: "localhost", projectId: "demo-splitclub", appId: "demo" }

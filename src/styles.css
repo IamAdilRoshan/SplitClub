@@ -5,10 +5,11 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * SplitClub design tokens — light, minimal, one accent.
- * Rules: surfaces are white on a warm off-white page; text is near-black with one
- * muted grey; emerald is the only accent and is used sparingly (primary action,
- * "you get back", settled states). No gradients, glows or blur.
+ * SplitClub design tokens — dark, minimal, one muted accent.
+ * Rules: near-black page, slightly lifted cards. Mineral sage is the only accent:
+ * "you get back", links, progress. Amber means "you owe". Main buttons are one solid
+ * pale pill. Glow lives only on hero cards (`hero`), as faint side gradients.
+ * Motion is short and quiet, and switches off under prefers-reduced-motion.
  */
 @theme inline {
   --radius-sm: 6px;
@@ -38,29 +39,65 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-chart: var(--chart);
+  --color-button: var(--button);
 
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 :root {
-  --background: #f7f7f5;
-  --foreground: #18181b;
+  color-scheme: dark;
+  --background: #0a0e0d;
+  --foreground: #e8efec;
+  --card: #101614;
+  --secondary: #172019;
+  --muted-foreground: #8a9893;
+  --border: rgb(255 255 255 / 0.07);
+  --input: rgb(255 255 255 / 0.11);
+
+  /* Mineral sage: text, borders, bars. */
+  --primary: #a9c9ba;
+  --primary-foreground: #0a1411;
+  --primary-soft: rgb(150 190 172 / 0.12);
+  --chart: #a9c9ba;
+  /* The one solid button per screen. */
+  --button: #e4efe9;
+
+  /* Amber: "you owe" and other warnings. */
+  --destructive: #e3b277;
+  --destructive-soft: rgb(227 178 119 / 0.1);
+
+  --ring: #a9c9ba;
+  --glow: 150 190 172;
+  --shadow: rgb(0 0 0 / 0.8);
+  --placeholder: #5f6d68;
+  --glass: rgb(20 28 25 / 0.72);
+  --glass-edge: rgb(255 255 255 / 0.08);
+}
+
+/* Light: paper page, white cards, deeper sage so text stays readable; the solid button turns dark. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #f4f6f5;
+  --foreground: #111816;
   --card: #ffffff;
-  --secondary: #f1f1ef;
-  --muted-foreground: #6b6b72;
-  --border: #e6e6e2;
-  --input: #dcdcd7;
-
-  --primary: #047857;
-  --primary-foreground: #ffffff;
-  --primary-soft: #ecfdf5;
-  --chart: #059669;
-
-  --destructive: #c2410c;
-  --destructive-soft: #fff4ed;
-
-  --ring: #047857;
+  --secondary: #ebf0ed;
+  --muted-foreground: #5d6b66;
+  --border: rgb(17 24 22 / 0.08);
+  --input: rgb(17 24 22 / 0.15);
+  --primary: #3f6e5a;
+  --primary-foreground: #f4f8f6;
+  --primary-soft: rgb(63 110 90 / 0.1);
+  --chart: #6f9a87;
+  --button: #18221e;
+  --destructive: #a8661c;
+  --destructive-soft: rgb(168 102 28 / 0.1);
+  --ring: #3f6e5a;
+  --glow: 110 160 138;
+  --shadow: rgb(17 24 22 / 0.14);
+  --placeholder: #98a39f;
+  --glass: rgb(255 255 255 / 0.72);
+  --glass-edge: rgb(255 255 255 / 0.7);
 }
 
 @layer base {
@@ -89,6 +126,16 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-delay: 0ms !important;
+      transition-duration: 1ms !important;
+    }
+  }
 }
 
 /* Numbers line up in lists and totals. */
@@ -99,7 +146,148 @@
 @utility card {
   background-color: var(--card);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+/* Hero card: faint sage on the left and right edges, dark middle, soft top sheen. */
+@utility hero {
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgb(255 255 255 / 0.045), transparent 60%),
+    linear-gradient(
+      90deg,
+      rgb(var(--glow) / 0.15) 0%,
+      transparent 32%,
+      transparent 68%,
+      rgb(var(--glow) / 0.09) 100%
+    ),
+    var(--card);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 28px 50px -28px var(--shadow);
+}
+
+/* Motion: one quiet rise as a screen opens, sections a beat apart. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@utility stagger {
+  /* Sheets are page children too; they must open instantly, so skip them. */
+  & > * > :not([role="dialog"]) {
+    animation: rise 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  & > * > :nth-child(2) {
+    animation-delay: 50ms;
+  }
+  & > * > :nth-child(3) {
+    animation-delay: 100ms;
+  }
+  & > * > :nth-child(4) {
+    animation-delay: 150ms;
+  }
+  & > * > :nth-child(n + 5) {
+    animation-delay: 200ms;
+  }
+}
+
+/*
+ * Tab bar notch: a curved dip in the bar's top edge, centred on slot --notch-i (0-4).
+ * The mask is a 2000px-wide black sheet with the dip at x=1000, slid into place.
+ * --notch-i is registered so it can transition, and the bubble reads the same value.
+ */
+@property --notch-i {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@utility tabbar-notch {
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='2000' height='200'><path d='M0 0H952C964 0 970 28 1000 28C1030 28 1036 0 1048 0H2000V200H0Z'/></svg>")
+    no-repeat;
+  mask-size: 2000px 200px;
+  mask-position: calc(var(--notch-x) - 1000px) 0;
+}
+
+/* Centre of slot --notch-i; the tab row has 16px side padding so end notches clear the corners. */
+@utility notch-pos {
+  --notch-x: calc(16px + (var(--notch-i) + 0.5) * (100cqw - 32px) / 5);
+}
+
+/* Chart line draws itself left to right once (path needs pathLength="1"). */
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@utility draw-line {
+  stroke-dasharray: 1;
+  animation: draw 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 100ms both;
+}
+
+/* Budget arc fills to --to (pathLength="100"). */
+@keyframes arc {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+@utility arc-fill {
+  stroke-dasharray: 100;
+  stroke-dashoffset: calc(100 - var(--to));
+  animation: arc 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 150ms both;
+  transition: stroke-dashoffset 400ms ease;
+}
+
+/* Frosted glass for floating chrome: what scrolls behind shows through, softly blurred. */
+@utility glass {
+  background-color: var(--glass);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--border);
+  /* Top highlight: the lit edge of the glass. */
+  box-shadow: inset 0 1px 0 var(--glass-edge);
+}
+
+/* The seal bobs gently. */
+@keyframes float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@utility float {
+  animation: float 3.2s ease-in-out infinite;
+}
+
+/* Progress fills slide in from the left once. */
+@utility meter-fill {
+  transform-origin: left;
+  animation: grow 700ms cubic-bezier(0.2, 0.7, 0.2, 1) 150ms both;
+  transition: width 400ms ease;
+}
+
+/* Tap feedback for cards and buttons. */
+@utility press {
+  transition:
+    transform 120ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
+  &:active {
+    transform: scale(0.98);
+  }
 }
 
 @utility field {
@@ -115,12 +303,12 @@
   transition: border-color 120ms;
 
   &::placeholder {
-    color: #a1a1a8;
+    color: var(--placeholder);
   }
 
   &:focus {
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgb(4 120 87 / 0.12);
+    box-shadow: 0 0 0 3px rgb(var(--glow) / 0.14);
   }
 }
 

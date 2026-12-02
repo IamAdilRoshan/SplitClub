@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import QRCode from "qrcode";
+import { Capacitor } from "@capacitor/core";
+import { PUBLIC_URL } from "@/lib/firebase";
 import {
   Check,
   Copy,
@@ -15,21 +17,33 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
-import { addOfflineMember, deleteBill, setClaim, setPaid, setStatus } from "@/lib/bills";
+import {
+  addOfflineMember,
+  deleteBill,
+  setClaim,
+  setPaid,
+  setSaidPaid,
+  setStatus,
+} from "@/lib/bills";
 import {
   breakdown,
   claimedPortions,
+  payerOf,
   inr,
   portionsLeft,
   upiLink,
   type Breakdown,
+  type PersonShare,
 } from "@/lib/split";
 import type { Bill, Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Avatar, Button, buttonClass, SectionTitle, Sheet } from "./kit";
 
+// The Android app runs on https://localhost, so links it shares point at the hosted website.
 const billUrl = (code: string) =>
-  typeof window === "undefined" ? `/bill/${code}` : `${window.location.origin}/bill/${code}`;
+  typeof window === "undefined"
+    ? `/bill/${code}`
+    : `${Capacitor.isNativePlatform() ? PUBLIC_URL : window.location.origin}/bill/${code}`;
 
 export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
   const { isMember } = useAuth();
@@ -42,7 +56,7 @@ export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
   const actingName = bill.members[actingFor]?.name ?? "you";
 
   return (
-    <div className={cn("space-y-6", !isHost && "pb-40")}>
+    <div className={cn("space-y-6", !isHost && "pb-48")}>
       <header className="pt-2">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -76,7 +90,14 @@ export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
         </SectionTitle>
         <div className="card divide-y divide-border overflow-hidden">
           {bill.items.map((item) => (
-            <ItemRow key={item.id} bill={bill} item={item} memberId={actingFor} editable={open} />
+            <ItemRow
+              key={item.id}
+              bill={bill}
+              item={item}
+              memberId={actingFor}
+              who={isHost && actingFor !== uid ? actingName : "I"}
+              editable={open}
+            />
           ))}
         </div>
         {!open && !isHost && (
@@ -101,9 +122,22 @@ export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
         </p>
       )}
 
-      {!isHost && me && <PayBar bill={bill} amount={me.total} paid={me.paid} />}
+      {!isHost && me && !me.isPayer && (
+        <PayBar bill={bill} uid={uid} amount={me.total} paid={me.paid} />
+      )}
     </div>
   );
+}
+
+/** Copy text, and say so only if it worked (clipboard can be blocked or missing). */
+async function copy(text: string, done: string) {
+  try {
+    if (!navigator.clipboard) throw new Error("no clipboard");
+    await navigator.clipboard.writeText(text);
+    toast.success(done);
+  } catch {
+    toast.error(`Couldn't copy. Here it is: ${text}`);
+  }
 }
 
 function HostPanel({ bill, b }: { bill: Bill; b: Breakdown }) {
@@ -128,16 +162,15 @@ function HostPanel({ bill, b }: { bill: Bill; b: Breakdown }) {
         /* user cancelled — fall back to copy */
       }
     }
-    await navigator.clipboard?.writeText(url);
-    toast.success("Link copied");
+    await copy(url, "Link copied");
   };
 
   const pct = b.toCollect > 0 ? Math.round((b.collected / b.toCollect) * 100) : 0;
 
   return (
-    <section className="card p-4">
+    <section className="hero p-4">
       <div className="flex items-center gap-4">
-        <div className="h-28 w-28 shrink-0 rounded-[10px] border border-border p-1.5">
+        <div className="h-28 w-28 shrink-0 rounded-[14px] bg-white p-1.5">
           {qr ? (
             <img src={qr} alt={`QR code to join room ${bill.code}`} className="h-full w-full" />
           ) : null}
@@ -153,10 +186,7 @@ function HostPanel({ bill, b }: { bill: Bill; b: Breakdown }) {
               size="sm"
               variant="secondary"
               aria-label="Copy room code"
-              onClick={() => {
-                void navigator.clipboard?.writeText(bill.code);
-                toast.success("Code copied");
-              }}
+              onClick={() => void copy(bill.code, "Code copied")}
             >
               <Copy className="h-4 w-4" />
             </Button>
@@ -180,7 +210,10 @@ function HostPanel({ bill, b }: { bill: Bill; b: Breakdown }) {
             aria-valuemax={100}
             aria-label="Collected"
           >
-            <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+            <div
+              className="meter-fill h-full rounded-full bg-primary"
+              style={{ width: `${pct}%` }}
+            />
           </div>
         </div>
       )}
@@ -278,11 +311,14 @@ function ItemRow({
   bill,
   item,
   memberId,
+  who,
   editable,
 }: {
   bill: Bill;
   item: Item;
   memberId: string;
+  /** Who is ticking, for the screen-reader label ("I", or a name when the host picks for someone). */
+  who: string;
   editable: boolean;
 }) {
   const [busy, setBusy] = useState(false);
@@ -361,7 +397,7 @@ function ItemRow({
             type="button"
             role="checkbox"
             aria-checked={mine > 0}
-            aria-label={`I had ${item.name}`}
+            aria-label={`${who} had ${item.name}`}
             disabled={!editable || busy}
             onClick={() => update(mine > 0 ? 0 : 1)}
             className={cn(
@@ -381,9 +417,17 @@ function ItemRow({
 function Totals({ bill, b, isHost }: { bill: Bill; b: Breakdown; isHost: boolean }) {
   const rows = [
     { label: "Food", value: b.foodTotal },
-    { label: "GST", value: bill.taxAmount },
+    // With one rate across the bill, show it (₹83.50 on ₹1,670 → "GST · 5%").
+    {
+      label:
+        bill.items.some((i) => typeof i.taxRate === "number") || b.foodTotal <= 0
+          ? "GST · by item"
+          : `GST · ${Math.round((b.taxTotal / b.foodTotal) * 10000) / 100}%`,
+      value: b.taxTotal,
+    },
     { label: "Service charge", value: bill.serviceCharge },
     { label: "Tip", value: bill.tip },
+    { label: "Delivery & fees · split equally", value: b.feesTotal },
   ].filter((r) => r.value > 0);
   return (
     <section className="card p-4 text-sm">
@@ -418,9 +462,9 @@ function People({
   isHost: boolean;
   uid: string;
 }) {
-  const toggle = async (memberId: string, paid: boolean) => {
+  const toggle = async (memberId: string, paid: boolean, amount: number) => {
     try {
-      await setPaid(bill.code, memberId, paid);
+      await setPaid(bill.code, memberId, paid, amount);
     } catch (e) {
       toast.error(authErrorMessage(e));
     }
@@ -443,15 +487,23 @@ function People({
                 {p.uid === uid && <span className="font-normal text-muted-foreground"> (you)</span>}
               </p>
               <p className="num text-sm text-muted-foreground">
-                {p.isHost ? "Paid the restaurant" : `${inr(p.food)} food + ${inr(p.extras)} extras`}
+                {p.isPayer
+                  ? "Paid the bill"
+                  : p.frozen
+                    ? "Settled at the amount they paid"
+                    : !p.paid && bill.members[p.uid]?.saidPaid
+                      ? `Says they paid ${inr(bill.members[p.uid]!.saidPaid!)}`
+                      : shareParts(p)}
               </p>
             </div>
             <span className="num font-medium">{inr(p.total)}</span>
-            {!p.isHost &&
-              (isHost ? (
+            {!p.isPayer &&
+              (p.total === 0 && !p.frozen ? (
+                <span className="shrink-0 text-sm text-muted-foreground">Nothing to pay</span>
+              ) : isHost ? (
                 <button
                   type="button"
-                  onClick={() => toggle(p.uid, !p.paid)}
+                  onClick={() => toggle(p.uid, !p.paid, p.total)}
                   aria-pressed={p.paid}
                   className={cn(
                     "h-8 shrink-0 rounded-full border px-3 text-sm transition-colors",
@@ -484,15 +536,36 @@ function People({
   );
 }
 
+/**
+ * "₹447 food · ₹22 GST · ₹30 fees · ₹71 service & tip". Parts are rounded so they add up to
+ * the total: service & tip takes whatever is left after rounded food, GST and fees.
+ */
+function shareParts(p: PersonShare): string {
+  const food = Math.round(p.food);
+  const gst = Math.round(p.tax);
+  const fees = Math.round(p.fees);
+  const rest = p.total - food - gst - fees;
+  return [
+    `${inr(food)} food`,
+    gst > 0 && `${inr(gst)} GST`,
+    fees > 0 && `${inr(fees)} fees`,
+    rest > 0 && `${inr(rest)} service & tip`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 function WhatsAppSummary({ bill, b }: { bill: Bill; b: Breakdown }) {
   const lines = [
     `*${bill.restaurant}* — total ${inr(b.grandTotal)}`,
     "",
     ...b.people
-      .filter((p) => !p.isHost)
+      .filter((p) => !p.isPayer)
       .map((p) => `• ${p.name}: ${inr(p.total)}${p.paid ? " ✓ paid" : ""}`),
     "",
-    `Pay ${bill.hostName} on UPI: ${bill.upi}`,
+    payerOf(bill) === bill.hostId
+      ? `Pay ${bill.hostName} on UPI: ${bill.upi}`
+      : `Pay ${b.people[0]!.name}`,
     `Details: ${billUrl(bill.code)}`,
   ];
   return (
@@ -564,7 +637,8 @@ function HostActions({ bill }: { bill: Bill }) {
             </Button>
           )}
           <p className="px-1 pb-2 text-sm text-muted-foreground">
-            Closing keeps the bill in your history and stats but stops all changes.
+            Closing stops new picks and keeps the bill in your history and stats. You can still mark
+            payments, or reopen it.
           </p>
           <Button
             variant="danger"
@@ -591,7 +665,7 @@ function HostActions({ bill }: { bill: Bill }) {
           <button
             type="button"
             disabled={busy}
-            className={cn(buttonClass("primary"), "bg-destructive hover:bg-[#9a3412]")}
+            className={cn(buttonClass("primary"), "bg-destructive hover:bg-destructive/90")}
             onClick={() =>
               run(async () => {
                 await deleteBill(bill.code);
@@ -607,32 +681,68 @@ function HostActions({ bill }: { bill: Bill }) {
   );
 }
 
-function PayBar({ bill, amount, paid }: { bill: Bill; amount: number; paid: boolean }) {
+function PayBar({
+  bill,
+  uid,
+  amount,
+  paid,
+}: {
+  bill: Bill;
+  uid: string;
+  amount: number;
+  paid: boolean;
+}) {
+  const said = Boolean(bill.members[uid]?.saidPaid);
+  const tellHost = async () => {
+    try {
+      await setSaidPaid(bill.code, uid, said ? null : amount);
+    } catch (e) {
+      toast.error(authErrorMessage(e));
+    }
+  };
+  const payer = payerOf(bill);
+  const payerName = bill.members[payer]?.name ?? bill.hostName;
+  const host = payerName.split(" ")[0];
+  // Only the host's UPI ID is on the bill; when a friend paid, pay them however you usually do.
+  const upi = payer === bill.hostId ? bill.upi : "";
+
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm">
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_32px_-16px_var(--shadow)] backdrop-blur-md animate-in slide-in-from-bottom-4 fade-in duration-300">
       <div className="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="text-xs text-muted-foreground">Your share</p>
           <p className="num text-lg font-semibold">{inr(amount)}</p>
         </div>
-        {paid ? (
-          <span className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-primary-soft px-4 font-medium text-primary">
+        {amount === 0 ? (
+          <span className="text-sm text-muted-foreground">
+            {bill.status === "open" ? "Tick what you had" : "Nothing to pay"}
+          </span>
+        ) : paid ? (
+          <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-primary-soft px-4 font-medium text-primary">
             <Check className="h-4 w-4" /> Paid
           </span>
-        ) : amount > 0 ? (
+        ) : !upi ? (
+          <span className="text-sm text-muted-foreground">Pay {host}</span>
+        ) : (
           <a
-            href={upiLink(bill.upi, amount, `SplitClub ${bill.restaurant}`)}
+            href={upiLink(upi, amount, `SplitClub ${bill.restaurant}`, payerName)}
             className={buttonClass("primary")}
           >
-            Pay {bill.hostName.split(" ")[0]} on UPI
+            Pay {host} on UPI
           </a>
-        ) : (
-          <span className="text-sm text-muted-foreground">Tick what you had</span>
         )}
       </div>
-      {!paid && amount > 0 && (
+      {!paid && amount > 0 && upi && (
         <p className="mx-auto max-w-md px-4 pb-2 text-xs text-muted-foreground">
           Not on your phone? Pay {inr(amount)} to <span className="font-mono">{bill.upi}</span>
+        </p>
+      )}
+      {!paid && amount > 0 && (
+        <p className="mx-auto max-w-md px-4 pb-3 text-sm text-muted-foreground">
+          {said ? `Told ${host}. Waiting for them to confirm. ` : "Already paid? "}
+          <button type="button" onClick={tellHost} className="font-medium text-primary">
+            {said ? "Undo" : "I've paid"}
+          </button>
         </p>
       )}
     </div>
