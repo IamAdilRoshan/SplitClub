@@ -37,9 +37,9 @@ const chicking = [
 ];
 const c = parseReceipt(chicking);
 assert.deepEqual(c.items, [
-  { name: "Biggest Deal (10 Pcs)", price: 599 },
-  { name: "Bun", price: 100 },
-  { name: "Garlic Paste (40 Grm)", price: 75 },
+  { name: "Biggest Deal (10 Pcs)", price: 599, pieces: 10 },
+  { name: "Bun", price: 100, pieces: 5 },
+  { name: "Garlic Paste (40 Grm)", price: 75, pieces: 3 },
 ]);
 assert.equal(c.tax, 38.7);
 assert.equal(c.total, 813);
@@ -108,8 +108,8 @@ const wrap = parseReceipt([
   "Sub Total 420.00",
 ]);
 assert.deepEqual(wrap.items, [
-  { name: "Paneer Butter Masala with Butter Naan Combo", price: 340 },
-  { name: "Lime Soda", price: 80 },
+  { name: "Paneer Butter Masala with Butter Naan Combo", price: 340, pieces: 1 },
+  { name: "Lime Soda", price: 80, pieces: 1 },
 ]);
 
 // Reading slips in numbers: "1OO.00" is 100.00.

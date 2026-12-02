@@ -35,6 +35,9 @@ export const Route = createFileRoute("/create")({
 
 type Mode = "shared" | "portions" | "table" | "me";
 
+const modeOf = (i: Item): Mode =>
+  i.hostOnly ? "me" : i.wholeTable ? "table" : i.portions > 1 ? "portions" : "shared";
+
 const MODES: { value: Mode; label: string; hint: string }[] = [
   { value: "shared", label: "Shared", hint: "Split equally by whoever had it" },
   { value: "portions", label: "Portions", hint: "Fixed pieces, e.g. 4 quarters of a mandi" },
@@ -94,7 +97,11 @@ function CreateBill() {
         return;
       }
       setRestaurant((v) => v || r.place);
-      setItems(r.items.map((i) => ({ id: newId(), name: i.name, price: i.price, portions: 1 })));
+      setItems(
+        // Shared by default: friends tick what they had and it splits between them. Change any
+        // line to portions (e.g. 5 buns) if people had different amounts.
+        r.items.map((i) => ({ id: newId(), name: i.name, price: i.price, portions: 1 })),
+      );
       setGst(r.tax > 0 ? String(r.tax) : "");
       setService(r.service > 0 ? String(r.service) : "");
       setFees(r.fees > 0 ? String(r.fees) : "");
@@ -121,6 +128,21 @@ function CreateBill() {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [mode, setMode] = useState<Mode>("shared");
+  // The added item whose split is being changed (tap an item to open it).
+  const [editing, setEditing] = useState<string | null>(null);
+  const setItemSplit = (id: string, m: Mode, n: number) =>
+    setItems((prev) =>
+      prev.map((i) => {
+        if (i.id !== id) return i;
+        const { wholeTable: _w, hostOnly: _h, ...rest } = i;
+        return {
+          ...rest,
+          portions: m === "portions" ? Math.max(2, n) : 1,
+          ...(m === "table" && { wholeTable: true }),
+          ...(m === "me" && { hostOnly: true }),
+        };
+      }),
+    );
   const [portions, setPortions] = useState(4);
 
   useEffect(() => {
@@ -374,54 +396,80 @@ function CreateBill() {
           {items.length > 0 && (
             <ul className="divide-y divide-border border-b border-border">
               {items.map((item) => (
-                <li key={item.id} className="flex items-center gap-3 px-4 py-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{item.name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {item.hostOnly
-                        ? "Only me"
-                        : item.wholeTable
-                          ? "Whole table"
-                          : item.portions > 1
-                            ? `${item.portions} portions`
-                            : "Shared"}
-                      {!perItemGst && typeof item.taxRate === "number" && ` · ${item.taxRate}% GST`}
-                    </p>
+                <li key={item.id}>
+                  <div className="flex items-center gap-3 px-4 py-3">
+                    <button
+                      type="button"
+                      aria-expanded={editing === item.id}
+                      onClick={() => setEditing((v) => (v === item.id ? null : item.id))}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <p className="truncate font-medium">{item.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {item.hostOnly
+                          ? "Only me"
+                          : item.wholeTable
+                            ? "Whole table"
+                            : item.portions > 1
+                              ? `${item.portions} portions`
+                              : "Shared"}
+                        {!perItemGst &&
+                          typeof item.taxRate === "number" &&
+                          ` · ${item.taxRate}% GST`}
+                        <span className="text-primary">
+                          {editing === item.id ? " · Done" : " · Change"}
+                        </span>
+                      </p>
+                    </button>
+                    {perItemGst && (
+                      <label className="relative shrink-0">
+                        <span className="sr-only">GST % for {item.name}</span>
+                        <input
+                          aria-label={`GST % for ${item.name}`}
+                          className="field num h-9 w-[4.25rem] pl-2.5 pr-6 text-sm"
+                          inputMode="decimal"
+                          // Empty means "use the general GST above".
+                          placeholder={
+                            gstPct !== null
+                              ? String(gstPct)
+                              : impliedRate !== null
+                                ? String(Math.round(impliedRate * 100) / 100)
+                                : "–"
+                          }
+                          defaultValue={item.taxRate ?? ""}
+                          onChange={(e) =>
+                            setItemRate(item.id, e.target.value.replace(/[^0-9.]/g, ""))
+                          }
+                        />
+                        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                          %
+                        </span>
+                      </label>
+                    )}
+                    <span className="num">
+                      {inr(item.price, { decimals: item.price % 1 !== 0 })}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${item.name}`}
+                      onClick={() => setItems((prev) => prev.filter((i) => i.id !== item.id))}
+                      className="-mr-2 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-                  {perItemGst && (
-                    <label className="relative shrink-0">
-                      <span className="sr-only">GST % for {item.name}</span>
-                      <input
-                        aria-label={`GST % for ${item.name}`}
-                        className="field num h-9 w-[4.25rem] pl-2.5 pr-6 text-sm"
-                        inputMode="decimal"
-                        // Empty means "use the general GST above".
-                        placeholder={
-                          gstPct !== null
-                            ? String(gstPct)
-                            : impliedRate !== null
-                              ? String(Math.round(impliedRate * 100) / 100)
-                              : "–"
+                  {editing === item.id && (
+                    <div className="space-y-3 px-4 pb-4">
+                      <SplitPicker
+                        mode={modeOf(item)}
+                        portions={item.portions > 1 ? item.portions : 4}
+                        onMode={(m) =>
+                          setItemSplit(item.id, m, item.portions > 1 ? item.portions : 4)
                         }
-                        defaultValue={item.taxRate ?? ""}
-                        onChange={(e) =>
-                          setItemRate(item.id, e.target.value.replace(/[^0-9.]/g, ""))
-                        }
+                        onPortions={(n) => setItemSplit(item.id, "portions", n)}
                       />
-                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-                        %
-                      </span>
-                    </label>
+                    </div>
                   )}
-                  <span className="num">{inr(item.price, { decimals: item.price % 1 !== 0 })}</span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${item.name}`}
-                    onClick={() => setItems((prev) => prev.filter((i) => i.id !== item.id))}
-                    className="-mr-2 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-destructive"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
                 </li>
               ))}
             </ul>
@@ -446,51 +494,12 @@ function CreateBill() {
                 onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ""))}
               />
             </div>
-            <div className="flex flex-wrap gap-2">
-              {MODES.map((m) => (
-                <button
-                  key={m.value}
-                  type="button"
-                  aria-pressed={mode === m.value}
-                  onClick={() => setMode(m.value)}
-                  className={cn(
-                    "h-8 shrink-0 rounded-full border px-3 text-sm transition-colors",
-                    mode === m.value
-                      ? "border-primary bg-primary-soft font-medium text-primary"
-                      : "border-border text-muted-foreground hover:bg-secondary",
-                  )}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {MODES.find((m) => m.value === mode)?.hint}
-            </p>
-            {mode === "portions" && (
-              <div className="flex items-center justify-between rounded-[10px] bg-secondary px-3 py-2">
-                <span className="text-sm">Number of portions</span>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    aria-label="Fewer portions"
-                    onClick={() => setPortions((p) => Math.max(2, p - 1))}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-card"
-                  >
-                    <Minus className="h-4 w-4" />
-                  </button>
-                  <span className="num w-4 text-center font-medium">{portions}</span>
-                  <button
-                    type="button"
-                    aria-label="More portions"
-                    onClick={() => setPortions((p) => Math.min(12, p + 1))}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-card"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            )}
+            <SplitPicker
+              mode={mode}
+              portions={portions}
+              onMode={setMode}
+              onPortions={setPortions}
+            />
             <Button type="submit" variant="secondary" block>
               <Plus className="h-4 w-4" /> Add item
             </Button>
@@ -589,5 +598,66 @@ function CreateBill() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** How an item is split: chips for the four ways, and the portions count for "Portions". */
+function SplitPicker({
+  mode,
+  portions,
+  onMode,
+  onPortions,
+}: {
+  mode: Mode;
+  portions: number;
+  onMode: (m: Mode) => void;
+  onPortions: (n: number) => void;
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        {MODES.map((m) => (
+          <button
+            key={m.value}
+            type="button"
+            aria-pressed={mode === m.value}
+            onClick={() => onMode(m.value)}
+            className={cn(
+              "h-8 shrink-0 rounded-full border px-3 text-sm transition-colors",
+              mode === m.value
+                ? "border-primary bg-primary-soft font-medium text-primary"
+                : "border-border text-muted-foreground hover:bg-secondary",
+            )}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-sm text-muted-foreground">{MODES.find((m) => m.value === mode)?.hint}</p>
+      {mode === "portions" && (
+        <div className="flex items-center justify-between rounded-[10px] bg-secondary px-3 py-2">
+          <span className="text-sm">Number of portions</span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              aria-label="Fewer portions"
+              onClick={() => onPortions(Math.max(2, portions - 1))}
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-card"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            <span className="num w-5 text-center font-medium">{portions}</span>
+            <button
+              type="button"
+              aria-label="More portions"
+              onClick={() => onPortions(Math.min(20, portions + 1))}
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-card"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
