@@ -25,7 +25,8 @@ export type NewBill = {
   serviceCharge: number;
   tip: number;
   equalFees: number;
-  items: Omit<Item, "id">[];
+  /** Ids are made up here unless one is given (to refer to the item right after). */
+  items: (Omit<Item, "id"> & { id?: string | undefined })[];
 };
 
 /** Create a bill under a fresh, unused room code. Returns the code. */
@@ -48,7 +49,7 @@ export async function createBill(hostId: string, input: NewBill): Promise<string
         serviceCharge: input.serviceCharge,
         tip: input.tip,
         equalFees: input.equalFees,
-        items: input.items.map((i) => ({ ...i, id: newId() })),
+        items: input.items.map((i) => ({ ...i, id: i.id ?? newId() })),
         members: { [hostId]: { name: input.hostName, joinedAt: Date.now(), claims: {} } },
         memberIds: [hostId],
       };
@@ -178,6 +179,46 @@ export async function createQuickSplit(
     };
   });
   await updateDoc(billRef(code), { ...update, memberIds: arrayUnion(...ids) });
+  return code;
+}
+
+/**
+ * Money lent to one friend: they owe all of it back. Saved as a closed bill with one item that
+ * only they had, so it shows up in Friends and balances like any other debt.
+ */
+export async function createLoan(
+  hostId: string,
+  input: {
+    note: string;
+    upi: string;
+    hostName: string;
+    amount: number;
+    friend: { uid?: string | undefined; name: string };
+  },
+): Promise<string> {
+  const itemId = newId();
+  const code = await createBill(hostId, {
+    restaurant: input.note,
+    upi: input.upi,
+    hostName: input.hostName,
+    taxAmount: 0,
+    serviceCharge: 0,
+    tip: 0,
+    equalFees: 0,
+    items: [{ id: itemId, name: input.note, price: input.amount, portions: 1 }],
+  });
+  const f = input.friend;
+  const id = f.uid && f.uid !== hostId ? f.uid : `offline_${newId()}`;
+  await updateDoc(billRef(code), {
+    status: "closed",
+    [`members.${id}`]: {
+      name: f.name,
+      joinedAt: Date.now(),
+      claims: { [itemId]: 1 },
+      ...(f.uid ? {} : { offline: true }),
+    },
+    memberIds: arrayUnion(id),
+  });
   return code;
 }
 

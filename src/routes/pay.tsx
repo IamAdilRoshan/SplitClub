@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
-import { Check, ReceiptText, ScanLine, Users, Wallet } from "lucide-react";
+import { Check, HandCoins, ReceiptText, ScanLine, UserPlus, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { MemberShell } from "@/components/app-shell";
-import { Button, PageHeader } from "@/components/kit";
+import { Avatar, Button, PageHeader } from "@/components/kit";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
+import { useData } from "@/context/DataContext";
+import { createLoan } from "@/lib/bills";
+import { friendBalances } from "@/lib/insights";
+import { cn } from "@/lib/utils";
 import { addExpense } from "@/lib/profile";
 import { scanQr } from "@/lib/scan";
 import { inr } from "@/lib/split";
@@ -28,7 +32,7 @@ export const Route = createFileRoute("/pay")({
   ),
 });
 
-type Step = "scan" | "amount" | "inapp" | "confirm" | "paid";
+type Step = "scan" | "amount" | "inapp" | "confirm" | "paid" | "lend";
 
 /**
  * Scan a shop's UPI QR, pay it in the UPI app the user picks, then decide what it was:
@@ -100,7 +104,11 @@ function ScanPay() {
     if (!target || !(total > 0)) return void toast.error("Enter the amount to pay.");
     setBusy(true);
     try {
-      const { status } = await payUpi(payLink(target, total, "SplitClub"));
+      // A person's QR goes out exactly as scanned (amount typed in the UPI app): the closest
+      // thing to scanning it there, which UPI apps are less likely to refuse.
+      const { status } = await payUpi(
+        isPersonal(target) ? target.raw : payLink(target, total, "SplitClub"),
+      );
       if (status === "success") setStep("paid");
       else if (status === "failure") {
         // Usually the UPI app refusing a payment started by another app. Offer the way round.
@@ -191,6 +199,9 @@ function ScanPay() {
               >
                 Try paying from SplitClub
               </Button>
+              <p className="text-center text-xs text-muted-foreground">
+                If you try, type {inr(total, { decimals: total % 1 !== 0 })} in the UPI app.
+              </p>
             </>
           ) : (
             <Button block onClick={pay} loading={busy} disabled={!(total > 0)}>
@@ -246,6 +257,8 @@ function ScanPay() {
         </section>
       )}
 
+      {step === "lend" && <Lend amount={total} payee={shop} />}
+
       {step === "confirm" && (
         <section className="card space-y-4 p-5 text-center">
           <p className="font-medium">
@@ -293,6 +306,12 @@ function ScanPay() {
               }
             />
             <Choice
+              icon={HandCoins}
+              title="Lent to a friend"
+              hint="They owe you all of it back"
+              onClick={() => setStep("lend")}
+            />
+            <Choice
               icon={Wallet}
               title="Just mine"
               hint="Save it as your own expense"
@@ -302,6 +321,92 @@ function ScanPay() {
         </section>
       )}
     </div>
+  );
+}
+
+/** Pick who you lent the money to; they then owe all of it. */
+function Lend({ amount, payee }: { amount: number; payee: string }) {
+  const navigate = useNavigate();
+  const { user, profile } = useAuth();
+  const { bills } = useData();
+  const friends = user ? friendBalances(bills, user.uid, profile?.nicknames, profile?.friends) : [];
+  // Guess the friend from the name on their UPI QR ("Ravi Kumar" → Ravi Kumar).
+  const first = payee.split(" ")[0]?.toLowerCase() ?? "";
+  const guess = friends.find((f) => first.length > 1 && f.realName.toLowerCase().startsWith(first));
+  const [key, setKey] = useState<string | null>(guess?.key ?? null);
+  const [newName, setNewName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const picked = friends.find((f) => f.key === key);
+  const name = picked?.name ?? newName.trim();
+
+  const save = async () => {
+    if (!user || !profile || !name) return;
+    setSaving(true);
+    try {
+      await createLoan(user.uid, {
+        note: `Lent to ${name}`.slice(0, 60),
+        upi: profile.upi || "",
+        hostName: profile.displayName || "Me",
+        amount,
+        friend: picked
+          ? { uid: picked.key.startsWith("n_") ? undefined : picked.key, name: picked.realName }
+          : { name: name.slice(0, 40) },
+      });
+      toast.success(`${name} owes you ${inr(amount)}`);
+      void navigate({ to: "/friends" });
+    } catch (e) {
+      toast.error(authErrorMessage(e));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="card space-y-4 p-4">
+      <p className="font-medium">
+        Who did you lend {inr(amount, { decimals: amount % 1 !== 0 })} to?
+      </p>
+      {friends.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {friends.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              aria-pressed={key === f.key}
+              onClick={() => {
+                setKey(f.key);
+                setNewName("");
+              }}
+              className={cn(
+                "flex h-9 items-center gap-2 rounded-full border pl-1 pr-3 text-sm transition-colors",
+                key === f.key
+                  ? "border-primary bg-primary-soft font-medium text-primary"
+                  : "border-border bg-card",
+              )}
+            >
+              <Avatar name={f.name} size={26} />
+              {f.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="flex items-center gap-2">
+        <UserPlus className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <input
+          aria-label="Someone else"
+          className="field flex-1"
+          maxLength={40}
+          placeholder="Someone else"
+          value={newName}
+          onChange={(e) => {
+            setNewName(e.target.value);
+            setKey(null);
+          }}
+        />
+      </div>
+      <Button block onClick={save} loading={saving} disabled={!name}>
+        {name ? `${name.split(" ")[0]} owes me ${inr(amount)}` : "Pick a friend"}
+      </Button>
+    </section>
   );
 }
 
