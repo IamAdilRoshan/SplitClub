@@ -34,7 +34,9 @@ export async function scanBill(): Promise<ReadBill | null> {
     throw e;
   }
   if (!uri) return null;
-  const { blocks } = await TextRecognition.processImage({ path: uri });
+  // The camera returns a bare file path; the reader only opens file:// or content:// links.
+  const path = /^[a-z]+:\/\//i.test(uri) ? uri : `file://${uri}`;
+  const { blocks } = await TextRecognition.processImage({ path });
   const boxes = blocks.flatMap((b) =>
     b.lines.flatMap((l) =>
       l.boundingBox

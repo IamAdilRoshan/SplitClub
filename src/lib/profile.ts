@@ -146,6 +146,8 @@ export async function pickAvatarNative(): Promise<string | null> {
       targetWidth: 480,
       targetHeight: 480,
       correctOrientation: true,
+      // The phone's crop screen: pinch to zoom and drag to frame the face.
+      editable: "in-app",
     }));
   } catch (e) {
     if (/cancel/i.test(String(e))) return null;
