@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Link, useRouter } from "@tanstack/react-router";
 import { ChevronLeft, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { openSheets } from "@/hooks/use-android-back";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
@@ -161,7 +162,13 @@ export function Sheet({
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Android back closes the sheet instead of leaving the screen.
+    openSheets.push(onClose);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      const i = openSheets.lastIndexOf(onClose);
+      if (i >= 0) openSheets.splice(i, 1);
+    };
   }, [open, onClose]);
 
   if (!open) return null;

@@ -52,6 +52,10 @@ function ScanPay() {
   const total = target?.am ?? Math.round((parseFloat(amount) || 0) * 100) / 100;
   const shop = target?.pn ?? "";
 
+  // Only show the "scan" screen if the scanner couldn't open or read a UPI code; otherwise the
+  // camera opens straight away with nothing in between.
+  const [scanFailed, setScanFailed] = useState(false);
+
   const scan = async () => {
     setBusy(true);
     try {
@@ -65,11 +69,15 @@ function ScanPay() {
         return;
       }
       const t = parseUpiQr(text);
-      if (!t) return void toast.error("That QR isn't a UPI payment code.");
+      if (!t) {
+        setScanFailed(true);
+        return void toast.error("That QR isn't a UPI payment code.");
+      }
       setTarget(t);
       setAmount(t.am ? String(t.am) : "");
       setStep("amount");
     } catch (e) {
+      setScanFailed(true);
       toast.error(authErrorMessage(e));
     } finally {
       setBusy(false);
@@ -139,9 +147,9 @@ function ScanPay() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Scan & pay" back="/" />
+      {(step !== "scan" || scanFailed) && <PageHeader title="Scan & pay" back="/" />}
 
-      {step === "scan" && (
+      {step === "scan" && scanFailed && (
         <section className="card flex flex-col items-center px-6 py-10 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
             <ScanLine className="h-6 w-6" />

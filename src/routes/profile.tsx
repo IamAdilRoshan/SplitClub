@@ -3,10 +3,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Camera, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { MemberShell } from "@/components/app-shell";
-import { Avatar, Button, PageHeader, SectionTitle, Segmented } from "@/components/kit";
+import { Avatar, Button, PageHeader, SectionTitle, Segmented, Sheet } from "@/components/kit";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { Capacitor } from "@capacitor/core";
-import { avatarFromFile, DEFAULT_BUDGET, pickAvatarNative } from "@/lib/profile";
+import { DEFAULT_BUDGET, pickPhotoNative } from "@/lib/profile";
+import { AvatarCropper } from "@/components/avatar-cropper";
 import { isUpi } from "@/lib/split";
 import { setThemePref, useTheme } from "@/lib/theme";
 
@@ -72,13 +73,25 @@ function ProfilePage() {
     }
   };
 
-  const pickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // The photo being framed in the round cropper.
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
+
+  const pickPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file) return;
+    if (file) setCropSrc(URL.createObjectURL(file));
+  };
+
+  const closeCropper = () => {
+    if (cropSrc?.startsWith("blob:")) URL.revokeObjectURL(cropSrc);
+    setCropSrc(null);
+  };
+
+  const saveAvatar = async (avatar: string) => {
     setUploading(true);
     try {
-      await updateProfile({ avatar: await avatarFromFile(file) });
+      await updateProfile({ avatar });
+      closeCropper();
     } catch (err) {
       toast.error(authErrorMessage(err));
     } finally {
@@ -94,11 +107,9 @@ function ProfilePage() {
           type="button"
           onClick={() => {
             if (!Capacitor.isNativePlatform()) return fileRef.current?.click();
-            setUploading(true);
-            void pickAvatarNative()
-              .then((avatar) => (avatar ? updateProfile({ avatar }) : undefined))
-              .catch((err: unknown) => toast.error(authErrorMessage(err)))
-              .finally(() => setUploading(false));
+            void pickPhotoNative()
+              .then((src) => src && setCropSrc(src))
+              .catch((err: unknown) => toast.error(authErrorMessage(err)));
           }}
           className="relative rounded-full"
           aria-label="Change profile photo"
@@ -110,6 +121,16 @@ function ProfilePage() {
           </span>
         </button>
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={pickPhoto} />
+        <Sheet open={cropSrc !== null} onClose={closeCropper} title="Profile photo">
+          {cropSrc && (
+            <AvatarCropper
+              src={cropSrc}
+              saving={uploading}
+              onCancel={closeCropper}
+              onSave={(a) => void saveAvatar(a)}
+            />
+          )}
+        </Sheet>
         <div className="min-w-0">
           <p className="truncate text-lg font-semibold">{profile?.displayName || "Your name"}</p>
           <p className="truncate text-sm text-muted-foreground">
