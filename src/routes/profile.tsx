@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { MemberShell } from "@/components/app-shell";
 import { Avatar, Button, PageHeader, SectionTitle, Segmented } from "@/components/kit";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
-import { avatarFromFile, DEFAULT_BUDGET } from "@/lib/profile";
+import { Capacitor } from "@capacitor/core";
+import { avatarFromFile, DEFAULT_BUDGET, pickAvatarNative } from "@/lib/profile";
 import { isUpi } from "@/lib/split";
 import { setThemePref, useTheme } from "@/lib/theme";
 
@@ -91,7 +92,14 @@ function ProfilePage() {
       <div className="mb-6 flex items-center gap-4">
         <button
           type="button"
-          onClick={() => fileRef.current?.click()}
+          onClick={() => {
+            if (!Capacitor.isNativePlatform()) return fileRef.current?.click();
+            setUploading(true);
+            void pickAvatarNative()
+              .then((avatar) => (avatar ? updateProfile({ avatar }) : undefined))
+              .catch((err: unknown) => toast.error(authErrorMessage(err)))
+              .finally(() => setUploading(false));
+          }}
           className="relative rounded-full"
           aria-label="Change profile photo"
           disabled={uploading}

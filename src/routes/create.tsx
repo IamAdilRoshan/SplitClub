@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Keyboard, Minus, Plus, ScanLine, Trash2 } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Camera, Keyboard, Minus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { MemberShell } from "@/components/app-shell";
 import { Button, PageHeader, SectionTitle } from "@/components/kit";
@@ -8,7 +8,8 @@ import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { createBill } from "@/lib/bills";
 import { inr, isUpi, newId } from "@/lib/split";
 import type { Item } from "@/lib/types";
-import { canScan } from "@/lib/scan";
+import type { ReadBill } from "@/lib/receipt";
+import { canScan, scanBill } from "@/lib/scan";
 import { cn } from "@/lib/utils";
 
 const text = (v: unknown) =>
@@ -18,9 +19,11 @@ export const Route = createFileRoute("/create")({
   // Filled in by Scan & pay: where you paid, and how much.
   validateSearch: (
     s: Record<string, unknown>,
-  ): { place?: string | undefined; paid?: string | undefined } => ({
+  ): { place?: string | undefined; paid?: string | undefined; mode?: string | undefined } => ({
     place: text(s["place"]),
     paid: text(s["paid"]),
+    // "type": the form. Kept in the URL so Back returns to the Scan / Type choice.
+    mode: text(s["mode"]),
   }),
   head: () => ({ meta: [{ title: "New bill — SplitClub" }] }),
   component: () => (
@@ -73,7 +76,35 @@ function CreateBill() {
   const [restaurant, setRestaurant] = useState(search.place ?? "");
   const paid = parseFloat(search.paid ?? "") || 0;
   // In the app, New bill starts by asking: scan the shop's QR and pay, or type the bill out.
-  const [typing, setTyping] = useState(() => !canScan() || Boolean(search.place));
+  const typing = search.mode === "type" || !canScan() || Boolean(search.place);
+  const showForm = () => void navigate({ to: "/create", search: { mode: "type" } });
+  const [scanning, setScanning] = useState(false);
+  // What the bill photo said, to compare with what's typed in.
+  const [read, setRead] = useState<ReadBill | null>(null);
+
+  const scanPhoto = async () => {
+    setScanning(true);
+    try {
+      const r = await scanBill();
+      if (!r) return;
+      if (r.items.length === 0) {
+        toast.error(
+          "Couldn't find any items on that photo. Try again in better light, or type it out.",
+        );
+        return;
+      }
+      setItems(r.items.map((i) => ({ id: newId(), name: i.name, price: i.price, portions: 1 })));
+      setGst(r.tax > 0 ? String(r.tax) : "");
+      setService(r.service > 0 ? String(r.service) : "");
+      setFees(r.fees > 0 ? String(r.fees) : "");
+      setRead(r);
+      showForm();
+    } catch (e) {
+      toast.error(authErrorMessage(e));
+    } finally {
+      setScanning(false);
+    }
+  };
   const [hostName, setHostName] = useState("");
   const [upi, setUpi] = useState("");
   const [items, setItems] = useState<Item[]>([]);
@@ -219,20 +250,27 @@ function CreateBill() {
     return (
       <div className="space-y-3">
         <PageHeader title="New bill" back="/" />
-        <Link to="/pay" className="card press flex items-center gap-3 p-4 hover:border-input">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-            <ScanLine className="h-5 w-5" />
-          </span>
-          <span className="min-w-0">
-            <span className="block font-medium">Scan & pay</span>
-            <span className="block text-sm text-muted-foreground">
-              Scan the restaurant's QR, pay in your UPI app, then split it
-            </span>
-          </span>
-        </Link>
         <button
           type="button"
-          onClick={() => setTyping(true)}
+          disabled={scanning}
+          onClick={() => void scanPhoto()}
+          className="card press flex w-full items-center gap-3 p-4 text-left hover:border-input disabled:opacity-60"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+            <Camera className="h-5 w-5" />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-medium">
+              {scanning ? "Reading the bill…" : "Scan the bill"}
+            </span>
+            <span className="block text-sm text-muted-foreground">
+              Take a photo of the printed bill and the items fill in
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={showForm}
           className="card press flex w-full items-center gap-3 p-4 text-left hover:border-input"
         >
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">
@@ -251,6 +289,25 @@ function CreateBill() {
   return (
     <div className="pb-20">
       <PageHeader title="New bill" back="/" />
+      {read && (
+        <p
+          className={cn(
+            "mb-4 rounded-[12px] px-3 py-2 text-sm",
+            read.total && Math.abs(total - read.total) < 1
+              ? "bg-primary-soft text-primary"
+              : "bg-secondary text-muted-foreground",
+          )}
+        >
+          Read {read.items.length} {read.items.length === 1 ? "item" : "items"} from your photo.{" "}
+          {read.total
+            ? Math.abs(total - read.total) < 1
+              ? `Matches the bill's total of ${inr(read.total)}.`
+              : `The bill says ${inr(read.total)}, this adds up to ${inr(total)}: check the lines.`
+            : "Check each line against the bill."}
+          {read.discount > 0 &&
+            ` The bill has a ${inr(read.discount)} discount, not included here.`}
+        </p>
+      )}
       {paid > 0 && (
         <p
           className={cn(

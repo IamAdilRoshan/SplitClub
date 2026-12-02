@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ReceiptText } from "lucide-react";
+import { ReceiptText, ScanLine } from "lucide-react";
 import { MemberShell } from "@/components/app-shell";
 import { BillList } from "@/components/bill-row";
 import { ExpenseSheet } from "@/components/expense-sheet";
@@ -17,6 +17,7 @@ import {
 } from "@/lib/insights";
 import { inFolder } from "@/lib/folders";
 import { DEFAULT_BUDGET } from "@/lib/profile";
+import { canScan } from "@/lib/scan";
 import { inr } from "@/lib/split";
 import { cn } from "@/lib/utils";
 
@@ -68,9 +69,20 @@ function Home() {
           </p>
           <h1 className="mt-0.5 text-[22px] font-semibold">Hi, {name.split(" ")[0]}</h1>
         </div>
-        <Link to="/profile" aria-label="Profile">
-          <Avatar name={name} src={profile?.avatar} size={40} />
-        </Link>
+        <div className="flex items-center gap-2">
+          {canScan() && (
+            <Link
+              to="/pay"
+              aria-label="Scan & pay"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-primary"
+            >
+              <ScanLine className="h-5 w-5" strokeWidth={1.75} />
+            </Link>
+          )}
+          <Link to="/profile" aria-label="Profile">
+            <Avatar name={name} src={profile?.avatar} size={40} />
+          </Link>
+        </div>
       </header>
 
       <section className="hero p-5">
@@ -162,7 +174,9 @@ function Home() {
                 className="card press flex w-[88px] shrink-0 flex-col items-center px-2 py-3 text-center hover:border-input"
               >
                 <Avatar name={f.name} size={40} />
-                <span className="mt-2 w-full truncate text-sm">{f.name === f.realName ? f.name.split(" ")[0] : f.name}</span>
+                <span className="mt-2 w-full truncate text-sm">
+                  {f.name === f.realName ? f.name.split(" ")[0] : f.name}
+                </span>
                 <span className="num text-sm font-medium text-primary">{inr(f.net)}</span>
               </Link>
             ))}

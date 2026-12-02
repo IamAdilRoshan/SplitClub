@@ -1,6 +1,6 @@
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { ChevronLeft, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -73,11 +73,18 @@ export function PageHeader({
   back?: string;
   action?: ReactNode;
 }) {
+  const router = useRouter();
   return (
     <header className="flex items-center gap-2 pb-4 pt-2">
       {back && (
         <Link
           to={back}
+          // Back to wherever you came from; `back` is only the fallback for a fresh visit.
+          onClick={(e) => {
+            if (!router.history.canGoBack()) return;
+            e.preventDefault();
+            router.history.back();
+          }}
           aria-label="Back"
           className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-secondary"
         >

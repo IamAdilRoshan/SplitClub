@@ -12,6 +12,7 @@ import {
   setDoc,
   where,
 } from "firebase/firestore";
+import { Camera } from "@capacitor/camera";
 import { firebase } from "./firebase";
 import type { Expense, Profile } from "./types";
 
@@ -126,31 +127,48 @@ export async function deleteExpense(uid: string, id: string): Promise<void> {
 export async function avatarFromFile(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("Couldn't read that image."));
-      el.src = url;
-    });
-    const size = 160;
-    const side = Math.min(img.width, img.height);
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = size;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Couldn't process that image.");
-    ctx.drawImage(
-      img,
-      (img.width - side) / 2,
-      (img.height - side) / 2,
-      side,
-      side,
-      0,
-      0,
-      size,
-      size,
-    );
-    return canvas.toDataURL("image/jpeg", 0.82);
+    return await avatarFromSrc(url);
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/**
+ * Pick a photo in the Android app. The phone's own picker hands back a resized JPEG, so photos
+ * the web view can't open itself (HEIC, very large camera files) still work. Null if cancelled.
+ */
+export async function pickAvatarNative(): Promise<string | null> {
+  let results;
+  try {
+    ({ results } = await Camera.chooseFromGallery({
+      limit: 1,
+      quality: 85,
+      targetWidth: 480,
+      targetHeight: 480,
+      correctOrientation: true,
+    }));
+  } catch (e) {
+    if (/cancel/i.test(String(e))) return null;
+    throw e;
+  }
+  const src = results[0]?.webPath;
+  return src ? avatarFromSrc(src) : null;
+}
+
+/** Crop the middle square of an image to a ~160px JPEG data URL. */
+async function avatarFromSrc(url: string): Promise<string> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("Couldn't read that image. Try a JPEG or PNG photo."));
+    el.src = url;
+  });
+  const size = 160;
+  const side = Math.min(img.width, img.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Couldn't process that image.");
+  ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+  return canvas.toDataURL("image/jpeg", 0.82);
 }

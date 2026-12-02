@@ -13,7 +13,7 @@ import { parseUpiQr, payLink, payUpi, type UpiTarget } from "@/lib/upi";
 export const Route = createFileRoute("/pay")({
   head: () => ({ meta: [{ title: "Scan & pay — SplitClub" }] }),
   component: () => (
-    <MemberShell back="/create">
+    <MemberShell back="/">
       <ScanPay />
     </MemberShell>
   ),
@@ -84,7 +84,7 @@ function ScanPay() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Scan & pay" back="/create" />
+      <PageHeader title="Scan & pay" back="/" />
 
       {step === "scan" && (
         <section className="card flex flex-col items-center px-6 py-10 text-center">
