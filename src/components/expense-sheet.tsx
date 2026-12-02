@@ -1,15 +1,9 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
+import { useData } from "@/context/DataContext";
 import { addExpense } from "@/lib/profile";
 import { Button, Sheet } from "./kit";
-
-const QUICK = [
-  { note: "Chai", amount: 20 },
-  { note: "Auto", amount: 50 },
-  { note: "Snacks", amount: 60 },
-  { note: "Lunch", amount: 150 },
-];
 
 /** Log personal spend that didn't come from a shared bill. */
 export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -17,6 +11,14 @@ export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const { expenses } = useData();
+  // My own last four distinct expenses (the list is newest first), to fill the form from.
+  const recent = expenses
+    .filter(
+      (e, i) =>
+        e.note && expenses.findIndex((x) => x.note.toLowerCase() === e.note.toLowerCase()) === i,
+    )
+    .slice(0, 4);
 
   const save = async (value: number, label: string) => {
     if (!user) return;
@@ -40,19 +42,27 @@ export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => 
 
   return (
     <Sheet open={open} onClose={onClose} title="Add an expense">
-      <div className="mb-4 flex flex-wrap gap-2">
-        {QUICK.map((q) => (
-          <button
-            key={q.note}
-            type="button"
-            disabled={saving}
-            onClick={() => save(q.amount, q.note)}
-            className="h-9 rounded-full border border-border px-3.5 text-sm hover:bg-secondary"
-          >
-            {q.note} · ₹{q.amount}
-          </button>
-        ))}
-      </div>
+      {recent.length > 0 && (
+        <div className="mb-4">
+          <p className="label">Recent</p>
+          <div className="flex flex-wrap gap-2">
+            {recent.map((e) => (
+              <button
+                key={e.id}
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  setAmount(String(e.amount));
+                  setNote(e.note);
+                }}
+                className="h-9 rounded-full border border-border px-3.5 text-sm hover:bg-secondary"
+              >
+                {e.note} · ₹{e.amount}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <form
         className="space-y-3"
         onSubmit={(e) => {

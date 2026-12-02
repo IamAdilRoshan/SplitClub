@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import {
   BarChart3,
@@ -18,6 +18,7 @@ import { useEmulators } from "@/lib/firebase";
 import { Capacitor } from "@capacitor/core";
 import { useEdgeSwipeBack } from "@/hooks/use-edge-swipe";
 import { AccountSetup } from "./account-setup";
+import { BottomFade } from "./bottom-fade";
 import { ExpenseSheet } from "./expense-sheet";
 import { hasSeenWelcome, Welcome } from "./welcome";
 import { Button, Sheet, Spinner } from "./kit";
@@ -44,13 +45,6 @@ const ACTIONS = [
 ] as const;
 
 let lastSlot = 0;
-
-// [blur px, fully on below %, gone above %] measured from the bottom of the strip.
-const BLUR_LAYERS = [
-  [2, 72, 100],
-  [5, 72, 92],
-  [10, 70, 84],
-] as const;
 
 // Same curve for the sliding notch and the rising icon, so they move as one.
 const FLOW = "duration-[450ms] ease-[cubic-bezier(0.65,0,0.35,1)]";
@@ -88,13 +82,16 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
   const { configured, loading, isMember, profile } = useAuth();
   const [plusOpen, setPlusOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
-  const path = useRouterState({ select: (s) => s.location.pathname });
+  // Frozen at mount: a following read lets the old page's shell start the slide while the next
+  // page is still loading, so the new shell mounts already there and the notch jumps.
+  const router = useRouter();
+  const [path] = useState(() => router.state.location.pathname);
   // Slot 2 is the + button; -1 means no tab is current (e.g. Profile), so no notch.
   const tab = TABS.findIndex((t) => (t.to === "/" ? path === "/" : path.startsWith(t.to)));
   const target = tab < 0 ? -1 : tab < 2 ? tab : tab + 1;
   // Each route mounts its own shell, so start at the previous tab and slide to the new one.
   const [slot, setSlot] = useState(lastSlot);
-  // Remember what was painted, not the target: the old page's shell sees the new path first.
+  // Remember what was painted, not the target.
   useEffect(() => {
     lastSlot = slot;
   }, [slot]);
@@ -133,37 +130,7 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
             aria-label="Main"
             className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
           >
-            {/*
-             * Progressive blur: stacked layers, each blurring harder and reaching less high,
-             * so content goes soft gradually toward the bottom edge, then fades into the page.
-             */}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-[calc(100%+4rem)]"
-            >
-              {BLUR_LAYERS.map(([px, solid, clear]) => (
-                <div
-                  key={px}
-                  className="absolute inset-0"
-                  style={{
-                    backdropFilter: `blur(${px}px)`,
-                    WebkitBackdropFilter: `blur(${px}px)`,
-                    maskImage: `linear-gradient(to top, #000 ${solid}%, transparent ${clear}%)`,
-                  }}
-                />
-              ))}
-              {/*
-               * Solid up to the top of the raised tab circle (~71% of the strip), so nothing
-               * half-readable sits beside the glass; above that, a short blur-and-fade.
-               */}
-              <div
-                className="absolute inset-0"
-                style={{
-                  background:
-                    "linear-gradient(to top, var(--background) 72%, color-mix(in srgb, var(--background) 60%, transparent) 86%, transparent)",
-                }}
-              />
-            </div>
+            <BottomFade />
             <div
               className="notch-pos relative w-full max-w-md [container-type:inline-size]"
               style={

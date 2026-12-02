@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Check, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { MemberShell } from "@/components/app-shell";
+import { BottomFade } from "@/components/bottom-fade";
 import { Avatar, Button, PageHeader, SectionTitle } from "@/components/kit";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
@@ -250,7 +251,8 @@ function QuickSplit() {
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <div className="mx-auto flex max-w-md items-center gap-3 rounded-full border border-border bg-card/90 py-1.5 pl-5 pr-1.5 shadow-[0_16px_32px_-12px_var(--shadow)] backdrop-blur-md">
+        <BottomFade />
+        <div className="relative mx-auto flex max-w-md items-center gap-3 rounded-full border border-border bg-card/90 py-1.5 pl-5 pr-1.5 shadow-[0_16px_32px_-12px_var(--shadow)] backdrop-blur-md">
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs text-muted-foreground">
               {payer
