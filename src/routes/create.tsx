@@ -93,6 +93,7 @@ function CreateBill() {
         );
         return;
       }
+      setRestaurant((v) => v || r.place);
       setItems(r.items.map((i) => ({ id: newId(), name: i.name, price: i.price, portions: 1 })));
       setGst(r.tax > 0 ? String(r.tax) : "");
       setService(r.service > 0 ? String(r.service) : "");

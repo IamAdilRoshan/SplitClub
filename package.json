@@ -15,7 +15,8 @@
     "seed": "node scripts/seed-emulator.mjs",
     "dev:emulators": "VITE_FIREBASE_EMULATORS=true vite dev",
     "build:web": "SPA=true vite build",
-    "build:app": "node scripts/build-app.mjs"
+    "build:app": "node scripts/build-app.mjs",
+    "test:receipt": "npx -y tsx scripts/test-receipt.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1",
