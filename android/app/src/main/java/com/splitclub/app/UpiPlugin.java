@@ -2,7 +2,10 @@ package com.splitclub.app;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
+import com.getcapacitor.JSArray;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -32,6 +35,38 @@ public class UpiPlugin extends Plugin {
         } catch (ActivityNotFoundException e) {
             call.reject("No UPI app found on this phone.");
         }
+    }
+
+    /** UPI apps on this phone (GPay, PhonePe...), for paying inside the app itself. */
+    @PluginMethod
+    public void apps(PluginCall call) {
+        PackageManager pm = getContext().getPackageManager();
+        Intent upi = new Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay"));
+        JSArray list = new JSArray();
+        for (ResolveInfo info : pm.queryIntentActivities(upi, 0)) {
+            String pkg = info.activityInfo.packageName;
+            if (pm.getLaunchIntentForPackage(pkg) == null) continue;
+            JSObject app = new JSObject();
+            app.put("id", pkg);
+            app.put("name", info.loadLabel(pm).toString());
+            list.put(app);
+        }
+        JSObject ret = new JSObject();
+        ret.put("apps", list);
+        call.resolve(ret);
+    }
+
+    /** Open a UPI app normally (its home screen), not as a payment request. */
+    @PluginMethod
+    public void open(PluginCall call) {
+        String pkg = call.getString("id", "");
+        Intent launch = getContext().getPackageManager().getLaunchIntentForPackage(pkg);
+        if (launch == null) {
+            call.reject("That app isn't installed.");
+            return;
+        }
+        getActivity().startActivity(launch);
+        call.resolve();
     }
 
     @ActivityCallback

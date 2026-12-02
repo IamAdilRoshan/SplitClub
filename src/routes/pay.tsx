@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { Check, ReceiptText, ScanLine, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { MemberShell } from "@/components/app-shell";
@@ -8,7 +8,16 @@ import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { addExpense } from "@/lib/profile";
 import { scanQr } from "@/lib/scan";
 import { inr } from "@/lib/split";
-import { parseUpiQr, payLink, payUpi, type UpiTarget } from "@/lib/upi";
+import {
+  isPersonal,
+  openUpiApp,
+  parseUpiQr,
+  payLink,
+  payUpi,
+  upiApps,
+  type UpiApp,
+  type UpiTarget,
+} from "@/lib/upi";
 
 export const Route = createFileRoute("/pay")({
   head: () => ({ meta: [{ title: "Scan & pay — SplitClub" }] }),
@@ -19,7 +28,7 @@ export const Route = createFileRoute("/pay")({
   ),
 });
 
-type Step = "scan" | "amount" | "confirm" | "paid";
+type Step = "scan" | "amount" | "inapp" | "confirm" | "paid";
 
 /**
  * Scan a shop's UPI QR, pay it in the UPI app the user picks, then decide what it was:
@@ -27,7 +36,11 @@ type Step = "scan" | "amount" | "confirm" | "paid";
  */
 function ScanPay() {
   const navigate = useNavigate();
+  const router = useRouter();
   const { user } = useAuth();
+  const [apps, setApps] = useState<UpiApp[] | null>(null);
+  // Why we're suggesting paying inside the UPI app, if a payment was just refused.
+  const [blocked, setBlocked] = useState(false);
   const [step, setStep] = useState<Step>("scan");
   const [target, setTarget] = useState<UpiTarget | null>(null);
   const [amount, setAmount] = useState("");
@@ -39,7 +52,14 @@ function ScanPay() {
     setBusy(true);
     try {
       const text = await scanQr();
-      if (text === null) return;
+      if (text === null) {
+        // Backed out of the camera before scanning anything: leave, like Back would.
+        if (!target) {
+          if (router.history.canGoBack()) router.history.back();
+          else void navigate({ to: "/" });
+        }
+        return;
+      }
       const t = parseUpiQr(text);
       if (!t) return void toast.error("That QR isn't a UPI payment code.");
       setTarget(t);
@@ -52,14 +72,41 @@ function ScanPay() {
     }
   };
 
+  // Straight into the camera: this page is only ever opened to scan.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void scan();
+  });
+
+  useEffect(() => {
+    if (step === "inapp" && apps === null) void upiApps().then(setApps);
+  }, [step, apps]);
+
+  const payInApp = async (app: UpiApp) => {
+    if (!target) return;
+    // Handy if they pay by UPI ID rather than scanning the QR again.
+    await navigator.clipboard?.writeText(target.pa).catch(() => {});
+    try {
+      await openUpiApp(app.id);
+      setStep("confirm");
+    } catch (e) {
+      toast.error(authErrorMessage(e));
+    }
+  };
+
   const pay = async () => {
     if (!target || !(total > 0)) return void toast.error("Enter the amount to pay.");
     setBusy(true);
     try {
       const { status } = await payUpi(payLink(target, total, "SplitClub"));
       if (status === "success") setStep("paid");
-      else if (status === "failure")
-        toast.error("The payment didn't go through. Nothing was paid.");
+      else if (status === "failure") {
+        // Usually the UPI app refusing a payment started by another app. Offer the way round.
+        setBlocked(true);
+        setStep("inapp");
+      }
       // No clear answer from the UPI app: ask instead of guessing.
       else setStep("confirm");
     } catch (e) {
@@ -96,7 +143,7 @@ function ScanPay() {
             You'll pay in GPay, PhonePe or any UPI app, then come back here to split it.
           </p>
           <Button className="mt-5" onClick={scan} loading={busy}>
-            <ScanLine className="h-4 w-4" /> Scan QR
+            <ScanLine className="h-4 w-4" /> Open scanner
           </Button>
         </section>
       )}
@@ -126,15 +173,75 @@ function ScanPay() {
               <p className="mt-1 text-sm text-muted-foreground">Amount set by the shop's QR.</p>
             )}
           </div>
-          <Button block onClick={pay} loading={busy} disabled={!(total > 0)}>
-            Pay {total > 0 ? inr(total, { decimals: total % 1 !== 0 }) : ""}
-          </Button>
+          {isPersonal(target) ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                This is a person's UPI ID. Google Pay often refuses these when another app starts
+                the payment, so pay in your UPI app and come back.
+              </p>
+              <Button block onClick={() => setStep("inapp")} disabled={!(total > 0)}>
+                Pay in my UPI app
+              </Button>
+              <Button
+                variant="secondary"
+                block
+                onClick={pay}
+                loading={busy}
+                disabled={!(total > 0)}
+              >
+                Try paying from SplitClub
+              </Button>
+            </>
+          ) : (
+            <Button block onClick={pay} loading={busy} disabled={!(total > 0)}>
+              Pay {total > 0 ? inr(total, { decimals: total % 1 !== 0 }) : ""}
+            </Button>
+          )}
           <button
             type="button"
             onClick={() => setStep("scan")}
             className="w-full text-center text-sm text-muted-foreground"
           >
             Scan a different QR
+          </button>
+        </section>
+      )}
+
+      {step === "inapp" && target && (
+        <section className="card space-y-4 p-5">
+          <div>
+            <p className="font-medium">
+              Pay {inr(total, { decimals: total % 1 !== 0 })} to {shop} in your UPI app
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {blocked
+                ? "Your UPI app refused the payment SplitClub started, and nothing was debited. Paying inside the app itself usually works. "
+                : ""}
+              Scan the QR again there, or paste the UPI ID (we copy it for you):{" "}
+              <span className="font-mono text-foreground">{target.pa}</span>. Then come back here.
+            </p>
+          </div>
+          {apps === null ? (
+            <p className="text-sm text-muted-foreground">Finding your UPI apps…</p>
+          ) : apps.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No UPI apps found. Pay from any UPI app, then come back.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              {apps.map((a) => (
+                <Button key={a.id} variant="secondary" onClick={() => void payInApp(a)}>
+                  {a.name}
+                </Button>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setStep("confirm")}
+            className="w-full text-center text-sm text-muted-foreground"
+          >
+            I've already paid
           </button>
         </section>
       )}

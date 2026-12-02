@@ -59,7 +59,31 @@ export function readReceipt(response: string): { status: PayStatus; txnId: strin
   return { status, txnId: fields.get("txnid") ?? fields.get("txnref") ?? "" };
 }
 
-const Upi = registerPlugin<{ pay(o: { uri: string }): Promise<{ response: string }> }>("Upi");
+export type UpiApp = { id: string; name: string };
+
+const Upi = registerPlugin<{
+  pay(o: { uri: string }): Promise<{ response: string }>;
+  apps(): Promise<{ apps: UpiApp[] }>;
+  open(o: { id: string }): Promise<void>;
+}>("Upi");
+
+/**
+ * A person's UPI ID rather than a shop's. Google Pay often refuses payments to these when
+ * another app starts them ("exceeded the bank limit", even for ₹1), so we offer paying inside
+ * the UPI app instead. Shops carry a merchant code (mc) other than 0000.
+ */
+export const isPersonal = (t: UpiTarget) => {
+  const mc = t.params.get("mc") ?? "";
+  return !mc || /^0+$/.test(mc);
+};
+
+/** UPI apps installed on the phone. Empty on the website. */
+export async function upiApps(): Promise<UpiApp[]> {
+  if (!Capacitor.isNativePlatform()) return [];
+  return (await Upi.apps()).apps;
+}
+
+export const openUpiApp = (id: string) => Upi.open({ id });
 
 /**
  * Open the UPI app picker. In the Android app the payment app's receipt comes back; on the
