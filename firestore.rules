@@ -5,7 +5,8 @@ rules_version = '2';
 // - Only the host can change the bill, mark people paid, lock or delete it.
 // - A guest can only add themselves and change their own name/claims, and only while the bill is open.
 //   The one exception: they can flag their own entry "I've paid" at any time.
-// - Users can only read and write their own profile and expenses.
+// - Users can only read and write their own profile and expenses. The only public parts of a
+//   person are their cartoon avatar and the photo they share.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -35,9 +36,75 @@ service cloud.firestore {
         && request.resource.data.get('name', '') is string
         && request.resource.data.get('name', '').size() <= 40
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '') == handle;
+      // The owner may correct the display name.
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 40;
+      // Released by renaming, or together with the whole profile when the account is deleted.
       allow delete: if signedIn()
         && resource.data.uid == request.auth.uid
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '') != handle;
+        && (!existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+          || getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '') != handle);
+    }
+
+    // A request to be friends. Only the two people involved can see it; only the one asked can
+    // accept, and either can remove it.
+    match /friendRequests/{id} {
+      allow read, delete: if signedIn()
+        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow create: if member()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'fromName', 'toName', 'createdAt'])
+        && request.resource.data.get('toName', '') is string
+        && request.resource.data.get('toName', '').size() <= 40
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid
+        && id == request.resource.data.from + '_' + request.resource.data.to
+        && request.resource.data.fromName is string
+        && request.resource.data.fromName.size() > 0
+        && request.resource.data.fromName.size() <= 40
+        && request.resource.data.createdAt is number;
+      allow update: if signedIn()
+        && resource.data.to == request.auth.uid
+        && !('status' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'toName'])
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.toName is string
+        && request.resource.data.toName.size() > 0
+        && request.resource.data.toName.size() <= 40;
+    }
+
+    // A username can be changed twice in a calendar month. The count can only move with a change.
+    function handleChangeAllowed() {
+      let next = request.resource.data;
+      let before = resource == null ? {} : resource.data;
+      let month = request.time.year() * 100 + request.time.month();
+      let changing = 'username' in before && next.get('username', null) != before.username;
+      return changing
+        ? next.get('handleMonth', 0) == month
+          && next.get('handleCount', 0) == (before.get('handleMonth', 0) == month ? before.get('handleCount', 0) + 1 : 1)
+          && next.get('handleCount', 0) <= 2
+        : next.get('handleMonth', 0) == before.get('handleMonth', 0)
+          && next.get('handleCount', 0) == before.get('handleCount', 0);
+    }
+
+    // One live reminder per pair, only to someone who has you as a friend.
+    match /reminders/{id} {
+      allow read, delete: if signedIn()
+        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow create, update: if member()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'fromName', 'amount', 'createdAt'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && id == request.resource.data.from + '_' + request.resource.data.to
+        && request.resource.data.fromName is string
+        && request.resource.data.fromName.size() <= 40
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.createdAt is number
+        && request.auth.uid in get(/databases/$(database)/documents/users/$(request.resource.data.to)).data.get('friends', {});
     }
 
     function usernameUnchangedOrOwned(uid) {
@@ -48,10 +115,27 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/usernames/$(next)).data.uid == uid);
     }
 
+    // A person's pictures, so friends and bill guests can see them: the cartoon avatar's short
+    // look code, and a photo they chose to share. Readable one at a time; nobody can list them.
+    match /avatars/{uid} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['look', 'photo'])
+        && request.resource.data.get('look', '') is string
+        && request.resource.data.get('look', '').size() <= 600
+        // A small picture stored inline; never a link to somewhere else.
+        && (!('photo' in request.resource.data)
+          || (request.resource.data.photo is string
+            && request.resource.data.photo.size() <= 100000
+            && request.resource.data.photo.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+')));
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
     match /users/{uid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['displayName', 'upi', 'monthlyBudget', 'avatar', 'username', 'nicknames', 'friends'])
+        && request.resource.data.keys().hasOnly(['displayName', 'upi', 'monthlyBudget', 'avatar', 'username', 'nicknames', 'friends', 'handleMonth', 'handleCount'])
+        && handleChangeAllowed()
         && (!('avatar' in request.resource.data) || request.resource.data.avatar.size() < 200000)
         // Private nicknames for friends; capped so the profile doc stays small.
         && (!('nicknames' in request.resource.data)
@@ -98,16 +182,22 @@ service cloud.firestore {
           && after.members[uid].get('offline', false) == false;
       }
 
-      // A guest may say "I've paid" even after picks are locked; only the host marks them paid.
-      function saidPaidUpdate() {
+      // Money notes in one's own entry, even after picks are locked: "I've paid", "Got it"
+      // and where to pay me. Paid ticks and amounts at the counter stay with the host.
+      function ownMoneyUpdate() {
         let uid = request.auth.uid;
         let before = resource.data;
         let after = request.resource.data;
         return uid in before.memberIds
           && after.diff(before).affectedKeys().hasOnly(['members'])
           && after.members.diff(before.members).affectedKeys().hasOnly([uid])
-          && after.members[uid].diff(before.members[uid]).affectedKeys().hasOnly(['saidPaid'])
-          && after.members[uid].get('saidPaid', 0) is number;
+          && after.members[uid].diff(before.members[uid]).affectedKeys()
+               .hasOnly(['saidPaid', 'sent', 'got', 'upi'])
+          && after.members[uid].get('saidPaid', 0) is number
+          && after.members[uid].get('sent', {}) is map
+          && after.members[uid].get('got', {}) is map
+          && after.members[uid].get('upi', '') is string
+          && after.members[uid].get('upi', '').size() <= 60;
       }
 
       allow get: if signedIn();
@@ -130,7 +220,7 @@ service cloud.firestore {
           && request.resource.data.code == resource.data.code
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.status in ['open', 'locked', 'closed'])
-        || (signedIn() && (guestUpdate() || saidPaidUpdate()));
+        || (signedIn() && (guestUpdate() || ownMoneyUpdate()));
 
       allow delete: if isHost();
     }

@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ReceiptText, ScanLine } from "lucide-react";
+import { ArrowLeftRight, Hash, Plus, ScanLine } from "lucide-react";
+import bellArt from "@/assets/3d/bell.webp";
+import doneArt from "@/assets/3d/done.webp";
+import walletArt from "@/assets/3d/wallet.webp";
+import coinArt from "@/assets/3d/coin.webp";
+import receiptArt from "@/assets/3d/receipt.webp";
+import { Reminders } from "@/components/reminders";
+import { Tour } from "@/components/tour";
 import { MemberShell } from "@/components/app-shell";
 import { BillList } from "@/components/bill-row";
 import { ExpenseSheet } from "@/components/expense-sheet";
@@ -10,6 +17,7 @@ import { useData } from "@/context/DataContext";
 import {
   daysLeftInMonth,
   friendBalances,
+  myBalanceOn,
   recentActivity,
   spendBetween,
   startOfMonth,
@@ -17,8 +25,8 @@ import {
 } from "@/lib/insights";
 import { inFolder } from "@/lib/folders";
 import { DEFAULT_BUDGET } from "@/lib/profile";
-import { canScan } from "@/lib/scan";
 import { inr } from "@/lib/split";
+import { canScan } from "@/lib/scan";
 import { cn } from "@/lib/utils";
 
 /** "just now", "5 min ago", "3 h ago", "2 d ago", then a date. */
@@ -50,139 +58,212 @@ function Home() {
   const spent = spendBetween(bills, expenses, user.uid, startOfMonth(), Infinity);
   const pct = Math.min(100, Math.round((spent / budget) * 100));
   const over = spent > budget;
-  const friends = friendBalances(bills, user.uid, profile?.nicknames);
+  const friends = friendBalances(bills, user.uid, profile?.nicknames, profile?.friends);
   const { owedToMe, iOwe } = totals(friends);
   const owesMe = friends.filter((f) => Math.round(f.net) > 0);
-  const open = bills.filter((b) => inFolder(b, "open")).slice(0, 4);
+  const open = bills.filter((b) => inFolder(b, "open"));
+  // Open bills where money still has to move between me and someone.
+  const needsMe = open.filter((b) => Math.round(myBalanceOn(b, user.uid)) !== 0).slice(0, 3);
   const activity = recentActivity(bills, expenses, user.uid);
+  const left = budget - spent;
+  const days = daysLeftInMonth();
+  // The last seven days, oldest first.
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - (6 - i));
+    const next = new Date(d);
+    next.setDate(d.getDate() + 1);
+    return {
+      from: d.getTime(),
+      label: i === 6 ? "Today" : d.toLocaleDateString("en-IN", { weekday: "short" }),
+      amount: spendBetween(bills, expenses, user.uid, d.getTime(), next.getTime()),
+    };
+  });
+  const quick = "press flex flex-col items-center gap-1 text-[11px] font-medium";
+  const dot =
+    "flex h-12 w-12 items-center justify-center rounded-full bg-background max-[359px]:h-10 max-[359px]:w-10";
 
   return (
-    <div className="space-y-6">
-      <header className="flex items-center justify-between pt-3">
-        <div>
-          <p className="text-sm text-muted-foreground">
+    <div className="space-y-4">
+      <Tour />
+      <Reminders />
+      <header className="flex items-center gap-2 pt-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-xl font-semibold leading-tight">
+            Hello, {name.split(" ")[0]}
+          </h1>
+          <p className="text-xs text-muted-foreground">
             {new Date().toLocaleDateString("en-IN", {
               weekday: "long",
               day: "numeric",
               month: "long",
             })}
           </p>
-          <h1 className="mt-0.5 text-[22px] font-semibold">Hi, {name.split(" ")[0]}</h1>
         </div>
-        <div className="flex items-center gap-2">
-          {canScan() && (
-            <Link
-              to="/pay"
-              aria-label="Scan & pay"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-primary"
-            >
-              <ScanLine className="h-5 w-5" strokeWidth={1.75} />
-            </Link>
-          )}
-          <Link to="/profile" aria-label="Profile">
-            <Avatar name={name} src={profile?.avatar} size={40} />
+        {/* Straight to the camera; only the app has a scanner. */}
+        {canScan() && (
+          <Link
+            to="/pay"
+            aria-label="Scan a QR to pay"
+            className="press flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-card"
+          >
+            <ScanLine className="h-5 w-5" />
           </Link>
-        </div>
+        )}
+        <Link
+          to="/profile"
+          aria-label="Profile"
+          className="press flex h-12 w-12 shrink-0 items-center justify-center rounded-full ring-2 ring-primary"
+        >
+          <Avatar name={name} src={profile?.avatar} uid={user.uid} size={44} />
+        </Link>
       </header>
 
-      <section className="hero p-5">
-        <div className="flex items-baseline justify-between">
-          <p className="text-sm text-muted-foreground">Spent this month</p>
-          <p className="text-sm text-muted-foreground">
-            {daysLeftInMonth() === 1 ? "Last day" : `${daysLeftInMonth()} days left`}
-          </p>
-        </div>
+      {/* Turns orange from 80%, so the warning comes before the limit, not after. */}
+      <section
+        data-tour="budget"
+        className={cn("pop relative z-10 px-4 pb-3 pt-4", pct >= 80 ? "pop-orange" : "pop-lav")}
+      >
+        <img
+          src={walletArt}
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute -right-1 -top-4 h-20 w-20 [transform:perspective(300px)_rotateY(-26deg)_rotate(-10deg)]"
+        />
         <div
-          className="relative mx-auto mt-3 w-full max-w-[240px]"
+          className="relative mx-auto aspect-square w-full max-w-[172px]"
           role="meter"
           aria-valuemin={0}
           aria-valuemax={budget}
           aria-valuenow={Math.round(spent)}
           aria-label="Monthly budget used"
         >
-          <svg viewBox="0 0 200 108" className="w-full" aria-hidden>
-            <path
-              d="M12 100 A88 88 0 0 1 188 100"
+          <svg viewBox="0 0 214 214" className="h-full w-full rotate-[135deg]" aria-hidden>
+            <circle
+              cx="107"
+              cy="107"
+              r="95"
               fill="none"
-              strokeWidth="10"
-              strokeLinecap="round"
-              className="stroke-input"
-            />
-            <path
-              d="M12 100 A88 88 0 0 1 188 100"
-              fill="none"
-              strokeWidth="10"
+              strokeWidth="17"
               strokeLinecap="round"
               pathLength={100}
-              // Amber from 80% so the warning comes before the limit, not after.
-              className={cn("arc-fill", pct >= 80 ? "stroke-destructive" : "stroke-primary")}
-              style={{ "--to": pct } as React.CSSProperties}
+              strokeDasharray="75 100"
+              className="stroke-white/60"
             />
+            {pct > 0 && (
+              <circle
+                cx="107"
+                cy="107"
+                r="95"
+                fill="none"
+                strokeWidth="17"
+                strokeLinecap="round"
+                pathLength={100}
+                strokeDasharray={`${pct * 0.75} 100`}
+                className="ring-fill stroke-[#101014]"
+              />
+            )}
           </svg>
-          <div className="absolute inset-x-0 bottom-0 text-center">
-            <p className="num text-[32px] font-semibold leading-tight">{inr(spent)}</p>
-            <p className="num text-sm text-muted-foreground">of {inr(budget)}</p>
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <p className="text-xs">{over ? "Over budget by" : "Left to spend"}</p>
+            <p className="num text-[31px] font-bold leading-tight tracking-tight">
+              {inr(Math.abs(left))}
+            </p>
+            <p className="num text-[11px]">
+              {inr(spent)} of {inr(budget)}
+            </p>
           </div>
+          <p className="num absolute inset-x-0 bottom-2 text-center text-xs font-semibold">
+            {/* Today still has to be paid for, so the daily figure counts it too. */}
+            {!over && days > 0 && `${inr(Math.floor(left / (days + 1)))} a day · `}
+            {days === 0 ? "last day" : `${days} ${days === 1 ? "day" : "days"} left`}
+          </p>
         </div>
-        <div className="mt-4 flex justify-between text-sm">
-          <span className={over ? "text-destructive" : "text-muted-foreground"}>
-            {over ? `${inr(spent - budget)} over budget` : `${inr(budget - spent)} left`}
+      </section>
+
+      <Link to="/stats" aria-label="Spending over the last seven days" className="flex gap-1.5">
+        {week.map((d, i) => (
+          <span
+            key={d.from}
+            className={cn(
+              "flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center rounded-full border text-[10px]",
+              i === 6 ? "border-foreground bg-foreground text-background" : "border-input",
+            )}
+          >
+            {d.label}
+            <b className="num text-[11px]">
+              {d.amount === 0
+                ? "–"
+                : d.amount >= 1000
+                  ? `₹${(d.amount / 1000).toFixed(1)}k`
+                  : inr(Math.round(d.amount))}
+            </b>
           </span>
-          <button
-            type="button"
-            onClick={() => setExpenseOpen(true)}
-            className="font-medium text-primary"
-          >
-            + Add expense
+        ))}
+      </Link>
+
+      <section className="grid grid-cols-2 gap-2.5">
+        <Link
+          to="/friends"
+          data-tour="owed"
+          className="pop pop-lime press relative row-span-2 flex scroll-mb-28 flex-col p-4"
+        >
+          <img
+            src={coinArt}
+            alt=""
+            aria-hidden
+            className="pointer-events-none absolute -bottom-2 -right-0.5 h-[72px] w-[72px] [transform:perspective(300px)_rotateY(-26deg)_rotate(-10deg)]"
+          />
+          <span className="text-xs">You'll get back</span>
+          <span className="num text-[28px] font-bold leading-tight">{inr(owedToMe)}</span>
+          <span className="mt-2 flex pl-1">
+            {owesMe.slice(0, 3).map((f) => (
+              <span key={f.key} className="-ml-1 flex rounded-full bg-white ring-2 ring-[#101014]">
+                <Avatar name={f.name} uid={f.key} size={28} />
+              </span>
+            ))}
+          </span>
+          {owesMe.length > 0 && (
+            <span className="relative z-10 mt-auto self-start rounded-full bg-button px-4 py-2 text-xs font-semibold text-primary-foreground">
+              See who
+            </span>
+          )}
+        </Link>
+        <Link to="/friends" className="pop pop-orange press relative min-h-[88px] p-4">
+          <img
+            src={bellArt}
+            alt=""
+            aria-hidden
+            className="pointer-events-none absolute -right-3 -top-2 h-[72px] w-[72px]"
+          />
+          <span className="block text-xs">You owe</span>
+          <span className="num block text-[28px] font-bold leading-tight">{inr(iOwe)}</span>
+        </Link>
+        <div
+          data-tour="quick"
+          className="flex scroll-mb-28 items-center justify-around rounded-[24px] bg-secondary px-1 py-2.5"
+        >
+          <button type="button" onClick={() => setExpenseOpen(true)} className={quick}>
+            <span className={dot}>
+              <Plus className="h-5 w-5" />
+            </span>
+            Expense
           </button>
+          <Link to="/quick" className={quick}>
+            <span className={dot}>
+              <ArrowLeftRight className="h-5 w-5" />
+            </span>
+            Split
+          </Link>
+          <Link to="/join" className={quick}>
+            <span className={dot}>
+              <Hash className="h-5 w-5" />
+            </span>
+            Join
+          </Link>
         </div>
       </section>
-
-      <section className="grid grid-cols-2 gap-3">
-        <Link to="/friends" className="card press p-4 hover:border-input">
-          <p className="text-sm text-muted-foreground">You'll get back</p>
-          <p
-            className={cn(
-              "num mt-1 text-xl font-semibold",
-              Math.round(owedToMe) > 0 ? "text-primary" : "text-muted-foreground",
-            )}
-          >
-            {inr(owedToMe)}
-          </p>
-        </Link>
-        <Link to="/friends" className="card press p-4 hover:border-input">
-          <p className="text-sm text-muted-foreground">You owe</p>
-          <p
-            className={cn(
-              "num mt-1 text-xl font-semibold",
-              Math.round(iOwe) > 0 ? "text-destructive" : "text-muted-foreground",
-            )}
-          >
-            {inr(iOwe)}
-          </p>
-        </Link>
-      </section>
-
-      {owesMe.length > 0 && (
-        <section>
-          <SectionTitle>Settle up</SectionTitle>
-          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4">
-            {owesMe.map((f) => (
-              <Link
-                key={f.key}
-                to="/friends"
-                className="card press flex w-[88px] shrink-0 flex-col items-center px-2 py-3 text-center hover:border-input"
-              >
-                <Avatar name={f.name} size={40} />
-                <span className="mt-2 w-full truncate text-sm">
-                  {f.name === f.realName ? f.name.split(" ")[0] : f.name}
-                </span>
-                <span className="num text-sm font-medium text-primary">{inr(f.net)}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
 
       <section>
         <SectionTitle
@@ -194,17 +275,50 @@ function Home() {
             )
           }
         >
-          Open bills
+          {needsMe.length > 0 ? "Needs you" : "Open bills"}
         </SectionTitle>
         {!ready ? (
           <div className="card h-24 animate-pulse" />
+        ) : needsMe.length > 0 ? (
+          <ul className="space-y-2">
+            {needsMe.map((b) => {
+              const net = Math.round(myBalanceOn(b, user.uid));
+              return (
+                <li key={b.code}>
+                  <Link
+                    to="/bill/$code"
+                    params={{ code: b.code }}
+                    viewTransition
+                    className="press flex items-center gap-3 rounded-[22px] bg-card p-3"
+                    style={{ viewTransitionName: `bill-${b.code}` }}
+                  >
+                    <img src={receiptArt} alt="" aria-hidden className="h-10 w-10" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{b.restaurant}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {net < 0 ? "You owe" : "They owe you"} · {ago(b.createdAt)}
+                      </span>
+                    </span>
+                    <span
+                      className={cn(
+                        "num shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold",
+                        net < 0 ? "bg-[#ffbd59] text-[#101014]" : "bg-[#d3f564] text-[#101014]",
+                      )}
+                    >
+                      {net < 0 ? `Pay ${inr(-net)}` : `+${inr(net)}`}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         ) : open.length > 0 ? (
-          <BillList bills={open} uid={user.uid} />
+          <BillList bills={open.slice(0, 4)} uid={user.uid} />
         ) : (
           <EmptyState
-            icon={<ReceiptText className="h-5 w-5" />}
+            icon="peace"
             title="No open bills"
-            body="Paying for the table? Add the bill and share the room code so everyone can pick what they ate."
+            body="Tap the green button to add a bill."
           />
         )}
       </section>

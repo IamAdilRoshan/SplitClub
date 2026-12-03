@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.splitclub.app",
+      "sha256_cert_fingerprints": [
+        "21:63:4E:FF:44:C6:B1:62:B9:34:89:86:E8:EC:13:81:6F:B2:1D:C9:80:11:67:49:64:06:A3:76:4F:5B:61:B5"
+      ]
+    }
+  }
+]

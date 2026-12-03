@@ -1,6 +1,6 @@
 /**
  * Sort spending into a few categories from its name alone, so "DMart", "Reliance Smart"
- * and "groceries" all land in Groceries. Bill shares are always Eating out.
+ * and "groceries" all land in Groceries. Bill shares are always Food.
  * shortcut: keyword lists, not AI; misses unusual names (they fall into Other). Upgrade to a
  * model or a per-expense override when the native app records merchant names from UPI.
  */
@@ -9,16 +9,16 @@ export type CategoryId =
 
 export type Category = { id: CategoryId; label: string; color: string };
 
-// Muted hues that read on both the dark and the light page.
+// Light block colours: near-black text sits on every one of them.
 export const CATEGORIES: Record<CategoryId, Category> = {
-  food: { id: "food", label: "Eating out", color: "#8fbfa8" },
-  groceries: { id: "groceries", label: "Groceries", color: "#7fa7c9" },
-  transport: { id: "transport", label: "Transport", color: "#d9a86c" },
-  fuel: { id: "fuel", label: "Fuel", color: "#c98a8a" },
-  fun: { id: "fun", label: "Fun", color: "#a99bd0" },
-  shopping: { id: "shopping", label: "Shopping", color: "#6fb3b3" },
-  bills: { id: "bills", label: "Bills & recharge", color: "#b8a77a" },
-  other: { id: "other", label: "Other", color: "#8a9893" },
+  food: { id: "food", label: "Food", color: "#c6a6ff" },
+  groceries: { id: "groceries", label: "Groceries", color: "#d3f564" },
+  transport: { id: "transport", label: "Transport", color: "#ffbd59" },
+  fuel: { id: "fuel", label: "Fuel", color: "#ff7ac8" },
+  fun: { id: "fun", label: "Fun", color: "#8fa3ff" },
+  shopping: { id: "shopping", label: "Shopping", color: "#5fe0cf" },
+  bills: { id: "bills", label: "Bills & recharge", color: "#ffe066" },
+  other: { id: "other", label: "Other", color: "#d9d7e0" },
 };
 
 // Checked in order; the first list with a match wins. Matched against word starts.

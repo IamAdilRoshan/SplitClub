@@ -77,12 +77,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { name: "theme-color", content: "#0a0e0d" },
+      { name: "theme-color", content: "#0b0b0d" },
       { title: "SplitClub — split restaurant bills over UPI" },
       {
         name: "description",
-        content:
-          "Add the bill, share a room code, everyone ticks what they ate and pays the host over UPI.",
+        content: "Add a bill, share the code, and get paid back on UPI.",
       },
       { property: "og:title", content: "SplitClub" },
       {
@@ -100,7 +99,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap",
       },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
@@ -132,11 +131,15 @@ import { AuthProvider } from "@/context/AuthContext";
 import { DataProvider } from "@/context/DataContext";
 import { THEME_BOOT, useTheme } from "@/lib/theme";
 import { useAndroidBack } from "@/hooks/use-android-back";
+import { useAppLinks } from "@/hooks/use-app-links";
+import { useUpdateNotice } from "@/hooks/use-update-notice";
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const { theme } = useTheme();
   useAndroidBack();
+  useUpdateNotice();
+  useAppLinks();
 
   return (
     <QueryClientProvider client={queryClient}>

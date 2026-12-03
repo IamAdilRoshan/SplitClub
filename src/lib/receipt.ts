@@ -13,8 +13,8 @@
 
 export type ReadBill = {
   /**
-   * `pieces`: how many separate pieces the line is, from its quantity ("Bun 20.00 × 5") or a
-   * piece count in the name ("Biggest Deal (10 Pcs)"). 1 when it's one shared dish.
+   * `pieces`: the line's quantity column ("Bun 20.00 × 5"); 1 when it's one dish. A piece count
+   * in the name ("Biggest Deal (10 Pcs)") is not a quantity.
    */
   items: { name: string; price: number; pieces: number }[];
   /** CGST + SGST (+ IGST/VAT) printed on the bill. */
@@ -308,10 +308,8 @@ export function parseReceipt(rows: string[]): ReadBill {
     if (strong.length) items = strong;
   }
   out.items = items.map((c) => {
-    const pcs = Number(/\((\d{1,2})\s*(pcs|pc|pieces|nos|no)\b/i.exec(c.name)?.[1] ?? 1);
-    // Several of something (5 buns, 10-piece bucket) is split by pieces; 20 at most.
-    const pieces = Math.min(20, c.qty > 1 ? c.qty : pcs);
-    return { name: c.name.slice(0, 60), price: r2(c.amount), pieces: pieces > 1 ? pieces : 1 };
+    // Several of something (5 buns) is split by pieces; 20 at most.
+    return { name: c.name.slice(0, 60), price: r2(c.amount), pieces: Math.min(20, c.qty) };
   });
   return out;
 }

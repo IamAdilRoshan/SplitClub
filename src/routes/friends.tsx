@@ -1,26 +1,21 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Pencil, UserPlus, Users } from "lucide-react";
+import { Send, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { MemberShell } from "@/components/app-shell";
-import {
-  Avatar,
-  Balance,
-  Button,
-  EmptyState,
-  PageHeader,
-  SectionTitle,
-  Sheet,
-} from "@/components/kit";
+import { Avatar, Button, EmptyState, PageHeader, SectionTitle, Sheet } from "@/components/kit";
+import { MoneyTiles } from "@/components/money-tiles";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
-import { findUsername, HANDLE_RE, setFriend, setNickname } from "@/lib/profile";
 import { useData } from "@/context/DataContext";
-import { friendBalances, totals, type FriendBalance } from "@/lib/insights";
+import { friendBalances, totals } from "@/lib/insights";
+import { inviteFriends } from "@/lib/invite";
+import { acceptRequest, dropRequest, sendRequest, type FriendRequest } from "@/lib/friends";
+import { findUsername, HANDLE_RE } from "@/lib/profile";
 import { inr } from "@/lib/split";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/friends")({
-  head: () => ({ meta: [{ title: "Friends — SplitClub" }] }),
+  head: () => ({ meta: [{ title: "People — SplitClub" }] }),
   component: () => (
     <MemberShell>
       <Friends />
@@ -30,15 +25,11 @@ export const Route = createFileRoute("/friends")({
 
 function Friends() {
   const { user, profile } = useAuth();
-  const { bills, ready } = useData();
-  // Keep the key, not the object, so the sheet shows a new nickname as soon as it's saved.
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const { bills, ready, incoming, outgoing } = useData();
   const [adding, setAdding] = useState(false);
   if (!user) return null;
 
   const friends = friendBalances(bills, user.uid, profile?.nicknames, profile?.friends);
-  const selected = friends.find((f) => f.key === selectedKey) ?? null;
-  const setSelected = (f: FriendBalance | null) => setSelectedKey(f?.key ?? null);
   const { owedToMe, iOwe } = totals(friends);
   const outstanding = friends.filter((f) => Math.round(f.net) !== 0);
   const settled = friends.filter((f) => Math.round(f.net) === 0);
@@ -46,20 +37,25 @@ function Friends() {
   return (
     <div>
       <PageHeader
-        title="Friends"
+        title="People"
         action={
           <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
             <UserPlus className="h-4 w-4" /> Add friend
           </Button>
         }
       />
+      <Requests
+        incoming={incoming}
+        outgoing={outgoing}
+        myName={profile?.displayName ?? "A friend"}
+      />
       {!ready ? (
         <div className="card h-40 animate-pulse" />
       ) : friends.length === 0 ? (
         <EmptyState
-          icon={<Users className="h-5 w-5" />}
+          icon="love"
           title="No one here yet"
-          body="Add friends by their @username, or by name if they're not on SplitClub. Everyone you split with shows up here too."
+          body="Add friends by their @username, or send them an invite. Everyone you split with shows up here too."
           action={
             <Button onClick={() => setAdding(true)}>
               <UserPlus className="h-4 w-4" /> Add friend
@@ -67,51 +63,64 @@ function Friends() {
           }
         />
       ) : (
-        <div className="space-y-7">
-          <p className="px-1 text-sm text-muted-foreground">
-            <span className="num font-medium text-primary">{inr(owedToMe)}</span> to collect
-            <span className="mx-2 text-border">·</span>
-            <span className={cn("num font-medium", Math.round(iOwe) > 0 && "text-destructive")}>
-              {inr(iOwe)}
-            </span>{" "}
-            to pay
-          </p>
+        <div className="space-y-6">
+          <MoneyTiles owedToMe={owedToMe} iOwe={iOwe} />
           {outstanding.length > 0 && (
             <section>
-              <SectionTitle>Waiting on money</SectionTitle>
-              <div className="grid grid-cols-3 gap-2.5">
-                {outstanding.map((f) => (
-                  <button
-                    key={f.key}
-                    type="button"
-                    onClick={() => setSelected(f)}
-                    className="card press flex flex-col items-center px-2 pb-3 pt-4 text-center hover:border-input"
-                  >
-                    <Avatar name={f.name} size={44} />
-                    <span className="mt-2 w-full truncate text-sm font-medium">{f.name}</span>
-                    <Balance amount={f.net} className="text-sm" />
-                  </button>
-                ))}
-              </div>
+              <SectionTitle>Not settled</SectionTitle>
+              <ul className="grid grid-cols-2 gap-2.5">
+                {outstanding.map((f) => {
+                  const owesMe = f.net > 0;
+                  const action =
+                    "press flex h-11 w-full items-center justify-center rounded-full bg-button text-sm font-semibold text-primary-foreground";
+                  return (
+                    <li
+                      key={f.key}
+                      className={cn(
+                        "pop flex flex-col gap-2 p-3",
+                        owesMe ? "pop-lime" : "pop-orange",
+                      )}
+                    >
+                      <Link
+                        to="/friends/$key"
+                        params={{ key: f.key }}
+                        className="press flex flex-col items-center text-center"
+                      >
+                        <span className="rounded-full bg-white ring-[3px] ring-[#101014]">
+                          <Avatar name={f.name} uid={f.key} size={64} />
+                        </span>
+                        <span className="mt-2 w-full truncate font-semibold">{f.name}</span>
+                        <span className="text-xs">{owesMe ? "owes you" : "you owe"}</span>
+                        <span className="num text-2xl font-bold leading-tight">
+                          {inr(Math.abs(f.net))}
+                        </span>
+                      </Link>
+                      <Link to="/friends/$key" params={{ key: f.key }} className={action}>
+                        {owesMe ? "Remind" : "Pay"}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
             </section>
           )}
           {settled.length > 0 && (
             <section>
-              <SectionTitle>All square · {settled.length}</SectionTitle>
+              <SectionTitle>All clear · {settled.length}</SectionTitle>
               {/* No amounts to show here, so just faces: no cards, no rows. */}
               <div className="grid grid-cols-4 gap-y-4">
                 {settled.map((f) => (
-                  <button
+                  <Link
                     key={f.key}
-                    type="button"
-                    onClick={() => setSelected(f)}
+                    to="/friends/$key"
+                    params={{ key: f.key }}
                     className="press flex flex-col items-center text-center"
                   >
-                    <Avatar name={f.name} size={44} />
+                    <Avatar name={f.name} uid={f.key} size={56} />
                     <span className="mt-1.5 w-full truncate px-1 text-xs text-muted-foreground">
                       {f.name === f.realName ? f.name.split(" ")[0] : f.name}
                     </span>
-                  </button>
+                  </Link>
                 ))}
               </div>
             </section>
@@ -119,41 +128,13 @@ function Friends() {
         </div>
       )}
 
-      <Sheet
-        open={selected !== null}
-        onClose={() => setSelected(null)}
-        title={selected?.name ?? ""}
-      >
-        {selected && (
-          <FriendDetail
-            key={selected.key}
-            friend={selected}
-            uid={user.uid}
-            myName={profile?.displayName ?? ""}
-          />
-        )}
-        {selected && profile?.friends?.[selected.key] && (
-          <button
-            type="button"
-            className="mt-4 w-full py-1 text-center text-sm text-muted-foreground hover:text-foreground"
-            onClick={() => {
-              void setFriend(user.uid, selected.key, null)
-                .then(() => {
-                  toast.success(`Removed ${selected.name}`);
-                  setSelected(null);
-                })
-                .catch((e: unknown) => toast.error(authErrorMessage(e)));
-            }}
-          >
-            Remove from friends
-          </button>
-        )}
-      </Sheet>
-
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add a friend">
         <AddFriend
           uid={user.uid}
-          existing={new Set(friends.map((f) => f.key))}
+          myName={profile?.displayName ?? "A friend"}
+          incoming={incoming}
+          outgoing={outgoing}
+          existing={new Set(Object.keys(profile?.friends ?? {}))}
           onDone={() => setAdding(false)}
         />
       </Sheet>
@@ -161,47 +142,111 @@ function Friends() {
   );
 }
 
-/**
- * "@ravi" finds a SplitClub account by username; a plain name is saved for friends who
- * aren't on SplitClub.
- */
+const act = (p: Promise<unknown>, done: string) =>
+  p.then(() => toast.success(done)).catch((e: unknown) => toast.error(authErrorMessage(e)));
+
+/** People asking to be friends, and the ones I'm still waiting on. */
+function Requests({
+  incoming,
+  outgoing,
+  myName,
+}: {
+  incoming: FriendRequest[];
+  outgoing: FriendRequest[];
+  myName: string;
+}) {
+  if (incoming.length + outgoing.length === 0) return null;
+  return (
+    <section className="mb-6 space-y-2">
+      <SectionTitle>Friend requests</SectionTitle>
+      {incoming.map((r) => (
+        <div key={r.from} className="pop pop-lav flex flex-wrap items-center gap-3 p-3">
+          <span className="rounded-full bg-white ring-2 ring-[#101014]">
+            <Avatar name={r.fromName} uid={r.from} size={44} />
+          </span>
+          <p className="min-w-0 flex-1">
+            <span className="block truncate font-semibold">{r.fromName}</span>
+            <span className="block text-xs">wants to be friends</span>
+          </p>
+          <div className="grid w-full grid-cols-2 gap-2">
+            <Button
+              onClick={() =>
+                void act(acceptRequest(r, myName), `You and ${r.fromName} are friends`)
+              }
+            >
+              Accept
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => void act(dropRequest(r), "Request declined")}
+            >
+              Decline
+            </Button>
+          </div>
+        </div>
+      ))}
+      {outgoing.map((r) => (
+        <div key={r.to} className="card flex items-center gap-3 p-3">
+          <Avatar name={r.toName ?? "?"} uid={r.to} size={36} />
+          <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+            Waiting for {r.toName ?? "them"} to accept
+          </p>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-11"
+            onClick={() => void act(dropRequest(r), "Request taken back")}
+          >
+            Cancel
+          </Button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Friends are found by username, so it is always the right person. They have to accept. */
 function AddFriend({
   uid,
+  myName,
+  incoming,
+  outgoing,
   existing,
   onDone,
 }: {
   uid: string;
+  myName: string;
+  incoming: FriendRequest[];
+  outgoing: FriendRequest[];
   existing: Set<string>;
   onDone: () => void;
 }) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
+  const handle = value.trim().replace(/^@/, "").toLowerCase();
 
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
-    const raw = value.trim();
-    if (!raw) return;
-    const handle = raw.replace(/^@/, "").toLowerCase();
+    if (!HANDLE_RE.test(handle))
+      return void toast.error("Usernames are 3 to 20 letters, numbers or _.");
     setBusy(true);
     try {
-      // Only "@…" searches accounts, so typing "Ravi" never adds a stranger called @ravi.
-      const found =
-        raw.startsWith("@") && HANDLE_RE.test(handle) ? await findUsername(handle) : null;
-      if (found) {
-        if (found.uid === uid) return void toast.error("That's you.");
-        if (existing.has(found.uid)) return void toast.error(`${found.name} is already a friend.`);
-        await setFriend(uid, found.uid, { name: found.name, uid: found.uid });
-        toast.success(`Added ${found.name}`);
-      } else if (raw.startsWith("@")) {
-        return void toast.error(`No one has the username ${raw}.`);
-      } else {
-        const name = raw.slice(0, 40);
-        // Same key bills use for people without the app, so they stay one person.
-        const key = `n_${name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
-        if (existing.has(key)) return void toast.error(`${name} is already a friend.`);
-        await setFriend(uid, key, { name });
-        toast.success(`Added ${name} (not on SplitClub)`);
-      }
+      const found = await findUsername(handle);
+      if (!found) return void toast.error(`No one has the username @${handle}.`);
+      if (found.uid === uid) return void toast.error("That's you.");
+      if (outgoing.some((r) => r.to === found.uid))
+        return void toast.error(`You've already asked ${found.name}.`);
+      const theirs = incoming.find((r) => r.from === found.uid);
+      if (theirs) await acceptRequest(theirs, myName);
+      else await sendRequest(uid, myName, found.uid, found.name);
+      // Friends added the old way are one-sided: the request is how they add you back.
+      toast.success(
+        theirs
+          ? `You and ${found.name} are friends`
+          : existing.has(found.uid)
+            ? `Asked ${found.name} to add you back`
+            : `Request sent to ${found.name}`,
+      );
       setValue("");
       onDone();
     } catch (err) {
@@ -212,188 +257,39 @@ function AddFriend({
   };
 
   return (
-    <form onSubmit={add} className="space-y-3">
-      <label className="label" htmlFor="friend">
-        Username or name
-      </label>
-      <input
-        id="friend"
-        autoFocus
-        autoCapitalize="none"
-        autoCorrect="off"
-        className="field"
-        maxLength={40}
-        placeholder="@ravi, or Ravi"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-      />
-      <p className="text-sm text-muted-foreground">
-        Friends on SplitClub see bills you split with them in their own app.
-      </p>
-      <Button type="submit" block loading={busy} disabled={!value.trim()}>
-        Add friend
-      </Button>
-    </form>
-  );
-}
-
-/** A private label for this friend. Shown everywhere in my app; they never see it. */
-function Nickname({ friend, uid }: { friend: FriendBalance; uid: string }) {
-  const has = friend.name !== friend.realName;
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(has ? friend.name : "");
-  const [saving, setSaving] = useState(false);
-
-  const save = async (next: string) => {
-    setSaving(true);
-    try {
-      await setNickname(uid, friend.key, next);
-      setEditing(false);
-      toast.success(next.trim() ? "Nickname saved" : "Nickname removed");
-    } catch (e) {
-      toast.error(authErrorMessage(e));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (!editing) {
-    return (
+    <div className="space-y-4">
+      <form onSubmit={add} className="pop pop-lav space-y-3 p-4">
+        <label className="block text-center text-sm" htmlFor="friend">
+          Their username
+        </label>
+        <input
+          id="friend"
+          autoFocus
+          autoCapitalize="none"
+          autoCorrect="off"
+          className="big-amount !text-2xl"
+          maxLength={21}
+          placeholder="@ravi"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <Button type="submit" block loading={busy} disabled={!handle}>
+          Send request
+        </Button>
+      </form>
       <button
         type="button"
-        onClick={() => setEditing(true)}
-        className="flex w-full items-center gap-3 rounded-[14px] bg-secondary/60 px-3 py-2.5 text-left text-sm hover:bg-secondary"
+        onClick={() => void inviteFriends()}
+        className="pop pop-lime press flex w-full items-center gap-3 p-4 text-left"
       >
-        <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate">
-          {has ? (
-            <>
-              Real name <span className="font-medium">{friend.realName}</span>
-            </>
-          ) : (
-            <span className="text-muted-foreground">
-              Give {friend.realName.split(" ")[0]} a nickname
-            </span>
-          )}
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#101014] text-white">
+          <Send className="h-5 w-5" />
         </span>
-        <span className="text-xs text-muted-foreground">Only you see it</span>
+        <span>
+          <span className="block font-bold">Not on SplitClub yet?</span>
+          <span className="block text-sm">Send them an invite link</span>
+        </span>
       </button>
-    );
-  }
-
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save(value);
-      }}
-      className="flex items-center gap-2 animate-in fade-in duration-200"
-    >
-      <input
-        autoFocus
-        aria-label={`Nickname for ${friend.realName}`}
-        className="field flex-1"
-        maxLength={30}
-        placeholder={`e.g. ${friend.realName.split(" ")[0]} Bhai`}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-      />
-      <Button type="submit" size="sm" loading={saving}>
-        Save
-      </Button>
-      {has && (
-        <Button type="button" variant="ghost" size="sm" onClick={() => void save("")}>
-          Remove
-        </Button>
-      )}
-    </form>
-  );
-}
-
-function FriendBills({ bills }: { bills: FriendBalance["bills"] }) {
-  return (
-    <div className="divide-y divide-border border-y border-border">
-      {[...bills]
-        .sort((a, b) => b.createdAt - a.createdAt)
-        .map((b) => (
-          <Link
-            key={b.code}
-            to="/bill/$code"
-            params={{ code: b.code }}
-            className="flex items-center justify-between gap-3 px-1 py-3"
-          >
-            <div className="min-w-0">
-              <p className="truncate font-medium">{b.restaurant}</p>
-              <p className="text-sm text-muted-foreground">
-                {new Date(b.createdAt).toLocaleDateString("en-IN", {
-                  day: "numeric",
-                  month: "short",
-                })}
-              </p>
-            </div>
-            <Balance amount={b.amount} />
-          </Link>
-        ))}
-    </div>
-  );
-}
-
-function FriendDetail({
-  friend,
-  uid,
-  myName,
-}: {
-  friend: FriendBalance;
-  uid: string;
-  myName: string;
-}) {
-  const unpaid = friend.bills.filter((b) => Math.round(b.amount) !== 0);
-  const done = friend.bills.filter((b) => Math.round(b.amount) === 0);
-  const [showDone, setShowDone] = useState(unpaid.length === 0 && done.length <= 3);
-  // The reminder goes to them, so it uses their own name, not my nickname for them.
-  const reminder = [
-    `Hi ${friend.realName.split(" ")[0]}! Quick reminder from ${myName || "SplitClub"}:`,
-    ...unpaid.filter((b) => b.amount > 0).map((b) => `• ${b.restaurant}: ${inr(b.amount)}`),
-    `Total ${inr(friend.net)}. You can pay from the bill link — thanks!`,
-  ].join("\n");
-
-  return (
-    <div className="space-y-4">
-      <Nickname friend={friend} uid={uid} />
-      <div className="text-center">
-        <Balance amount={friend.net} className="text-2xl" />
-        <p className="mt-1 text-sm text-muted-foreground">
-          {Math.round(friend.net) === 0
-            ? "You're all square"
-            : friend.net > 0
-              ? `${friend.name} owes you`
-              : `You owe ${friend.name}`}
-        </p>
-      </div>
-      {/* Unpaid bills up front; the settled history stays folded away until asked for. */}
-      {unpaid.length > 0 && <FriendBills bills={unpaid} />}
-      {done.length > 0 &&
-        (showDone ? (
-          <FriendBills bills={done} />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setShowDone(true)}
-            className="w-full py-1 text-center text-sm text-muted-foreground hover:text-foreground"
-          >
-            {done.length} settled {done.length === 1 ? "bill" : "bills"} together · Show
-          </button>
-        ))}
-      {friend.net > 0 && (
-        <a
-          href={`https://wa.me/?text=${encodeURIComponent(reminder)}`}
-          target="_blank"
-          rel="noreferrer"
-          className="press flex h-11 w-full items-center justify-center rounded-full bg-button font-semibold text-primary-foreground hover:bg-button/90"
-        >
-          Send a reminder on WhatsApp
-        </a>
-      )}
     </div>
   );
 }

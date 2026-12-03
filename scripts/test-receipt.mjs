@@ -37,7 +37,7 @@ const chicking = [
 ];
 const c = parseReceipt(chicking);
 assert.deepEqual(c.items, [
-  { name: "Biggest Deal (10 Pcs)", price: 599, pieces: 10 },
+  { name: "Biggest Deal (10 Pcs)", price: 599, pieces: 1 },
   { name: "Bun", price: 100, pieces: 5 },
   { name: "Garlic Paste (40 Grm)", price: 75, pieces: 3 },
 ]);

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { Check, HandCoins, ReceiptText, ScanLine, UserPlus, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
+import doneArt from "@/assets/3d/done.webp";
+import walletArt from "@/assets/3d/wallet.webp";
 import { MemberShell } from "@/components/app-shell";
 import { Avatar, Button, PageHeader } from "@/components/kit";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
@@ -52,33 +54,31 @@ function ScanPay() {
   const total = target?.am ?? Math.round((parseFloat(amount) || 0) * 100) / 100;
   const shop = target?.pn ?? "";
 
-  // Only show the "scan" screen if the scanner couldn't open or read a UPI code; otherwise the
-  // camera opens straight away with nothing in between.
-  const [scanFailed, setScanFailed] = useState(false);
+  // There is no page of our own before the camera, so leaving it goes where they came from.
+  const leave = () => {
+    // The phone's back gesture may already have taken us away: don't go back twice.
+    if (target || router.state.location.pathname !== "/pay") return;
+    if (router.history.canGoBack()) router.history.back();
+    else void navigate({ to: "/" });
+  };
 
   const scan = async () => {
     setBusy(true);
     try {
       const text = await scanQr();
-      if (text === null) {
-        // Backed out of the camera before scanning anything: leave, like Back would.
-        if (!target) {
-          if (router.history.canGoBack()) router.history.back();
-          else void navigate({ to: "/" });
-        }
-        return;
-      }
+      // Backed out of the camera before scanning anything: leave, like Back would.
+      if (text === null) return leave();
       const t = parseUpiQr(text);
       if (!t) {
-        setScanFailed(true);
-        return void toast.error("That QR isn't a UPI payment code.");
+        toast.error("That QR isn't a UPI payment code.");
+        return leave();
       }
       setTarget(t);
       setAmount(t.am ? String(t.am) : "");
       setStep("amount");
     } catch (e) {
-      setScanFailed(true);
       toast.error(authErrorMessage(e));
+      leave();
     } finally {
       setBusy(false);
     }
@@ -147,52 +147,40 @@ function ScanPay() {
 
   return (
     <div className="space-y-6">
-      {(step !== "scan" || scanFailed) && <PageHeader title="Scan & pay" back="/" />}
-
-      {step === "scan" && scanFailed && (
-        <section className="card flex flex-col items-center px-6 py-10 text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
-            <ScanLine className="h-6 w-6" />
-          </span>
-          <p className="mt-3 font-medium">Scan the shop's UPI QR</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            You'll pay in GPay, PhonePe or any UPI app, then come back here to split it.
-          </p>
-          <Button className="mt-5" onClick={scan} loading={busy}>
-            <ScanLine className="h-4 w-4" /> Open scanner
-          </Button>
-        </section>
-      )}
+      {step !== "scan" && <PageHeader title="Scan & pay" back="/" />}
 
       {step === "amount" && target && (
-        <section className="card space-y-4 p-4">
-          <div>
-            <p className="text-sm text-muted-foreground">Paying</p>
-            <p className="truncate text-lg font-semibold">{shop}</p>
-            <p className="truncate font-mono text-xs text-muted-foreground">{target.pa}</p>
-          </div>
-          <div>
-            <label className="label" htmlFor="pay-amount">
+        <section className="space-y-4">
+          <div className="pop pop-orange relative mt-3 px-5 pb-4 pt-5 text-center">
+            <img
+              src={walletArt}
+              alt=""
+              aria-hidden
+              className="float pointer-events-none absolute -right-4 -top-9 h-24 w-24"
+            />
+            <p className="text-sm">Paying</p>
+            <p className="truncate px-8 text-xl font-bold">{shop}</p>
+            <p className="truncate font-mono text-xs">{target.pa}</p>
+            <label className="mt-4 block text-sm" htmlFor="pay-amount">
               Amount (₹)
             </label>
             <input
               id="pay-amount"
-              className="field num h-14 text-2xl"
+              className="big-amount"
               inputMode="decimal"
               autoFocus={!target.am}
+              placeholder="0"
               // A QR with its own amount is paid exactly as printed.
               readOnly={target.am !== null}
               value={amount}
               onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
             />
-            {target.am !== null && (
-              <p className="mt-1 text-sm text-muted-foreground">Amount set by the shop's QR.</p>
-            )}
+            {target.am !== null && <p className="mt-1 text-sm">Amount set by the shop's QR.</p>}
           </div>
           {isPersonal(target) ? (
             <>
               <p className="text-sm text-muted-foreground">
-                This is a person's UPI ID. Google Pay often refuses these when another app starts
+                This is a personal UPI ID. Google Pay often refuses these when another app starts
                 the payment, so pay in your UPI app and come back.
               </p>
               <Button block onClick={() => setStep("inapp")} disabled={!(total > 0)}>
@@ -286,20 +274,25 @@ function ScanPay() {
 
       {step === "paid" && (
         <section className="space-y-4">
-          <div className="card flex items-center gap-3 p-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-              <Check className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="font-medium">Paid {inr(total, { decimals: total % 1 !== 0 })}</p>
-              <p className="truncate text-sm text-muted-foreground">{shop}</p>
-            </div>
+          <div className="pop pop-lime relative mt-3 p-5">
+            <img
+              src={doneArt}
+              alt=""
+              aria-hidden
+              className="float pointer-events-none absolute -right-2 -top-6 h-24 w-24"
+            />
+            <p className="text-sm">Paid</p>
+            <p className="num text-[40px] font-bold leading-tight">
+              {inr(total, { decimals: total % 1 !== 0 })}
+            </p>
+            <p className="truncate text-sm">{shop}</p>
           </div>
           <p className="px-1 text-sm text-muted-foreground">What was it?</p>
-          <div className="card divide-y divide-border overflow-hidden">
+          <div className="grid grid-cols-2 gap-2.5">
             <Choice
               icon={Users}
               title="Split equally"
+              tone="pop-lav"
               hint="Chai, snacks: everyone pays the same"
               onClick={() =>
                 void navigate({ to: "/quick", search: { amount: String(total), note: shop } })
@@ -308,6 +301,7 @@ function ScanPay() {
             <Choice
               icon={ReceiptText}
               title="Split by items"
+              tone="pop-blue"
               hint="Each person pays for what they had"
               onClick={() =>
                 void navigate({ to: "/create", search: { place: shop, paid: String(total) } })
@@ -315,13 +309,15 @@ function ScanPay() {
             />
             <Choice
               icon={HandCoins}
-              title="Lent to a friend"
+              title="I lent it"
+              tone="pop-orange"
               hint="They owe you all of it back"
               onClick={() => setStep("lend")}
             />
             <Choice
               icon={Wallet}
-              title="Just mine"
+              title="Just me"
+              tone="pop-pink"
               hint="Save it as your own expense"
               onClick={() => void justMine()}
             />
@@ -384,14 +380,9 @@ function Lend({ amount, payee }: { amount: number; payee: string }) {
                 setKey(f.key);
                 setNewName("");
               }}
-              className={cn(
-                "flex h-9 items-center gap-2 rounded-full border pl-1 pr-3 text-sm transition-colors",
-                key === f.key
-                  ? "border-primary bg-primary-soft font-medium text-primary"
-                  : "border-border bg-card",
-              )}
+              className="chip"
             >
-              <Avatar name={f.name} size={26} />
+              <Avatar name={f.name} uid={f.key} size={26} />
               {f.name}
             </button>
           ))}
@@ -420,11 +411,13 @@ function Lend({ amount, payee }: { amount: number; payee: string }) {
 
 function Choice({
   icon: Icon,
+  tone,
   title,
   hint,
   onClick,
 }: {
   icon: typeof Users;
+  tone: string;
   title: string;
   hint: string;
   onClick: () => void;
@@ -433,14 +426,14 @@ function Choice({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-secondary/60"
+      className={cn("pop press flex flex-col items-start gap-3 p-4 text-left", tone)}
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-        <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#101014] text-white">
+        <Icon className="h-5 w-5" />
       </span>
-      <span className="min-w-0">
-        <span className="block font-medium">{title}</span>
-        <span className="block text-sm text-muted-foreground">{hint}</span>
+      <span>
+        <span className="block font-bold leading-tight">{title}</span>
+        <span className="mt-1 block text-xs">{hint}</span>
       </span>
     </button>
   );

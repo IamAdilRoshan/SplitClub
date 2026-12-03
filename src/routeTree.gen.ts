@@ -13,13 +13,16 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as BillsRouteImport } from './routes/bills'
 import { Route as CreateRouteImport } from './routes/create'
 import { Route as FriendsRouteImport } from './routes/friends'
+import { Route as ImportRouteImport } from './routes/import'
 import { Route as JoinRouteImport } from './routes/join'
 import { Route as PayRouteImport } from './routes/pay'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as QuickRouteImport } from './routes/quick'
 import { Route as StatsRouteImport } from './routes/stats'
 import { Route as BillCodeRouteImport } from './routes/bill.$code'
 import { Route as BillsFolderRouteImport } from './routes/bills_.$folder'
+import { Route as FriendsKeyRouteImport } from './routes/friends_.$key'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -41,6 +44,11 @@ const FriendsRoute = FriendsRouteImport.update({
   path: '/friends',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImportRoute = ImportRouteImport.update({
+  id: '/import',
+  path: '/import',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JoinRoute = JoinRouteImport.update({
   id: '/join',
   path: '/join',
@@ -49,6 +57,11 @@ const JoinRoute = JoinRouteImport.update({
 const PayRoute = PayRouteImport.update({
   id: '/pay',
   path: '/pay',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -76,32 +89,43 @@ const BillsFolderRoute = BillsFolderRouteImport.update({
   path: '/bills/$folder',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FriendsKeyRoute = FriendsKeyRouteImport.update({
+  id: '/friends_/$key',
+  path: '/friends/$key',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/bills': typeof BillsRoute
   '/create': typeof CreateRoute
   '/friends': typeof FriendsRoute
+  '/import': typeof ImportRoute
   '/join': typeof JoinRoute
   '/pay': typeof PayRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/quick': typeof QuickRoute
   '/stats': typeof StatsRoute
   '/bill/$code': typeof BillCodeRoute
   '/bills/$folder': typeof BillsFolderRoute
+  '/friends/$key': typeof FriendsKeyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/bills': typeof BillsRoute
   '/create': typeof CreateRoute
   '/friends': typeof FriendsRoute
+  '/import': typeof ImportRoute
   '/join': typeof JoinRoute
   '/pay': typeof PayRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/quick': typeof QuickRoute
   '/stats': typeof StatsRoute
   '/bill/$code': typeof BillCodeRoute
   '/bills/$folder': typeof BillsFolderRoute
+  '/friends/$key': typeof FriendsKeyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -109,13 +133,16 @@ export interface FileRoutesById {
   '/bills': typeof BillsRoute
   '/create': typeof CreateRoute
   '/friends': typeof FriendsRoute
+  '/import': typeof ImportRoute
   '/join': typeof JoinRoute
   '/pay': typeof PayRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/quick': typeof QuickRoute
   '/stats': typeof StatsRoute
   '/bill/$code': typeof BillCodeRoute
   '/bills_/$folder': typeof BillsFolderRoute
+  '/friends_/$key': typeof FriendsKeyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -124,39 +151,48 @@ export interface FileRouteTypes {
     | '/bills'
     | '/create'
     | '/friends'
+    | '/import'
     | '/join'
     | '/pay'
+    | '/privacy'
     | '/profile'
     | '/quick'
     | '/stats'
     | '/bill/$code'
     | '/bills/$folder'
+    | '/friends/$key'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/bills'
     | '/create'
     | '/friends'
+    | '/import'
     | '/join'
     | '/pay'
+    | '/privacy'
     | '/profile'
     | '/quick'
     | '/stats'
     | '/bill/$code'
     | '/bills/$folder'
+    | '/friends/$key'
   id:
     | '__root__'
     | '/'
     | '/bills'
     | '/create'
     | '/friends'
+    | '/import'
     | '/join'
     | '/pay'
+    | '/privacy'
     | '/profile'
     | '/quick'
     | '/stats'
     | '/bill/$code'
     | '/bills_/$folder'
+    | '/friends_/$key'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -164,13 +200,16 @@ export interface RootRouteChildren {
   BillsRoute: typeof BillsRoute
   CreateRoute: typeof CreateRoute
   FriendsRoute: typeof FriendsRoute
+  ImportRoute: typeof ImportRoute
   JoinRoute: typeof JoinRoute
   PayRoute: typeof PayRoute
+  PrivacyRoute: typeof PrivacyRoute
   ProfileRoute: typeof ProfileRoute
   QuickRoute: typeof QuickRoute
   StatsRoute: typeof StatsRoute
   BillCodeRoute: typeof BillCodeRoute
   BillsFolderRoute: typeof BillsFolderRoute
+  FriendsKeyRoute: typeof FriendsKeyRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -203,6 +242,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FriendsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/import': {
+      id: '/import'
+      path: '/import'
+      fullPath: '/import'
+      preLoaderRoute: typeof ImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/join': {
       id: '/join'
       path: '/join'
@@ -215,6 +261,13 @@ declare module '@tanstack/react-router' {
       path: '/pay'
       fullPath: '/pay'
       preLoaderRoute: typeof PayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -252,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BillsFolderRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/friends_/$key': {
+      id: '/friends_/$key'
+      path: '/friends/$key'
+      fullPath: '/friends/$key'
+      preLoaderRoute: typeof FriendsKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -260,13 +320,16 @@ const rootRouteChildren: RootRouteChildren = {
   BillsRoute: BillsRoute,
   CreateRoute: CreateRoute,
   FriendsRoute: FriendsRoute,
+  ImportRoute: ImportRoute,
   JoinRoute: JoinRoute,
   PayRoute: PayRoute,
+  PrivacyRoute: PrivacyRoute,
   ProfileRoute: ProfileRoute,
   QuickRoute: QuickRoute,
   StatsRoute: StatsRoute,
   BillCodeRoute: BillCodeRoute,
   BillsFolderRoute: BillsFolderRoute,
+  FriendsKeyRoute: FriendsKeyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

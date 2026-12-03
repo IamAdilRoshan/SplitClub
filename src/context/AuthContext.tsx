@@ -28,7 +28,10 @@ import { FirebaseError } from "firebase/app";
 import { Capacitor } from "@capacitor/core";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { firebase, isFirebaseConfigured, useEmulators } from "@/lib/firebase";
-import { DEFAULT_BUDGET, saveProfile, watchProfile } from "@/lib/profile";
+import { deletingAccount } from "@/lib/account";
+import { codeOf } from "@/lib/avatar";
+import { publishFace } from "@/lib/faces";
+import { DEFAULT_BUDGET, saveProfile, syncHandleName, watchProfile } from "@/lib/profile";
 import type { Profile } from "@/lib/types";
 
 const EMAIL_KEY = "splitclub:signin-email";
@@ -94,10 +97,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user || user.isAnonymous) return;
     let created = false;
+    let shared = false;
+    let named = false;
     return watchProfile(user.uid, (p) => {
       if (p) {
         setProfile(p);
-      } else if (!created) {
+        // Older username records have no name, so people adding me saw "@handle".
+        if (p.username && p.displayName && !named) {
+          named = true;
+          void syncHandleName(p.username, p.displayName).catch(() => {});
+        }
+        // An avatar saved before avatars were shared (or while offline) goes up now.
+        const look = codeOf(p.avatar);
+        if (look && !shared) {
+          shared = true;
+          void publishFace(user.uid, { look }).catch(() => {});
+        }
+      } else if (!created && !deletingAccount) {
         created = true;
         const fresh: Profile = {
           displayName: user.displayName ?? user.email?.split("@")[0] ?? "",

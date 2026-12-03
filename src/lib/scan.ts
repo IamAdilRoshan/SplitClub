@@ -25,7 +25,7 @@ export async function scanQr(): Promise<string | null> {
 }
 
 /** Take a photo of a printed bill and read its lines. Null if the user backs out. */
-export async function scanBill(): Promise<ReadBill | null> {
+export async function scanBill(onPhoto?: (src: string) => void): Promise<ReadBill | null> {
   let uri: string | undefined;
   try {
     ({ uri } = await Camera.takePhoto({ quality: 90, correctOrientation: true }));
@@ -36,6 +36,7 @@ export async function scanBill(): Promise<ReadBill | null> {
   if (!uri) return null;
   // The camera returns a bare file path; the reader only opens file:// or content:// links.
   const path = /^[a-z]+:\/\//i.test(uri) ? uri : `file://${uri}`;
+  onPhoto?.(Capacitor.convertFileSrc(path));
   const { blocks } = await TextRecognition.processImage({ path });
   const boxes = blocks.flatMap((b) =>
     b.lines.flatMap((l) => {

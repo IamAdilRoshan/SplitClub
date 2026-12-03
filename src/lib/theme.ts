@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 export type ThemePref = "system" | "dark" | "light";
 
 const KEY = "splitclub-theme";
-const COLORS = { dark: "#0a0e0d", light: "#f4f6f5" };
+const COLORS = { dark: "#0b0b0d", light: "#efedf6" };
 
 /**
  * Runs inline in <head> before first paint so the page never flashes the wrong theme.

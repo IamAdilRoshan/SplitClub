@@ -1,4 +1,4 @@
-import { breakdown, monthLabel, payerOf, startOfMonth } from "./split";
+import { breakdown, inr, monthLabel, payerOf, startOfMonth } from "./split";
 import type { Bill, Expense } from "./types";
 
 /** What I actually consumed on a bill (my share), in rupees. */
@@ -9,6 +9,7 @@ export function myShare(bill: Bill, uid: string): number {
 /** Net position on one bill: + they owe me, − I owe whoever paid, 0 settled. */
 export function myBalanceOn(bill: Bill, uid: string): number {
   const b = breakdown(bill);
+  if (b.settle) return b.settle.problem ? 0 : (b.settle.net[uid] ?? 0);
   if (payerOf(bill) === uid) return b.toCollect - b.collected;
   const me = b.people.find((p) => p.uid === uid);
   return me && !me.paid ? -me.total : 0;
@@ -61,7 +62,34 @@ export function friendBalances(
   for (const bill of bills) {
     const b = breakdown(bill);
     const payer = payerOf(bill);
-    if (payer === uid) {
+    if (b.settle) {
+      // Payers see everyone; the rest see the payers. Amounts come from the payments between us.
+      const { paidIn, transfers } = b.settle;
+      const with_ = new Set(paidIn[uid] ? bill.memberIds : Object.keys(paidIn));
+      for (const t of transfers) {
+        if (t.from === uid) with_.add(t.to);
+        if (t.to === uid) with_.add(t.from);
+      }
+      with_.delete(uid);
+      for (const id of with_) {
+        const name = bill.members[id]?.name ?? "Guest";
+        const f = entry(friendKey(bill, id, name), name, bill.createdAt);
+        const amount = transfers.reduce(
+          (n, t) =>
+            n +
+            (t.from === id && t.to === uid ? t.amount : 0) -
+            (t.from === uid && t.to === id ? t.amount : 0),
+          0,
+        );
+        f.net += amount;
+        f.bills.push({
+          code: bill.code,
+          restaurant: bill.restaurant,
+          amount,
+          createdAt: bill.createdAt,
+        });
+      }
+    } else if (payer === uid) {
       for (const p of b.people) {
         if (p.isPayer) continue;
         const f = entry(friendKey(bill, p.uid, p.name), p.name, bill.createdAt);
@@ -93,10 +121,24 @@ export function friendBalances(
     if (key !== uid && !map.has(key))
       map.set(key, { key, name: "", realName: f.name, net: 0, bills: [] });
   }
-  for (const f of map.values()) f.name = nicknames[f.key]?.trim() || f.realName;
+  for (const f of map.values()) {
+    // Older entries saved a username as the name; people are shown by name, never "@handle".
+    f.realName = f.realName.replace(/^@+/, "") || f.realName;
+    f.name = nicknames[f.key]?.trim() || f.realName;
+  }
   // Most recent first: whoever you last shared a bill with is at the top.
   const latest = (f: FriendBalance) => Math.max(0, ...f.bills.map((x) => x.createdAt));
   return [...map.values()].sort((a, b) => latest(b) - latest(a) || a.name.localeCompare(b.name));
+}
+
+/** WhatsApp message listing what they still owe me, in their own name, not my nickname. */
+export function reminderLink(friend: FriendBalance, myName: string) {
+  const text = [
+    `Hi ${friend.realName.split(" ")[0]}! Quick reminder from ${myName || "SplitClub"}:`,
+    ...friend.bills.filter((b) => b.amount > 0).map((b) => `• ${b.restaurant}: ${inr(b.amount)}`),
+    `Total ${inr(friend.net)}. You can pay from the bill link — thanks!`,
+  ].join("\n");
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
 export function totals(friends: FriendBalance[]) {
@@ -189,7 +231,7 @@ export type Activity = {
   code?: string;
 };
 
-/** Latest things that happened: my expenses, bills I hosted or joined, friends joining my tables. */
+/** My latest bills (quick splits included) and expenses. Friends joining or paying isn't here. */
 export function recentActivity(
   bills: Bill[],
   expenses: Expense[],
@@ -209,32 +251,45 @@ export function recentActivity(
       id: `b-${bill.code}`,
       at: mine ? bill.createdAt : (bill.members[uid]?.joinedAt ?? bill.createdAt),
       title: bill.restaurant,
-      detail: mine ? "You hosted" : `You joined ${bill.hostName}'s table`,
+      detail: mine ? "Your bill" : `${bill.hostName}'s bill`,
       amount: -myShare(bill, uid),
       code: bill.code,
     });
-    // Friends paying you only makes sense on bills you paid for.
-    if (!mine || payerOf(bill) !== uid) continue;
-    const people = breakdown(bill).people;
-    for (const [id, m] of Object.entries(bill.members)) {
-      if (id === uid) continue;
-      out.push({
-        id: `j-${bill.code}-${id}`,
-        at: m.joinedAt,
-        // No payment time is stored, so a paid friend shows at their join time.
-        title: `${m.name} ${m.paid ? "paid you" : "joined"}`,
-        detail: bill.restaurant,
-        amount: m.paid ? (people.find((p) => p.uid === id)?.total ?? 0) : 0,
-        code: bill.code,
-      });
-    }
   }
   return out.sort((a, b) => b.at - a.at).slice(0, limit);
 }
 
+/**
+ * What I usually spend on: a note I've saved on 3 or more different days in the last 30, with
+ * the amount I pay for it most often. Nothing is suggested until my own history shows it.
+ */
+export function usualExpenses(expenses: Expense[], now = Date.now()) {
+  const groups = new Map<string, Expense[]>();
+  for (const e of expenses) {
+    const key = e.note.trim().toLowerCase();
+    // Statement rows (st_…) aren't habits I typed, so they never become one-tap suggestions.
+    if (!key || e.id.startsWith("st_") || e.createdAt < now - 30 * 86_400_000) continue;
+    groups.set(key, [...(groups.get(key) ?? []), e]);
+  }
+  const hour = new Date(now).getHours();
+  return [...groups.values()]
+    .map((list) => {
+      const days = new Set(list.map((e) => new Date(e.createdAt).toDateString())).size;
+      const times = new Map<number, number>();
+      for (const e of list) times.set(e.amount, (times.get(e.amount) ?? 0) + 1);
+      const amount = [...times].sort((a, b) => b[1] - a[1])[0]![0];
+      // Habits that happen around this time of day come first.
+      const near = list.filter((e) => Math.abs(new Date(e.createdAt).getHours() - hour) <= 2);
+      return { note: list[0]!.note.trim(), amount, days, score: days + near.length * 2 };
+    })
+    .filter((g) => g.days >= 3)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 4);
+}
+
+/** Days left in the calendar month after today: on 3 December, 28. */
 export function daysLeftInMonth(now = new Date()): number {
-  const end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  return Math.ceil((end.getTime() - now.getTime()) / 86_400_000);
+  return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
 }
 
 export { startOfMonth };

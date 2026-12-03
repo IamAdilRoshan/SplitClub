@@ -10,7 +10,9 @@ import {
   query,
   runTransaction,
   setDoc,
+  updateDoc,
   where,
+  writeBatch,
 } from "firebase/firestore";
 import { Camera } from "@capacitor/camera";
 import { firebase } from "./firebase";
@@ -23,8 +25,15 @@ const profileRef = (uid: string) => doc(firebase().db, "users", uid);
 export function watchProfile(uid: string, cb: (p: Profile | null) => void): () => void {
   return onSnapshot(
     profileRef(uid),
-    (snap) => cb(snap.exists() ? (snap.data() as Profile) : null),
-    () => cb(null),
+    // So that "the server says there is none" arrives even after an empty local copy did.
+    { includeMetadataChanges: true },
+    (snap) => {
+      if (snap.exists()) cb(snap.data() as Profile);
+      // Only the server can say there is no profile: an empty cache (offline, first start)
+      // would otherwise make a blank one that overwrites the real UPI ID and budget.
+      else if (!snap.metadata.fromCache) cb(null);
+    },
+    () => {}, // a failed read says nothing about whether the profile exists
   );
 }
 
@@ -51,6 +60,15 @@ export async function isHandleFree(handle: string, uid: string): Promise<boolean
   return !snap.exists() || snap.data()["uid"] === uid;
 }
 
+export const HANDLE_CHANGES = 2;
+const utcMonth = (d = new Date()) => d.getUTCFullYear() * 100 + d.getUTCMonth() + 1;
+
+/** Username changes still allowed this calendar month. */
+export function handleChangesLeft(p: Profile | null, now = new Date()): number {
+  const used = p?.handleMonth === utcMonth(now) ? (p.handleCount ?? 0) : 0;
+  return Math.max(0, HANDLE_CHANGES - used);
+}
+
 /**
  * Take a username and save profile fields in one transaction, so two people can't grab the
  * same name at once. Releases the user's previous username. Rules enforce the same pairing.
@@ -67,13 +85,23 @@ export async function claimUsername(
     if (lock.exists() && lock.data()["uid"] !== uid) throw new Error(`@${handle} is taken.`);
     const me = await tx.get(profileRef(uid));
     const old = me.data()?.["username"] as string | undefined;
-    if (old && old !== handle) tx.delete(usernameRef(old));
+    const changing = Boolean(old && old !== handle);
+    const left = handleChangesLeft((me.data() as Profile | undefined) ?? null);
+    if (changing && left === 0)
+      throw new Error(`You can change your username ${HANDLE_CHANGES} times a month.`);
+    if (changing) tx.delete(usernameRef(old!));
     if (!lock.exists()) {
       const name = (data.displayName ?? me.data()?.["displayName"] ?? "") as string;
       tx.set(usernameRef(handle), { uid, name: name.slice(0, 40) });
     }
-    tx.set(profileRef(uid), { ...data, username: handle }, { merge: true });
+    const counted = changing && { handleMonth: utcMonth(), handleCount: HANDLE_CHANGES - left + 1 };
+    tx.set(profileRef(uid), { ...data, ...counted, username: handle }, { merge: true });
   });
+}
+
+/** Keep the name shown to people who add me in step with my profile. */
+export async function syncHandleName(handle: string, name: string): Promise<void> {
+  await updateDoc(usernameRef(handle), { name: name.trim().slice(0, 40) });
 }
 
 /** Who owns a username, and the name they signed up with. Null if nobody has it. */
@@ -81,14 +109,14 @@ export async function findUsername(handle: string): Promise<{ uid: string; name:
   const snap = await getDoc(usernameRef(handle));
   if (!snap.exists()) return null;
   const d = snap.data();
-  return { uid: d["uid"] as string, name: (d["name"] as string | undefined) || `@${handle}` };
+  return { uid: d["uid"] as string, name: (d["name"] as string | undefined) || handle };
 }
 
 /** Add (or with null, remove) a friend I added by hand. */
 export async function setFriend(
   uid: string,
   key: string,
-  friend: { name: string; uid?: string } | null,
+  friend: { name: string; uid?: string | undefined } | null,
 ): Promise<void> {
   await setDoc(profileRef(uid), { friends: { [key]: friend ?? deleteField() } }, { merge: true });
 }
@@ -115,8 +143,33 @@ export function watchExpenses(uid: string, since: number, cb: (e: Expense[]) => 
   );
 }
 
-export async function addExpense(uid: string, amount: number, note: string): Promise<void> {
-  await addDoc(expensesCol(uid), { amount, note, createdAt: Date.now() });
+export async function addExpense(uid: string, amount: number, note: string): Promise<string> {
+  return (await addDoc(expensesCol(uid), { amount, note, createdAt: Date.now() })).id;
+}
+
+/** Payments from a statement. Their ids come from their contents, so none is added twice. */
+export async function addImported(
+  uid: string,
+  rows: { id: string; date: number; amount: number; note: string }[],
+): Promise<void> {
+  for (let i = 0; i < rows.length; i += 400) {
+    const batch = writeBatch(firebase().db);
+    for (const r of rows.slice(i, i + 400))
+      batch.set(doc(expensesCol(uid), r.id), {
+        amount: r.amount,
+        note: r.note.slice(0, 80),
+        createdAt: r.date,
+      });
+    await batch.commit();
+  }
+}
+
+export async function removeExpenses(uid: string, ids: string[]): Promise<void> {
+  for (let i = 0; i < ids.length; i += 400) {
+    const batch = writeBatch(firebase().db);
+    for (const id of ids.slice(i, i + 400)) batch.delete(doc(expensesCol(uid), id));
+    await batch.commit();
+  }
 }
 
 export async function deleteExpense(uid: string, id: string): Promise<void> {

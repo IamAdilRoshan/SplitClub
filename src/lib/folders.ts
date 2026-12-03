@@ -15,4 +15,4 @@ const isSettled = (bill: Bill) =>
 export const inFolder = (bill: Bill, folder: Folder) =>
   folder === "settled" ? isSettled(bill) : !isSettled(bill);
 
-export const folderTitle = (f: Folder) => (f === "open" ? "Open" : "Settled");
+export const folderTitle = (f: Folder) => (f === "open" ? "Open" : "Done");

@@ -5,11 +5,10 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * SplitClub design tokens — dark, minimal, one muted accent.
- * Rules: near-black page, slightly lifted cards. Mineral sage is the only accent:
- * "you get back", links, progress. Amber means "you owe". Main buttons are one solid
- * pale pill. Glow lives only on hero cards (`hero`), as faint side gradients.
- * Motion is short and quiet, and switches off under prefers-reduced-motion.
+ * SplitClub design tokens: black or white page, big type, solid colour blocks (`pop`),
+ * one inverted pill bar. One meaning per colour: lime = money coming to you, orange = money
+ * you owe (and budget warnings), lavender = you and your picks, blue = a bill or neutral info.
+ * Motion is short, and switches off under prefers-reduced-motion.
  */
 @theme inline {
   --radius-sm: 6px;
@@ -39,74 +38,93 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-chart: var(--chart);
+  --color-gain: var(--gain);
   --color-button: var(--button);
 
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Poppins", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 :root {
   color-scheme: dark;
-  --background: #0a0e0d;
-  --foreground: #e8efec;
-  --card: #101614;
-  --secondary: #172019;
-  --muted-foreground: #8a9893;
-  --border: rgb(255 255 255 / 0.07);
-  --input: rgb(255 255 255 / 0.11);
+  --background: #0b0b0d;
+  --foreground: #ffffff;
+  --card: #17171b;
+  --secondary: #232329;
+  --muted-foreground: #a3a3ad;
+  --border: rgb(255 255 255 / 0.1);
+  --input: rgb(255 255 255 / 0.16);
 
-  /* Mineral sage: text, borders, bars. */
-  --primary: #a9c9ba;
-  --primary-foreground: #0a1411;
-  --primary-soft: rgb(150 190 172 / 0.12);
-  --chart: #a9c9ba;
+  /* Lavender: links, "you get back", progress. Orange: "you owe" and warnings. */
+  --primary: #c6a6ff;
+  --primary-foreground: #101014;
+  --primary-soft: rgb(198 166 255 / 0.16);
+  --chart: #c6a6ff;
+  --gain: #d3f564;
   /* The one solid button per screen. */
-  --button: #e4efe9;
+  --button: #ffffff;
 
-  /* Amber: "you owe" and other warnings. */
-  --destructive: #e3b277;
-  --destructive-soft: rgb(227 178 119 / 0.1);
+  --destructive: #ffbd59;
+  --destructive-soft: rgb(255 189 89 / 0.13);
 
-  --ring: #a9c9ba;
-  --glow: 150 190 172;
+  --ring: #c6a6ff;
+  --glow: 198 166 255;
   --shadow: rgb(0 0 0 / 0.8);
-  --placeholder: #5f6d68;
-  --glass: rgb(20 28 25 / 0.72);
+  --placeholder: #71717d;
+  --glass: rgb(23 23 27 / 0.82);
   --glass-edge: rgb(255 255 255 / 0.08);
+  /* The bottom bar is the page turned inside out. */
+  --nav: #ffffff;
+  --nav-ink: #101014;
 }
 
-/* Light: paper page, white cards, deeper sage so text stays readable; the solid button turns dark. */
+/*
+ * Light: a soft lavender-grey page with white cards. Pure white made the pastel blocks look
+ * washed out and the grey cards vanish; the tint and soft shadows give both an edge.
+ */
 :root[data-theme="light"] {
   color-scheme: light;
-  --background: #f4f6f5;
-  --foreground: #111816;
+  --background: #efedf6;
+  --foreground: #15131c;
   --card: #ffffff;
-  --secondary: #ebf0ed;
-  --muted-foreground: #5d6b66;
-  --border: rgb(17 24 22 / 0.08);
-  --input: rgb(17 24 22 / 0.15);
-  --primary: #3f6e5a;
-  --primary-foreground: #f4f8f6;
-  --primary-soft: rgb(63 110 90 / 0.1);
-  --chart: #6f9a87;
-  --button: #18221e;
-  --destructive: #a8661c;
-  --destructive-soft: rgb(168 102 28 / 0.1);
-  --ring: #3f6e5a;
-  --glow: 110 160 138;
-  --shadow: rgb(17 24 22 / 0.14);
-  --placeholder: #98a39f;
-  --glass: rgb(255 255 255 / 0.72);
+  --secondary: #e3e0ee;
+  --muted-foreground: #55516a;
+  --border: rgb(30 22 60 / 0.08);
+  --input: rgb(30 22 60 / 0.16);
+  --primary: #6537d6;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgb(101 55 214 / 0.1);
+  --chart: #8b62ee;
+  --gain: #3f6a00;
+  --button: #15131c;
+  --destructive: #a14f00;
+  --destructive-soft: rgb(161 79 0 / 0.1);
+  --ring: #6537d6;
+  --glow: 139 98 238;
+  --shadow: rgb(46 32 94 / 0.18);
+  --placeholder: #8b87a0;
+  --glass: rgb(255 255 255 / 0.86);
   --glass-edge: rgb(255 255 255 / 0.7);
+  --nav: #ffffff;
+  --nav-ink: #15131c;
+  --lift: 0 10px 24px -14px rgb(46 32 94 / 0.38);
+  --lift-drop: 0 8px 12px rgb(46 32 94 / 0.16);
 }
 
 @layer base {
+  /* Plain cards that use the card colour get the same lift in light. */
+  :root[data-theme="light"] .bg-card {
+    box-shadow: var(--lift);
+  }
+
   * {
     border-color: var(--color-border);
   }
 
   html,
   body {
+    /* Artwork breaks out of its card; it must never make the page slide sideways. */
+    overflow-x: clip;
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
@@ -119,7 +137,7 @@
   h1,
   h2,
   h3 {
-    letter-spacing: -0.015em;
+    letter-spacing: -0.03em;
   }
 
   :focus-visible {
@@ -147,26 +165,55 @@
   background-color: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  box-shadow: var(--lift, inset 0 1px 0 rgb(255 255 255 / 0.04));
 }
 
-/* Hero card: faint sage on the left and right edges, dark middle, soft top sheen. */
-@utility hero {
-  background:
-    radial-gradient(120% 70% at 50% 0%, rgb(255 255 255 / 0.045), transparent 60%),
-    linear-gradient(
-      90deg,
-      rgb(var(--glow) / 0.15) 0%,
-      transparent 32%,
-      transparent 68%,
-      rgb(var(--glow) / 0.09) 100%
-    ),
-    var(--card);
-  border: 1px solid var(--border);
+/*
+ * Solid colour blocks. Ink is always near-black on them, so the tokens are re-pointed inside
+ * and ordinary text, buttons and borders stay readable.
+ */
+@utility pop {
+  background-color: var(--block);
+  color: #101014;
   border-radius: 24px;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.06),
-    0 28px 50px -28px var(--shadow);
+  box-shadow: var(--lift, none);
+  --foreground: #101014;
+  --muted-foreground: #2c2836;
+  --primary: #101014;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgb(16 16 20 / 0.1);
+  --destructive: #101014;
+  --gain: #101014;
+  --button: #101014;
+  --card: rgb(255 255 255 / 0.55);
+  --secondary: rgb(255 255 255 / 0.4);
+  --border: rgb(16 16 20 / 0.16);
+  --input: rgb(16 16 20 / 0.22);
+  --ring: #101014;
+}
+
+@utility pop-lav {
+  --block: #c6a6ff;
+}
+@utility pop-orange {
+  --block: #ffbd59;
+}
+@utility pop-blue {
+  --block: #8fa3ff;
+}
+@utility pop-pink {
+  --block: #ff7ac8;
+}
+@utility pop-lime {
+  --block: #d3f564;
+}
+
+/* Sheets and large panels. */
+@utility hero {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  box-shadow: 0 28px 50px -28px var(--shadow);
 }
 
 /* Motion: one quiet rise as a screen opens, sections a beat apart. */
@@ -203,9 +250,8 @@
 }
 
 /*
- * Tab bar notch: a curved dip in the bar's top edge, centred on slot --notch-i (0-4).
- * The mask is a 2000px-wide black sheet with the dip at x=1000, slid into place.
- * --notch-i is registered so it can transition, and the bubble reads the same value.
+ * Tab bar: a pill that slides to slot --notch-i (0-4). The number is registered so it can
+ * transition.
  */
 @property --notch-i {
   syntax: "<number>";
@@ -213,42 +259,21 @@
   initial-value: 0;
 }
 
-@utility tabbar-notch {
-  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='2000' height='200'><path d='M0 0H952C964 0 970 28 1000 28C1030 28 1036 0 1048 0H2000V200H0Z'/></svg>")
-    no-repeat;
-  mask-size: 2000px 200px;
-  mask-position: calc(var(--notch-x) - 1000px) 0;
-}
-
-/* Centre of slot --notch-i; the tab row has 16px side padding so end notches clear the corners. */
+/* Centre of slot --notch-i; the tab row has 8px side padding. */
 @utility notch-pos {
-  --notch-x: calc(16px + (var(--notch-i) + 0.5) * (100cqw - 32px) / 5);
+  --notch-x: calc(8px + (var(--notch-i) + 0.5) * (100cqw - 16px) / 5);
 }
 
-/* Chart line draws itself left to right once (path needs pathLength="1"). */
-@keyframes draw {
+/* Budget ring fills once. The circle uses pathLength="100" and draws 75 of it. */
+@keyframes ring {
   from {
-    stroke-dashoffset: 1;
+    stroke-dasharray: 0 100;
   }
 }
 
-@utility draw-line {
-  stroke-dasharray: 1;
-  animation: draw 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 100ms both;
-}
-
-/* Budget arc fills to --to (pathLength="100"). */
-@keyframes arc {
-  from {
-    stroke-dashoffset: 100;
-  }
-}
-
-@utility arc-fill {
-  stroke-dasharray: 100;
-  stroke-dashoffset: calc(100 - var(--to));
-  animation: arc 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 150ms both;
-  transition: stroke-dashoffset 400ms ease;
+@utility ring-fill {
+  animation: ring 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 150ms both;
+  transition: stroke-dasharray 400ms ease;
 }
 
 /* Frosted glass for floating chrome: what scrolls behind shows through, softly blurred. */
@@ -261,6 +286,20 @@
   box-shadow: inset 0 1px 0 var(--glass-edge);
 }
 
+/* A line travels down and up the bill while it is read. */
+@keyframes sweep {
+  from {
+    top: 0;
+  }
+  to {
+    top: 100%;
+  }
+}
+
+@utility scan-line {
+  animation: sweep 1.4s ease-in-out infinite alternate;
+}
+
 /* The seal bobs gently. */
 @keyframes float {
   50% {
@@ -270,6 +309,21 @@
 
 @utility float {
   animation: float 3.2s ease-in-out infinite;
+}
+
+/* Bars grow up from the baseline once. */
+@keyframes bar {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@utility bar-rise {
+  transform-origin: bottom;
+  animation: bar 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transition:
+    height 300ms ease,
+    background-color 150ms ease;
 }
 
 /* Progress fills slide in from the left once. */
@@ -320,9 +374,161 @@
   color: var(--muted-foreground);
 }
 
+/* A person or choice you can tap on and off. */
+@utility chip {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--input);
+  padding: 0 1rem 0 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  &[aria-pressed="true"] {
+    border-color: #c6a6ff;
+    background-color: #c6a6ff;
+    color: #101014;
+  }
+}
+
+/* The number being typed, as big as the thing it decides. */
+@utility big-amount {
+  width: 100%;
+  background: transparent;
+  border-bottom: 3px solid rgb(16 16 20 / 0.25);
+  text-align: center;
+  font-size: 2.75rem;
+  line-height: 1.25;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  &::placeholder {
+    color: rgb(16 16 20 / 0.32);
+  }
+  &:focus {
+    border-bottom-color: #101014;
+  }
+}
+
+/* Receipt shapes: half-round bites either side of the perforation, and a torn bottom edge. */
+@utility ticket-top {
+  mask:
+    radial-gradient(circle 13px at 0 100%, #0000 96%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 13px at 100% 100%, #0000 96%, #000) 100% 0 / 51% 100% no-repeat;
+}
+
+@utility ticket-stub {
+  mask:
+    radial-gradient(circle 13px at 0 0, #0000 96%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 13px at 100% 0, #0000 96%, #000) 100% 0 / 51% 100% no-repeat;
+}
+
+@utility ticket-teeth {
+  height: 10px;
+  /* The mask leaves a faint line along its bottom row of pixels. */
+  clip-path: inset(0 0 1px 0);
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 20px 100%;
+}
+
+/* A new line prints onto the receipt. */
+@keyframes print {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@utility printed {
+  animation: print 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* The icon that lands in the tab bubble gives one little swing. */
+@keyframes tab-wiggle {
+  30% {
+    transform: rotate(-18deg) scale(1.15);
+  }
+  65% {
+    transform: rotate(10deg);
+  }
+}
+
+@utility tab-wiggle {
+  animation: tab-wiggle 520ms ease-out 360ms;
+}
+
+/* A bill card grows into its page. Where the browser can't, the page simply changes. */
+::view-transition-group(*) {
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Welcome: lines draw in, then the seal fades up and floats. Its own face does the acting. */
+@keyframes draw-line {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+@utility draw-line {
+  stroke-dasharray: 100 100;
+  animation: draw-line 1100ms cubic-bezier(0.55, 0, 0.2, 1) both;
+}
+
+@keyframes seal-float {
+  50% {
+    transform: translateY(-7px) rotate(-1deg);
+  }
+}
+
+@utility seal-float {
+  animation: seal-float 3.6s ease-in-out 0.6s infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes shadow-float {
+  50% {
+    transform: scaleX(0.9);
+    opacity: 0.7;
+  }
+}
+
+@utility shadow-float {
+  animation: shadow-float 3.6s ease-in-out 0.6s infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes twinkle {
+  50% {
+    transform: scale(0.35) rotate(135deg);
+    opacity: 0.5;
+  }
+}
+
+@utility twinkle {
+  transform: rotate(45deg);
+  animation: twinkle 2s ease-in-out infinite;
+}
+
+@utility rise-in {
+  animation: rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }

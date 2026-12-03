@@ -1,6 +1,12 @@
 import { getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
-import { connectFirestoreEmulator, initializeFirestore, type Firestore } from "firebase/firestore";
+import {
+  connectFirestoreEmulator,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from "firebase/firestore";
 
 /**
  * Firebase web config. These values are public by design (they identify the
@@ -45,7 +51,11 @@ export function firebase(): Services {
 
   const app = getApps()[0] ?? initializeApp(config);
   const auth = getAuth(app);
-  const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
+  const db = initializeFirestore(app, {
+    ignoreUndefinedProperties: true,
+    // Saved on the phone, so bills still show on reopening with weak or no signal.
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  });
   if (useEmulators) {
     connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
     connectFirestoreEmulator(db, "127.0.0.1", 8080);

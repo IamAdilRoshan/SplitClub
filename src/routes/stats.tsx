@@ -1,23 +1,42 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BarChart3, ChevronRight, Download, Trash2 } from "lucide-react";
+import {
+  Bus,
+  Download,
+  FileUp,
+  Fuel,
+  PartyPopper,
+  Receipt,
+  Shapes,
+  ShoppingBag,
+  ShoppingBasket,
+  Trash2,
+  Utensils,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Capacitor } from "@capacitor/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { MemberShell } from "@/components/app-shell";
-import { monotonePath } from "@/components/curve";
-import { EmptyState, PageHeader, SectionTitle, Segmented, Sheet } from "@/components/kit";
+import coinArt from "@/assets/3d/coin.webp";
+import {
+  buttonClass,
+  EmptyState,
+  PageHeader,
+  SectionTitle,
+  Segmented,
+  Sheet,
+} from "@/components/kit";
 import { CATEGORIES, categorize, type Category, type CategoryId } from "@/lib/categories";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { monthlySeries, spendBetween, spendLines, type SpendLine } from "@/lib/insights";
-import { deleteExpense } from "@/lib/profile";
+import { DEFAULT_BUDGET, deleteExpense } from "@/lib/profile";
 import { inr } from "@/lib/split";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/stats")({
-  head: () => ({ meta: [{ title: "Stats — SplitClub" }] }),
+  head: () => ({ meta: [{ title: "Money — SplitClub" }] }),
   component: () => (
     <MemberShell>
       <Stats />
@@ -27,8 +46,19 @@ export const Route = createFileRoute("/stats")({
 
 type Range = "6" | "12";
 
+const ICONS: Record<CategoryId, typeof Bus> = {
+  food: Utensils,
+  groceries: ShoppingBasket,
+  transport: Bus,
+  fuel: Fuel,
+  fun: PartyPopper,
+  shopping: ShoppingBag,
+  bills: Receipt,
+  other: Shapes,
+};
+
 function Stats() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { bills, expenses, ready } = useData();
   const [range, setRange] = useState<Range>("6");
   const series = useMemo(
@@ -68,7 +98,8 @@ function Stats() {
     const rows = [["Date", "Item", "Type", "Category", "Amount (INR)"]];
     for (const l of lines) {
       rows.push([
-        new Date(l.createdAt).toISOString().slice(0, 10),
+        // "en-CA" writes YYYY-MM-DD, in the phone's own time zone (UTC was a day early).
+        new Date(l.createdAt).toLocaleDateString("en-CA"),
         l.title,
         l.kind === "bill" ? "Bill share" : "Expense",
         CATEGORIES[categoryOf(l)].label,
@@ -76,7 +107,7 @@ function Stats() {
       ]);
     }
     const csv = rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
-    const name = `splitclub-${new Date(month.from).toISOString().slice(0, 7)}.csv`;
+    const name = `splitclub-${new Date(month.from).toLocaleDateString("en-CA").slice(0, 7)}.csv`;
     // The Android app can't download files, so it saves the CSV and opens the share sheet.
     if (Capacitor.isNativePlatform()) {
       try {
@@ -100,55 +131,84 @@ function Stats() {
     URL.revokeObjectURL(a.href);
   };
 
+  const budget = profile?.monthlyBudget || DEFAULT_BUDGET;
+
   return (
     <div>
-      <PageHeader title="Stats" />
+      <PageHeader
+        title="Money"
+        action={
+          <Segmented<Range>
+            value={range}
+            onChange={(v) => {
+              setRange(v);
+              setPicked(null);
+            }}
+            options={[
+              { value: "6", label: "6M" },
+              { value: "12", label: "1Y" },
+            ]}
+          />
+        }
+      />
       {!ready ? (
         <div className="card h-64 animate-pulse" />
       ) : !hasAny ? (
         <EmptyState
-          icon={<BarChart3 className="h-5 w-5" />}
+          icon="hmm"
           title="Nothing to show yet"
           body="Your share of every bill and any expenses you add show up here month by month."
           action={
-            <Link to="/" className="text-sm font-medium text-primary">
-              Add an expense from Home
-            </Link>
+            <div className="space-y-2">
+              <Link to="/" className={buttonClass("primary")}>
+                Add an expense from Home
+              </Link>
+              <Link to="/import" className="block py-2 text-sm font-semibold text-primary">
+                Or import a bank statement
+              </Link>
+            </div>
           }
         />
       ) : (
         <div className="space-y-6">
-          <section className="card p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-sm text-muted-foreground">{monthName}</p>
-                <p className="num mt-1 text-[32px] font-semibold leading-tight">
-                  {inr(month.amount)}
-                </p>
-                {delta !== null && (
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {delta === 0
-                      ? "Same as"
-                      : `${Math.abs(delta)}% ${delta > 0 ? "more than" : "less than"}`}{" "}
-                    {running && "this time in "}
-                    {new Date(prev!.from).toLocaleDateString("en-IN", { month: "long" })}
-                  </p>
-                )}
-              </div>
-              <Segmented<Range>
-                value={range}
-                onChange={(v) => {
-                  setRange(v);
-                  setPicked(null);
-                }}
-                options={[
-                  { value: "6", label: "6M" },
-                  { value: "12", label: "1Y" },
-                ]}
-              />
-            </div>
-            <MonthCurve key={range} series={series} selected={idx} onSelect={setPicked} />
+          <section className="pop pop-lav relative z-10 mt-3 p-4">
+            <img
+              src={coinArt}
+              alt=""
+              aria-hidden
+              className="pointer-events-none absolute -right-1 -top-5 h-20 w-20 [transform:perspective(300px)_rotateY(-26deg)_rotate(-10deg)]"
+            />
+            <p className="text-sm">{running ? `${monthName}, so far` : monthName}</p>
+            <p className="num text-[40px] font-bold leading-tight tracking-tight">
+              {inr(month.amount)}
+            </p>
+            {delta !== null && (
+              <p className="mt-1 inline-block rounded-full bg-button px-3 py-1 text-xs font-medium text-primary-foreground">
+                {delta === 0
+                  ? "Same as"
+                  : `${Math.abs(delta)}% ${delta > 0 ? "more than" : "less than"}`}{" "}
+                {running && "this time in "}
+                {new Date(prev!.from).toLocaleDateString("en-IN", { month: "long" })}
+              </p>
+            )}
+            <MonthBars
+              key={range}
+              series={series}
+              selected={idx}
+              budget={budget}
+              onSelect={setPicked}
+            />
           </section>
+
+          <Link to="/import" className="press flex items-center gap-3 rounded-[22px] bg-card p-3.5">
+            <FileUp className="h-5 w-5 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">Import a bank statement</span>
+              <span className="block text-xs text-muted-foreground">
+                Bring in past months to see your pattern
+              </span>
+            </span>
+          </Link>
 
           <section>
             <SectionTitle
@@ -158,9 +218,9 @@ function Stats() {
                     type="button"
                     onClick={exportCsv}
                     aria-label="Download this month as CSV"
-                    className="-mr-1 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    className="press -my-1 flex h-11 items-center gap-1.5 rounded-full bg-secondary px-4 text-xs font-medium"
                   >
-                    <Download className="h-4 w-4" />
+                    <Download className="h-4 w-4" /> Export
                   </button>
                 )
               }
@@ -182,120 +242,76 @@ function Stats() {
 }
 
 /**
- * Monthly spend as one smooth line with a fading fill. Touch or drag along it to pick a month:
- * a dot, a dashed drop line and a bubble show that month's amount.
+ * One bar a month on the colour block. The picked month is solid ink; the month still running
+ * is striped, so a half-finished month never reads as a fall. The dashed line is the budget.
  */
-function MonthCurve({
+function MonthBars({
   series,
   selected,
+  budget,
   onSelect,
 }: {
   series: { label: string; amount: number; from: number }[];
   selected: number;
+  budget: number;
   onSelect: (i: number) => void;
 }) {
-  const W = 300;
-  const H = 150;
-  const PAD = 26; // headroom for the bubble above the highest point
-  const max = Math.max(...series.map((s) => s.amount), 1);
+  const H = 108;
+  const max = Math.max(...series.map((s) => s.amount), budget, 1);
   const n = series.length;
-  // Points sit in the middle of equal columns, so they line up with the month labels.
-  const x = (i: number) => ((i + 0.5) / n) * W;
-  const y = (v: number) => H - 4 - (v / max) * (H - PAD - 4);
-  const pts = series.map((s, i) => [x(i), y(s.amount)] as [number, number]);
-  const line = monotonePath(pts);
-  const area = `${line}L${x(n - 1)},${H}L${x(0)},${H}Z`;
-  const sel = series[selected]!; // caller clamps `selected` to the series
-  const left = `${((selected + 0.5) / n) * 100}%`;
-  const top = `${(y(sel.amount) / H) * 100}%`;
-
-  const pick = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const i = Math.floor(((e.clientX - r.left) / r.width) * n);
-    const next = Math.min(n - 1, Math.max(0, i));
-    if (next !== selected) onSelect(next);
-  };
-
+  const last = n - 1; // the series always ends at the current month
   return (
-    <figure className="mt-6">
-      <div
-        className="relative touch-pan-y select-none"
-        style={{ height: H }}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          pick(e);
-        }}
-        onPointerMove={(e) => {
-          if (e.buttons || e.pointerType === "mouse") pick(e);
-        }}
-      >
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          preserveAspectRatio="none"
-          className="absolute inset-0 h-full w-full overflow-visible"
+    <figure className="mt-3">
+      <p className="num flex items-center justify-end gap-1.5 text-[11px] font-medium">
+        <span className="w-5 border-t-2 border-dashed border-[#101014]/60" aria-hidden />
+        Budget {inr(budget)}
+      </p>
+      <div className="relative">
+        <div
+          className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-[#101014]/45"
+          style={{ bottom: 22 + (budget / max) * H }}
           aria-hidden
-        >
-          <defs>
-            <linearGradient id="curve-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" style={{ stopColor: "var(--chart)", stopOpacity: 0.28 }} />
-              <stop offset="1" style={{ stopColor: "var(--chart)", stopOpacity: 0 }} />
-            </linearGradient>
-          </defs>
-          <path d={area} fill="url(#curve-fill)" className="animate-in fade-in duration-700" />
-          <path
-            d={line}
-            fill="none"
-            style={{ stroke: "var(--chart)" }}
-            strokeWidth="2"
-            strokeLinecap="round"
-            pathLength={1}
-            className="draw-line"
-          />
-        </svg>
-        {/* Dot, drop line and bubble are HTML so they stay round when the SVG stretches. */}
-        <div
-          className="pointer-events-none absolute bottom-0 border-l border-dashed border-input transition-[left,top] duration-200 ease-out"
-          style={{ left, top }}
         />
-        <div
-          className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-[var(--chart)] shadow-[0_0_0_4px_rgb(var(--glow)/0.18)] transition-[left,top] duration-200 ease-out"
-          style={{ left, top }}
-        />
-        <div
-          className={cn(
-            "num pointer-events-none absolute -translate-y-[calc(100%+12px)] whitespace-nowrap rounded-full border border-border bg-secondary px-2.5 py-1 text-xs font-medium shadow-[0_8px_16px_-8px_var(--shadow)] transition-[left,top] duration-200 ease-out",
-            // Keep the bubble inside the card at the two ends.
-            selected === 0
-              ? "-translate-x-3"
-              : selected === n - 1
-                ? "-translate-x-[calc(100%-12px)]"
-                : "-translate-x-1/2",
-          )}
-          style={{ left, top }}
-        >
-          {inr(sel.amount)} <span className="font-normal text-muted-foreground">· {sel.label}</span>
+        <div className={cn("flex items-end pt-1.5", n > 6 ? "gap-1" : "gap-2")}>
+          {series.map((s, i) => (
+            <button
+              key={s.from}
+              type="button"
+              aria-label={`${s.label}${i === last ? " so far" : ""}: ${inr(s.amount)}`}
+              aria-pressed={i === selected}
+              onClick={() => onSelect(i)}
+              className="flex min-w-0 flex-1 flex-col items-center"
+            >
+              <span className="flex w-full items-end" style={{ height: H }}>
+                <span
+                  className={cn(
+                    "bar-rise w-full rounded-[10px]",
+                    i === selected ? "bg-[#101014]" : "bg-white/65",
+                    i === last && i !== selected && "border-2 border-dashed border-[#101014]",
+                  )}
+                  style={{
+                    height: Math.max(8, (s.amount / max) * H),
+                    animationDelay: `${i * 30}ms`,
+                    backgroundImage:
+                      i === last
+                        ? "repeating-linear-gradient(135deg, transparent 0 5px, rgb(255 189 89 / 0.75) 5px 8px)"
+                        : undefined,
+                  }}
+                />
+              </span>
+              <span
+                className={cn(
+                  "mt-1 h-[18px] text-[11px]",
+                  i === selected ? "font-bold" : "font-medium",
+                )}
+              >
+                {n > 6 ? s.label.slice(0, 1) : s.label}
+              </span>
+            </button>
+          ))}
         </div>
       </div>
-      <div className="mt-2 flex">
-        {series.map((s, i) => (
-          <button
-            key={s.from}
-            type="button"
-            aria-label={`${s.label}: ${inr(s.amount)}`}
-            aria-pressed={i === selected}
-            onClick={() => onSelect(i)}
-            className={cn(
-              "flex-1 py-1 text-center text-[11px] transition-colors",
-              i === selected ? "font-medium text-foreground" : "text-muted-foreground",
-            )}
-          >
-            {n > 6 ? s.label.slice(0, 1) : s.label}
-          </button>
-        ))}
-      </div>
-      <figcaption className="sr-only">
-        Monthly spend. Drag along the line or tap a month to see its details.
-      </figcaption>
+      <figcaption className="sr-only">Monthly spend. Tap a month to see its details.</figcaption>
       <table className="sr-only">
         <caption>Monthly spend</caption>
         <tbody>
@@ -313,12 +329,12 @@ function MonthCurve({
 
 type Group = { cat: Category; total: number; lines: SpendLine[] };
 
-/** Bill shares are meals out; expenses are sorted by their name. */
+/** Bill shares are food; expenses are sorted by their name. */
 const categoryOf = (l: SpendLine): CategoryId => (l.kind === "bill" ? "food" : categorize(l.title));
 
 /**
- * Where the month's money went, by category: one stacked bar for the shape, then one row
- * per category. Tapping a row opens its items, so the page never lists every chai.
+ * Where the month's money went: a colour block per category, biggest first. Tapping one opens
+ * its items, so the page never lists every chai.
  */
 function CategoryBreakdown({
   lines,
@@ -344,53 +360,97 @@ function CategoryBreakdown({
 
   return (
     <>
-      <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden>
-        {groups.map((g) => (
-          <span
-            key={g.cat.id}
-            className="meter-fill h-full first:rounded-l-full last:rounded-r-full"
-            style={{ width: `${(g.total / total) * 100}%`, background: g.cat.color }}
-          />
-        ))}
-      </div>
-      <ul className="mt-3 divide-y divide-border">
-        {groups.map((g) => (
-          <li key={g.cat.id}>
-            <button
-              type="button"
-              onClick={() => setOpen(g.cat.id)}
-              className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-[14px] px-2 py-3 text-left active:bg-secondary"
-            >
-              <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ background: g.cat.color }}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{g.cat.label}</span>
-                <span className="block text-sm text-muted-foreground">
-                  {g.lines.length} {g.lines.length === 1 ? "item" : "items"} ·{" "}
-                  {Math.round((g.total / total) * 100)}%
+      <ul className="grid grid-cols-2 gap-2.5">
+        {groups.map((g, i) => {
+          const Icon = ICONS[g.cat.id];
+          const pct = Math.round((g.total / total) * 100);
+          // The biggest category gets the full row.
+          const wide = i === 0;
+          return (
+            <li key={g.cat.id} className={cn(wide && "col-span-2")}>
+              <button
+                type="button"
+                onClick={() => setOpen(g.cat.id)}
+                className="pop press flex h-full w-full flex-col gap-2 p-4 text-left"
+                style={{ "--block": g.cat.color } as React.CSSProperties}
+              >
+                <span className="flex w-full items-center justify-between">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#101014] text-white">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="num text-sm font-semibold">{pct}%</span>
                 </span>
-              </span>
-              <span className="num">{inr(g.total)}</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-            </button>
-          </li>
-        ))}
+                <span>
+                  <span
+                    className={cn(
+                      "num block font-bold leading-tight",
+                      wide ? "text-[28px]" : "text-xl",
+                    )}
+                  >
+                    {inr(g.total)}
+                  </span>
+                  <span className="block text-sm font-medium">
+                    {g.cat.label} · {g.lines.length} {g.lines.length === 1 ? "item" : "items"}
+                  </span>
+                </span>
+                <span className="block h-1.5 w-full rounded-full bg-white/60" aria-hidden>
+                  <span
+                    className="meter-fill block h-full rounded-full bg-[#101014]"
+                    style={{ width: `${pct}%` }}
+                  />
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
       <Sheet
         open={shown !== undefined}
         onClose={() => setOpen(null)}
         title={shown ? `${shown.cat.label} · ${monthName}` : ""}
       >
-        {shown && <ItemList lines={shown.lines} uid={uid} />}
+        {shown && (
+          <>
+            <CategoryHero group={shown} total={total} />
+            <ItemList lines={shown.lines} uid={uid} color={shown.cat.color} />
+          </>
+        )}
       </Sheet>
     </>
   );
 }
 
+/** The category at a glance: its share of the month, the usual spend and the biggest one. */
+function CategoryHero({ group, total }: { group: Group; total: number }) {
+  const Icon = ICONS[group.cat.id];
+  const biggest = group.lines.reduce((a, b) => (b.amount > a.amount ? b : a));
+  const stats = [
+    { label: "of this month", value: `${Math.round((group.total / total) * 100)}%` },
+    { label: "each time", value: inr(Math.round(group.total / group.lines.length)) },
+    { label: "biggest", value: inr(biggest.amount) },
+  ];
+  return (
+    <div className="pop mb-3 p-4" style={{ "--block": group.cat.color } as React.CSSProperties}>
+      <div className="flex items-center gap-3">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#101014] text-white">
+          <Icon className="h-6 w-6" />
+        </span>
+        <p className="num text-[34px] font-bold leading-none">{inr(group.total)}</p>
+      </div>
+      <dl className="mt-4 grid grid-cols-3 gap-2">
+        {stats.map((x) => (
+          <div key={x.label} className="rounded-[16px] bg-white/55 px-2 py-2 text-center">
+            <dd className="num text-base font-bold">{x.value}</dd>
+            <dt className="text-[11px]">{x.label}</dt>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 /** The items inside one category, newest first. Your own expenses can be removed. */
-function ItemList({ lines, uid }: { lines: SpendLine[]; uid: string }) {
+function ItemList({ lines, uid, color }: { lines: SpendLine[]; uid: string; color: string }) {
   const remove = async (id: string) => {
     try {
       await deleteExpense(uid, id);
@@ -402,11 +462,22 @@ function ItemList({ lines, uid }: { lines: SpendLine[]; uid: string }) {
   const day = (t: number) =>
     new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
   return (
-    <ul className="divide-y divide-border border-y border-border">
+    <ul className="space-y-2">
       {[...lines]
         .sort((a, b) => b.createdAt - a.createdAt)
         .map((l) => (
-          <li key={l.id} className="flex items-center gap-3 py-3">
+          <li key={l.id} className="flex items-center gap-3 rounded-[20px] bg-secondary p-2.5">
+            {/* The date as a small calendar leaf in the category colour. */}
+            <span
+              className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-[14px] text-[#101014]"
+              style={{ background: color }}
+              aria-hidden
+            >
+              <b className="num text-base leading-none">{new Date(l.createdAt).getDate()}</b>
+              <span className="text-[10px]">
+                {new Date(l.createdAt).toLocaleDateString("en-IN", { month: "short" })}
+              </span>
+            </span>
             {l.kind === "bill" && l.code ? (
               <Link to="/bill/$code" params={{ code: l.code }} className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{l.title}</span>

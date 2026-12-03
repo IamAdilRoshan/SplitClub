@@ -25,6 +25,12 @@ export type Member = {
   claims?: Record<string, number>;
   /** Added by the host for someone without a phone at the table. */
   offline?: boolean;
+  /** Where to pay them, when they paid at the counter. The host's own is `Bill.upi`. */
+  upi?: string;
+  /** Money they confirm they received: who sent it → rupees. */
+  got?: Record<string, number>;
+  /** Money they say they sent, awaiting "Got it": who to → rupees. */
+  sent?: Record<string, number>;
 };
 
 export type BillStatus = "open" | "locked" | "closed";
@@ -45,8 +51,10 @@ export type Bill = {
   items: Item[];
   members: Record<string, Member>;
   memberIds: string[];
-  /** Who paid the bill, when it wasn't the host (Quick split). Everyone else owes them. */
+  /** The one person who paid the bill, when it wasn't the host. */
   paidBy?: string;
+  /** What each of two or more people paid at the counter, in whole rupees. Replaces `paidBy`. */
+  payments?: Record<string, number>;
 };
 
 export type Profile = {
@@ -55,6 +63,9 @@ export type Profile = {
   monthlyBudget: number;
   /** Unique handle, lowercase a–z 0–9 _, 3–20 chars. Missing until account setup is done. */
   username?: string;
+  /** Month of the last username change (UTC, 202612) and how many were made in it. */
+  handleMonth?: number;
+  handleCount?: number;
   /** My private labels for friends, keyed by FriendBalance.key. Only I see these. */
   nicknames?: Record<string, string>;
   /** Friends I added myself, keyed like FriendBalance.key (account id, or `n_<name>`). */

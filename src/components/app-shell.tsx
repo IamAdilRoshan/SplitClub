@@ -2,71 +2,81 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import {
+  ArrowLeftRight,
   BarChart3,
   Home,
   Mail,
   Plus,
-  ReceiptText,
   ScanLine,
+  ReceiptText,
   Users,
   Wallet,
-  Zap,
 } from "lucide-react";
+import cameraArt from "@/assets/3d/camera.webp";
+import bellArt from "@/assets/3d/bell.webp";
+import receiptArt from "@/assets/3d/receipt.webp";
+import { canScan } from "@/lib/scan";
 import { toast } from "sonner";
 import { authErrorMessage, signInTestUser, useAuth } from "@/context/AuthContext";
 import { useEmulators } from "@/lib/firebase";
 import { Capacitor } from "@capacitor/core";
 import { useEdgeSwipeBack } from "@/hooks/use-edge-swipe";
+import { useData } from "@/context/DataContext";
 import { AccountSetup } from "./account-setup";
 import { BottomFade } from "./bottom-fade";
 import { ExpenseSheet } from "./expense-sheet";
 import { hasSeenWelcome, Welcome } from "./welcome";
 import { Button, Sheet, Spinner } from "./kit";
 
-// Profile lives behind the avatar on Home; the middle slot is the "+" button.
+// Profile lives behind the avatar on Home; the middle slot is the scan button.
 const TABS = [
   { to: "/", label: "Home", icon: Home },
   { to: "/bills", label: "Bills", icon: ReceiptText },
-  { to: "/friends", label: "Friends", icon: Users },
-  { to: "/stats", label: "Stats", icon: BarChart3 },
-] as const;
-
-// The + menu, in this order. Add expense opens a sheet instead of a page.
-const ACTIONS = [
-  {
-    to: "/create",
-    icon: ReceiptText,
-    title: "New bill",
-    hint: "Scan the restaurant QR or type it out",
-  },
-  { to: "/quick", icon: Zap, title: "Quick split", hint: "One amount, split equally with friends" },
-  { to: null, icon: Wallet, title: "Add expense", hint: "Something you paid for yourself" },
-  { to: "/join", icon: ScanLine, title: "Join a table", hint: "Enter a friend's room code" },
+  { to: "/friends", label: "People", icon: Users },
+  { to: "/stats", label: "Money", icon: BarChart3 },
 ] as const;
 
 let lastSlot = 0;
 
-// Same curve for the sliding notch and the rising icon, so they move as one.
+// Same curve for the sliding pill and the tab colours, so they move as one.
 const FLOW = "duration-[450ms] ease-[cubic-bezier(0.65,0,0.35,1)]";
 
-function TabLink({ to, label, icon: Icon, active }: (typeof TABS)[number] & { active: boolean }) {
+function TabLink({
+  to,
+  label,
+  icon: Icon,
+  active,
+  dot,
+}: (typeof TABS)[number] & { active: boolean; dot?: boolean }) {
   return (
     <li>
       <Link
         to={to}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex h-16 flex-col items-center justify-center gap-1 text-[10px] transition-colors",
-          FLOW,
-          active ? "font-medium text-primary" : "text-muted-foreground",
+          "flex min-h-[68px] flex-col items-center justify-center gap-0.5 text-[10px] text-[var(--nav-ink)]",
+          active && "font-semibold",
         )}
       >
-        {/* The active icon rises into the bubble that sits in the notch. */}
-        <Icon
-          className={cn("h-5 w-5 transition-transform", FLOW, active && "-translate-y-[27px]")}
-          strokeWidth={1.75}
-        />
-        {label}
+        {/* The current tab's icon climbs into the bubble above the bar. */}
+        <span
+          className={cn("relative transition-transform", FLOW, active && "-translate-y-[19px]")}
+        >
+          {dot && (
+            <span
+              role="img"
+              aria-label="new friend request"
+              className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#ff7ac8]"
+            />
+          )}
+          <Icon
+            className={cn("h-5 w-5", active && "tab-wiggle")}
+            strokeWidth={active ? 2.25 : 1.75}
+          />
+        </span>
+        <span className={cn("transition-transform", FLOW, active && "translate-y-[7px]")}>
+          {label}
+        </span>
       </Link>
     </li>
   );
@@ -80,6 +90,7 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
   const nav = !back;
   const swipe = useEdgeSwipeBack(back);
   const { configured, loading, isMember, profile } = useAuth();
+  const { incoming } = useData();
   const [plusOpen, setPlusOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
   // Frozen at mount: a following read lets the old page's shell start the slide while the next
@@ -108,8 +119,9 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
   if (!isMember) return <FirstRun />;
   if (profile && !profile.username) return <AccountSetup />;
 
+  // Art may hang off a card, never off the screen.
   return (
-    <div className="min-h-screen" {...swipe.handlers}>
+    <div className="min-h-screen overflow-x-clip" {...swipe.handlers}>
       <main
         className={cn(
           "stagger relative mx-auto w-full max-w-md px-4 pt-[max(0.5rem,env(safe-area-inset-top))]",
@@ -132,7 +144,7 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
           >
             <BottomFade />
             <div
-              className="notch-pos relative w-full max-w-md [container-type:inline-size]"
+              className="notch-pos relative w-full max-w-md rounded-full bg-[var(--nav)] shadow-[0_16px_32px_-12px_var(--shadow)] [container-type:inline-size]"
               style={
                 {
                   "--notch-i": slot < 0 ? 0 : slot,
@@ -140,71 +152,108 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
                 } as React.CSSProperties
               }
             >
-              {/* Frosted glass: see-through, blurred and slightly saturated, like iOS bars. */}
-              <div
-                className={cn("glass absolute inset-0 rounded-[28px]", slot >= 0 && "tabbar-notch")}
-              />
+              {/* A bubble in a notch: the ring in the page colour is the bite out of the bar. */}
               <span
                 aria-hidden
                 className={cn(
-                  "glass absolute -top-[22px] left-[calc(var(--notch-x)-22px)] h-11 w-11 rounded-full transition-opacity",
+                  "absolute -top-[22px] left-[calc(var(--notch-x)-29px)] h-[58px] w-[58px] rounded-full border-[6px] border-background bg-[var(--nav)] transition-opacity",
                   slot < 0 && "opacity-0",
                 )}
               />
-              <ul className="relative grid grid-cols-5 items-center px-4">
+              <ul className="relative grid grid-cols-5 items-center px-2">
                 {TABS.slice(0, 2).map((t, i) => (
                   <TabLink key={t.to} {...t} active={slot === i} />
                 ))}
                 <li className="flex justify-center">
                   <button
                     type="button"
-                    aria-label="Add"
+                    aria-label="Scan or add"
                     onClick={() => setPlusOpen(true)}
-                    className="press flex h-11 w-11 items-center justify-center rounded-full bg-button text-primary-foreground hover:bg-button/90"
+                    className="press flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[#d3f564] text-[#101014]"
                   >
-                    <Plus className="h-5 w-5" strokeWidth={2.25} />
+                    {/* It opens a menu of several things, so a plus, not a scanner. */}
+                    <Plus className="h-6 w-6" strokeWidth={2.5} />
                   </button>
                 </li>
                 {TABS.slice(2).map((t, i) => (
-                  <TabLink key={t.to} {...t} active={slot === i + 3} />
+                  <TabLink
+                    key={t.to}
+                    {...t}
+                    active={slot === i + 3}
+                    dot={t.to === "/friends" && incoming.length > 0}
+                  />
                 ))}
               </ul>
             </div>
           </nav>
 
-          <Sheet open={plusOpen} onClose={() => setPlusOpen(false)} title="Add">
-            <div className="divide-y divide-border">
-              {ACTIONS.map((a) =>
-                a.to ? (
-                  <Link
-                    key={a.title}
-                    to={a.to}
-                    onClick={() => setPlusOpen(false)}
-                    className="flex items-center gap-3 py-3"
-                  >
-                    <ActionIcon icon={a.icon} />
-                    <ActionText title={a.title} hint={a.hint} />
-                  </Link>
-                ) : (
-                  <button
-                    key={a.title}
-                    type="button"
-                    onClick={() => {
-                      setPlusOpen(false);
-                      setExpenseOpen(true);
-                    }}
-                    className="flex w-full items-center gap-3 py-3 text-left"
-                  >
-                    <ActionIcon icon={a.icon} />
-                    <ActionText title={a.title} hint={a.hint} />
-                  </button>
-                ),
-              )}
-            </div>
+          <Sheet open={plusOpen} onClose={() => setPlusOpen(false)} title="What next?">
+            <AddMenu
+              close={() => setPlusOpen(false)}
+              addExpense={() => {
+                setPlusOpen(false);
+                setExpenseOpen(true);
+              }}
+            />
           </Sheet>
           <ExpenseSheet open={expenseOpen} onClose={() => setExpenseOpen(false)} />
         </>
       )}
+    </div>
+  );
+}
+
+/** The middle button: the big jobs as colour blocks near the thumb, the small ones under them. */
+function AddMenu({ close, addExpense }: { close: () => void; addExpense: () => void }) {
+  const tile = "pop press relative flex min-h-[92px] flex-col justify-center px-5 py-4";
+  const small =
+    "press flex flex-col items-center gap-1.5 rounded-[20px] bg-secondary py-3 text-[13px]";
+  const big = (title: string, hint: string, art: string) => (
+    <>
+      <span className="text-lg font-semibold">{title}</span>
+      <span className="pr-20 text-xs text-muted-foreground">{hint}</span>
+      <img
+        src={art}
+        alt=""
+        aria-hidden
+        className="pointer-events-none absolute -top-3 right-1 h-24 w-24"
+      />
+    </>
+  );
+  return (
+    <div className="space-y-2.5">
+      {canScan() && (
+        <>
+          <Link
+            to="/create"
+            search={{ scan: "1" }}
+            onClick={close}
+            className={cn(tile, "pop-lime")}
+          >
+            {big("Scan the bill", "Take a photo", cameraArt)}
+          </Link>
+        </>
+      )}
+      <Link to="/create" search={{ mode: "type" }} onClick={close} className={cn(tile, "pop-blue")}>
+        {big(canScan() ? "Type a bill" : "New bill", "Add the items", receiptArt)}
+      </Link>
+      {/* Paying a shop has its own button beside the profile picture, so Join gets the room. */}
+      <Link to="/join" onClick={close} className={cn(tile, "pop-orange")}>
+        {big("Join a bill", canScan() ? "Scan a code or type it" : "Type the code", bellArt)}
+      </Link>
+      <div className={cn("grid gap-2.5", canScan() ? "grid-cols-3" : "grid-cols-2")}>
+        <Link to="/quick" onClick={close} className={small}>
+          <ArrowLeftRight className="h-5 w-5" /> Quick split
+        </Link>
+        <button type="button" onClick={addExpense} className={small}>
+          <Wallet className="h-5 w-5" /> Expense
+        </button>
+        {canScan() && (
+          <Link to="/pay" onClick={close} className={small}>
+            <ScanLine className="h-5 w-5" /> Pay shop QR
+          </Link>
+        )}
+      </div>
     </div>
   );
 }
@@ -215,28 +264,11 @@ function FirstRun() {
   return welcomed ? <SignIn /> : <Welcome onDone={() => setWelcomed(true)} />;
 }
 
-function ActionIcon({ icon: Icon }: { icon: typeof Wallet }) {
-  return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-      <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
-    </span>
-  );
-}
-
-function ActionText({ title, hint }: { title: string; hint: string }) {
-  return (
-    <span className="min-w-0">
-      <span className="block font-medium">{title}</span>
-      <span className="block text-sm text-muted-foreground">{hint}</span>
-    </span>
-  );
-}
-
 export function Brand() {
   return (
     <div className="flex items-center gap-2">
-      <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-primary text-[15px] font-semibold text-primary-foreground">
-        S
+      <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[#c6a6ff]">
+        <img src="/seal/hi.webp" alt="" className="h-8 w-8 object-contain" />
       </span>
       <span className="text-[17px] font-semibold">SplitClub</span>
     </div>
@@ -279,14 +311,24 @@ export function SignIn({ title = "Split the bill, not the friendship." }: { titl
   };
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-sm flex-col justify-center px-5 py-10">
+    <main className="mx-auto flex min-h-screen w-full max-w-sm flex-col px-4 pb-8 pt-[max(1rem,env(safe-area-inset-top))]">
       <Brand />
-      <h1 className="mt-8 text-[28px] font-semibold leading-tight">{title}</h1>
-      <p className="mt-2 text-muted-foreground">
-        Add the bill, share a code, everyone ticks what they ate and pays you on UPI.
-      </p>
+      <section className="pop pop-lav relative mt-24 px-5 pb-6 pt-24 text-center">
+        <img
+          src="/seal/rich.webp"
+          alt=""
+          className="float pointer-events-none absolute inset-x-0 -top-24 mx-auto h-48 w-auto select-none object-contain"
+        />
+        <h1 className="text-[30px] font-bold leading-tight [text-wrap:balance]">{title}</h1>
+        <p className="mt-2 text-sm">Add a bill, share the code, get paid on UPI.</p>
+        <div className="mt-4 flex justify-center gap-1.5 text-xs font-semibold">
+          <span className="rounded-full bg-[#d3f564] px-3 py-1">Split</span>
+          <span className="rounded-full bg-[#ffbd59] px-3 py-1">Pay</span>
+          <span className="rounded-full bg-[#8fa3ff] px-3 py-1">Settle</span>
+        </div>
+      </section>
 
-      <div className="mt-8 space-y-3">
+      <div className="mt-6 space-y-3">
         {useEmulators && (
           <Button
             block
@@ -343,9 +385,9 @@ export function SignIn({ title = "Split the bill, not the friendship." }: { titl
       </div>
 
       <p className="mt-8 text-center text-sm text-muted-foreground">
-        Joining a friend's table?{" "}
+        Have a bill code?{" "}
         <Link to="/join" className="font-medium text-primary">
-          Enter a room code
+          Enter a bill code
         </Link>
       </p>
     </main>

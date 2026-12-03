@@ -57,7 +57,8 @@ export function useEdgeSwipeBack(fallback: string | undefined) {
       ? {
           transform: `translateX(${dx}px)`,
           opacity: 1 - Math.min(dx / window.innerWidth, 1) * 0.5,
-          transition: start.current && !leaving ? "none" : "transform 180ms ease-out, opacity 180ms",
+          transition:
+            start.current && !leaving ? "none" : "transform 180ms ease-out, opacity 180ms",
         }
       : undefined;
 

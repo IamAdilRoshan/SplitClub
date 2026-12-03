@@ -9,6 +9,7 @@ import {
   Lock,
   Minus,
   MoreHorizontal,
+  Pencil,
   Plus,
   Share2,
   Trash2,
@@ -16,28 +17,34 @@ import {
   UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
+import receiptArt from "@/assets/3d/receipt.webp";
+import { BottomFade } from "./bottom-fade";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import {
   addOfflineMember,
   deleteBill,
   setClaim,
   setPaid,
+  setRestaurant,
   setSaidPaid,
   setStatus,
 } from "@/lib/bills";
 import {
   breakdown,
   claimedPortions,
-  payerOf,
+  claimOf,
   inr,
   portionsLeft,
   upiLink,
+  upiOf,
   type Breakdown,
   type PersonShare,
 } from "@/lib/split";
 import type { Bill, Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Avatar, Button, buttonClass, SectionTitle, Sheet } from "./kit";
+import { SettleUp, WhoPaid } from "./settle-up";
+import { Ticket } from "./ticket";
 
 // The Android app runs on https://localhost, so links it shares point at the hosted website.
 const billUrl = (code: string) =>
@@ -51,30 +58,36 @@ export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
   const b = useMemo(() => breakdown(bill), [bill]);
   const me = b.people.find((p) => p.uid === uid);
   const open = bill.status === "open";
+  // When only the host paid, everyone else gets the pay bar. Otherwise "Settle up" lists payments.
+  const owes = !b.settle && me !== undefined && !me.isPayer;
   // The host can tick items on behalf of people without a phone.
   const [actingFor, setActingFor] = useState(uid);
   const actingName = bill.members[actingFor]?.name ?? "you";
 
   return (
-    <div className={cn("space-y-6", !isHost && "pb-48")}>
+    <div className={cn("space-y-5", owes && "pb-56")}>
       <header className="pt-2">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate text-[22px] font-semibold">{bill.restaurant}</h1>
+            <h1 className="truncate text-[26px] font-bold">{bill.restaurant}</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              {isHost ? "You're hosting" : `Hosted by ${bill.hostName}`} · Room{" "}
+              {isHost ? "Your bill" : `${bill.hostName}'s bill`} · Code{" "}
               <span className="font-mono text-foreground">{bill.code}</span>
             </p>
+            {bill.status !== "open" && (
+              <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                <Lock className="h-3 w-3" /> {bill.status === "locked" ? "No changes" : "Finished"}
+              </span>
+            )}
           </div>
-          {bill.status !== "open" && (
-            <span className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground">
-              <Lock className="h-3 w-3" /> {bill.status === "locked" ? "Locked" : "Closed"}
-            </span>
-          )}
+          {isHost && <RenameBill bill={bill} />}
         </div>
       </header>
 
       {isHost && <HostPanel bill={bill} b={b} />}
+      {!isHost && <BillTotal bill={bill} total={b.grandTotal} />}
+
+      <SettleUp bill={bill} b={b} uid={uid} />
 
       {isHost && open && bill.memberIds.length > 0 && (
         <ClaimingFor bill={bill} value={actingFor} onChange={setActingFor} />
@@ -84,11 +97,11 @@ export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
         <SectionTitle>
           {open
             ? isHost && actingFor !== uid
-              ? `Tick what ${actingName} had`
-              : "Tick what you had"
+              ? `What did ${actingName} have?`
+              : "What did you have?"
             : "Items"}
         </SectionTitle>
-        <div className="card divide-y divide-border overflow-hidden">
+        <div className="space-y-2">
           {bill.items.map((item) => (
             <ItemRow
               key={item.id}
@@ -102,12 +115,14 @@ export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
         </div>
         {!open && !isHost && (
           <p className="mt-2 px-1 text-sm text-muted-foreground">
-            The host has locked the bill, so picks can't change.
+            {bill.hostName} has stopped changes. You can still pay.
           </p>
         )}
       </section>
 
       <Totals bill={bill} b={b} isHost={isHost} />
+
+      {isHost && bill.memberIds.length > 1 && <WhoPaid bill={bill} b={b} uid={uid} />}
 
       <People bill={bill} b={b} isHost={isHost} uid={uid} />
 
@@ -115,17 +130,117 @@ export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
 
       {!isHost && !isMember && (
         <p className="text-center text-sm text-muted-foreground">
-          Want to track what you spend and owe?{" "}
+          Want to see what you spend and owe?{" "}
           <Link to="/" className="font-medium text-primary">
             Create a free account
           </Link>
         </p>
       )}
 
-      {!isHost && me && !me.isPayer && (
-        <PayBar bill={bill} uid={uid} amount={me.total} paid={me.paid} />
+      {owes && (
+        <PayBar bill={bill} uid={uid} amount={me.total} total={b.grandTotal} paid={me.paid} />
       )}
     </div>
+  );
+}
+
+/** Someone at this bill, with my own photo or the avatar they made. */
+function Who({ bill, id, name, size }: { bill: Bill; id: string; name: string; size: number }) {
+  const { user, profile } = useAuth();
+  return (
+    <Avatar
+      name={name}
+      size={size}
+      src={id === user?.uid ? profile?.avatar || undefined : undefined}
+      uid={bill.members[id]?.offline ? undefined : id}
+    />
+  );
+}
+
+/** What everyone is splitting, and who is on the bill. */
+function BillTotal({ bill, total }: { bill: Bill; total: number }) {
+  return (
+    <Ticket
+      name={`bill-${bill.code}`}
+      art={
+        <img
+          src={receiptArt}
+          alt=""
+          aria-hidden
+          className="float pointer-events-none absolute z-10 -right-3 -top-7 h-28 w-28 rotate-12"
+        />
+      }
+      tone="pop-blue"
+      className="relative z-10"
+      stub={
+        <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4">
+          <div className="flex pl-1">
+            {bill.memberIds.slice(0, 6).map((id) => (
+              <span key={id} className="-ml-1 flex rounded-full bg-white ring-2 ring-[#101014]">
+                <Who bill={bill} id={id} name={bill.members[id]?.name ?? "Guest"} size={30} />
+              </span>
+            ))}
+          </div>
+          <p className="text-sm font-medium">
+            {bill.items.length} {bill.items.length === 1 ? "item" : "items"}
+          </p>
+        </div>
+      }
+    >
+      <div className="relative p-4 pb-5">
+        <p className="text-xs">Bill total</p>
+        <p className="num text-[34px] font-bold leading-tight">{inr(total)}</p>
+      </div>
+    </Ticket>
+  );
+}
+
+/** Pencil beside the title: the host fixes a place name the bill photo got wrong. */
+function RenameBill({ bill }: { bill: Bill }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    const value = name.trim().slice(0, 80);
+    if (!value) return void toast.error("Enter the name.");
+    // Not awaited: the title updates from the local cache at once, even with no signal.
+    setRestaurant(bill.code, value).catch((err) => toast.error(authErrorMessage(err)));
+    setOpen(false);
+  };
+
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-label="Change name"
+        onClick={() => {
+          setName(bill.restaurant);
+          setOpen(true);
+        }}
+      >
+        <Pencil className="h-4 w-4" />
+      </Button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Change name">
+        <form onSubmit={save} className="space-y-3">
+          <label className="label" htmlFor="place-name">
+            Place
+          </label>
+          <input
+            id="place-name"
+            autoFocus
+            className="field"
+            maxLength={80}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <Button type="submit" block>
+            Save
+          </Button>
+        </form>
+      </Sheet>
+    </>
   );
 }
 
@@ -153,7 +268,7 @@ function HostPanel({ bill, b }: { bill: Bill; b: Breakdown }) {
   }, [url]);
 
   const share = async () => {
-    const text = `Join my SplitClub table for ${bill.restaurant}: tick what you had and pay your share.`;
+    const text = `${bill.restaurant}: choose what you had and pay your share.`;
     if (navigator.share) {
       try {
         await navigator.share({ title: bill.restaurant, text, url });
@@ -168,56 +283,81 @@ function HostPanel({ bill, b }: { bill: Bill; b: Breakdown }) {
   const pct = b.toCollect > 0 ? Math.round((b.collected / b.toCollect) * 100) : 0;
 
   return (
-    <section className="hero p-4">
-      <div className="flex items-center gap-4">
-        <div className="h-28 w-28 shrink-0 rounded-[14px] bg-white p-1.5">
-          {qr ? (
-            <img src={qr} alt={`QR code to join room ${bill.code}`} className="h-full w-full" />
-          ) : null}
+    <Ticket
+      name={`bill-${bill.code}`}
+      tone="pop-blue"
+      stub={
+        <div className="px-4 pb-3 pt-5">
+          {b.toCollect > 0 ? (
+            <div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Paid back</span>
+                <span className="num">
+                  <span className="font-medium">{inr(b.collected)}</span>
+                  <span className="text-muted-foreground"> of {inr(b.toCollect)}</span>
+                </span>
+              </div>
+              <div
+                className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary"
+                role="meter"
+                aria-valuenow={pct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Paid back"
+              >
+                <div
+                  className="meter-fill h-full rounded-full bg-primary"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm">
+              {bill.items.length} {bill.items.length === 1 ? "item" : "items"} · {inr(b.grandTotal)}
+            </p>
+          )}
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm text-muted-foreground">Friends scan this, or enter</p>
-          <p className="mt-0.5 font-mono text-2xl font-medium tracking-[0.2em]">{bill.code}</p>
-          <div className="mt-3 flex gap-2">
-            <Button size="sm" onClick={share}>
+      }
+    >
+      <div className="p-4 pb-5">
+        {bill.status === "open" ? (
+          <div className="flex items-center gap-4">
+            <div className="h-28 w-28 shrink-0 rounded-[14px] bg-white p-1.5 max-[359px]:h-24 max-[359px]:w-24">
+              {qr ? (
+                <img src={qr} alt={`QR code for bill ${bill.code}`} className="h-full w-full" />
+              ) : null}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm text-muted-foreground">Friends scan this, or type</p>
+              <p className="mt-0.5 font-mono text-2xl font-medium tracking-[0.2em]">{bill.code}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" onClick={share}>
+                  <Share2 className="h-4 w-4" /> Share
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  aria-label="Copy bill code"
+                  onClick={() => void copy(bill.code, "Code copied")}
+                >
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs">Bill total</p>
+              <p className="num text-[34px] font-bold leading-tight">{inr(b.grandTotal)}</p>
+            </div>
+            <Button size="sm" className="h-11" onClick={share}>
               <Share2 className="h-4 w-4" /> Share
             </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              aria-label="Copy room code"
-              onClick={() => void copy(bill.code, "Code copied")}
-            >
-              <Copy className="h-4 w-4" />
-            </Button>
           </div>
-        </div>
+        )}
       </div>
-      {b.toCollect > 0 && (
-        <div className="mt-4 border-t border-border pt-4">
-          <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Collected</span>
-            <span className="num">
-              <span className="font-medium">{inr(b.collected)}</span>
-              <span className="text-muted-foreground"> of {inr(b.toCollect)}</span>
-            </span>
-          </div>
-          <div
-            className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary"
-            role="meter"
-            aria-valuenow={pct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Collected"
-          >
-            <div
-              className="meter-fill h-full rounded-full bg-primary"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-        </div>
-      )}
-    </section>
+    </Ticket>
   );
 }
 
@@ -251,7 +391,7 @@ function ClaimingFor({
 
   return (
     <section>
-      <SectionTitle>Picking for</SectionTitle>
+      <SectionTitle>Choosing for</SectionTitle>
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
         {bill.memberIds.map((id) => {
           const m = bill.members[id];
@@ -263,13 +403,13 @@ function ClaimingFor({
               type="button"
               onClick={() => onChange(id)}
               className={cn(
-                "flex h-9 shrink-0 items-center gap-2 rounded-full border pl-1 pr-3 text-sm transition-colors",
+                "flex h-12 shrink-0 items-center gap-2 rounded-full border pl-2 pr-4 text-sm transition-colors",
                 active
                   ? "border-primary bg-primary-soft font-medium text-primary"
                   : "border-border bg-card",
               )}
             >
-              <Avatar name={m.name} size={26} />
+              <Who bill={bill} id={id} name={m.name} size={26} />
               {id === bill.hostId ? "Me" : m.name}
             </button>
           );
@@ -277,15 +417,15 @@ function ClaimingFor({
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-dashed border-input px-3 text-sm text-muted-foreground"
+          className="flex h-12 shrink-0 items-center gap-1.5 rounded-full border border-dashed border-input px-3 text-sm text-muted-foreground"
         >
           <UserPlus className="h-4 w-4" /> Add person
         </button>
       </div>
       <p className="mt-2 px-1 text-sm text-muted-foreground">
-        Friends with phones pick for themselves. Add anyone without one and pick for them.
+        No phone? Add them and choose for them.
       </p>
-      <Sheet open={adding} onClose={() => setAdding(false)} title="Add someone without a phone">
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Add a person">
         <form onSubmit={add} className="space-y-3">
           <label className="label" htmlFor="offline-name">
             Name
@@ -299,7 +439,7 @@ function ClaimingFor({
             onChange={(e) => setName(e.target.value)}
           />
           <Button type="submit" block loading={busy}>
-            Add to table
+            Add
           </Button>
         </form>
       </Sheet>
@@ -322,13 +462,13 @@ function ItemRow({
   editable: boolean;
 }) {
   const [busy, setBusy] = useState(false);
-  const mine = bill.members[memberId]?.claims?.[item.id] ?? 0;
+  const mine = claimOf(bill, item, memberId);
   const claimed = claimedPortions(bill, item.id);
   const left = portionsLeft(bill, item, memberId);
   const claimers = bill.memberIds
-    .filter((id) => (bill.members[id]?.claims?.[item.id] ?? 0) > 0)
+    .filter((id) => claimOf(bill, item, id) > 0)
     .map((id) => {
-      const n = bill.members[id]?.claims?.[item.id] ?? 0;
+      const n = claimOf(bill, item, id);
       const name = bill.members[id]?.name ?? "Guest";
       return item.portions > 1 && n > 1 ? `${name} ×${n}` : name;
     });
@@ -345,19 +485,29 @@ function ItemRow({
   };
 
   let detail: string;
-  if (item.hostOnly) detail = `${bill.hostName} is paying for this`;
+  if (item.hostOnly) detail = `${bill.hostName} pays for this`;
   else if (item.wholeTable)
-    detail = `Split by the whole table · ${inr(item.price / Math.max(1, bill.memberIds.length))} each`;
+    detail = `Everyone shares · ${inr(item.price / Math.max(1, bill.memberIds.length))} each`;
   else if (item.portions > 1)
     detail = claimers.length
-      ? `${claimed} of ${item.portions} taken · ${claimers.join(", ")}`
-      : `${item.portions} portions, none taken`;
-  else detail = claimers.length ? claimers.join(", ") : "Nobody yet";
+      ? `${item.portions - claimed} left · ${claimers.join(", ")}`
+      : `${item.portions} pieces`;
+  else
+    detail = claimers.length
+      ? `${claimers.join(", ")} · ${inr(item.price / claimers.length)} each`
+      : "Nobody yet";
 
   const claimable = !item.hostOnly && !item.wholeTable;
+  if (claimable && item.portions > 1 && mine > 0)
+    detail = `${who === "I" ? "You" : who} had ${mine} of ${item.portions} · ${item.portions - claimed} left`;
 
   return (
-    <div className="flex items-center gap-3 px-4 py-3.5">
+    <div
+      className={cn(
+        "flex items-center gap-3 px-4 py-3.5 transition-colors",
+        mine > 0 ? "pop pop-lav !rounded-[22px]" : "rounded-[22px] bg-card",
+      )}
+    >
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
           <p className="truncate font-medium">{item.name}</p>
@@ -375,11 +525,11 @@ function ItemRow({
               aria-label={`One less ${item.name}`}
               disabled={!editable || busy || mine === 0}
               onClick={() => update(mine - 1)}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-border disabled:opacity-40"
+              className="press flex h-11 w-11 items-center justify-center rounded-full border border-input disabled:opacity-40"
             >
               <Minus className="h-4 w-4" />
             </button>
-            <span className="num w-5 text-center font-medium" aria-label={`${mine} portions`}>
+            <span className="num w-5 text-center font-medium" aria-label={`${mine} pieces`}>
               {mine}
             </span>
             <button
@@ -387,7 +537,7 @@ function ItemRow({
               aria-label={`One more ${item.name}`}
               disabled={!editable || busy || mine >= left}
               onClick={() => update(mine + 1)}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-border disabled:opacity-40"
+              className="press flex h-11 w-11 items-center justify-center rounded-full border border-input disabled:opacity-40"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -401,10 +551,8 @@ function ItemRow({
             disabled={!editable || busy}
             onClick={() => update(mine > 0 ? 0 : 1)}
             className={cn(
-              "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors disabled:opacity-40",
-              mine > 0
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-input bg-card",
+              "press flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 transition-colors disabled:opacity-40",
+              mine > 0 ? "border-primary bg-primary text-primary-foreground" : "border-input",
             )}
           >
             {mine > 0 && <Check className="h-4 w-4" strokeWidth={2.5} />}
@@ -443,8 +591,8 @@ function Totals({ bill, b, isHost }: { bill: Bill; b: Breakdown; isHost: boolean
       </div>
       {isHost && b.unclaimed > 0 && (
         <p className="mt-3 rounded-[10px] bg-secondary px-3 py-2 text-muted-foreground">
-          {inr(b.unclaimed)} of items aren't picked yet — they count as yours until someone ticks
-          them.
+          {inr(b.unclaimed)} not chosen yet.{" "}
+          {b.settle ? "Payments wait until it is." : "It counts as yours for now."}
         </p>
       )}
     </section>
@@ -475,29 +623,35 @@ function People({
       <SectionTitle
         action={isHost && b.people.length > 1 ? <WhatsAppSummary bill={bill} b={b} /> : undefined}
       >
-        Who pays what
+        Everyone's share
       </SectionTitle>
       <div className="card divide-y divide-border overflow-hidden">
         {b.people.map((p) => (
           <div key={p.uid} className="flex items-center gap-3 px-4 py-3">
-            <Avatar name={p.name} size={34} />
+            <Who bill={bill} id={p.uid} name={p.name} size={44} />
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">
                 {p.name}
                 {p.uid === uid && <span className="font-normal text-muted-foreground"> (you)</span>}
               </p>
               <p className="num text-sm text-muted-foreground">
-                {p.isPayer
-                  ? "Paid the bill"
-                  : p.frozen
-                    ? "Settled at the amount they paid"
-                    : !p.paid && bill.members[p.uid]?.saidPaid
-                      ? `Says they paid ${inr(bill.members[p.uid]!.saidPaid!)}`
-                      : shareParts(p)}
+                {b.settle
+                  ? p.isPayer
+                    ? `Paid ${inr(b.settle.paidIn[p.uid]!)} at the counter`
+                    : shareParts(p)
+                  : p.isPayer
+                    ? "Paid the bill"
+                    : p.frozen
+                      ? "Paid"
+                      : !p.paid && bill.members[p.uid]?.saidPaid
+                        ? `Says they paid ${inr(bill.members[p.uid]!.saidPaid!)}`
+                        : shareParts(p)}
               </p>
             </div>
             <span className="num font-medium">{inr(p.total)}</span>
-            {!p.isPayer &&
+            {b.settle && !b.settle.problem && <Balance net={b.settle.net[p.uid] ?? 0} />}
+            {!b.settle &&
+              !p.isPayer &&
               (p.total === 0 && !p.frozen ? (
                 <span className="shrink-0 text-sm text-muted-foreground">Nothing to pay</span>
               ) : isHost ? (
@@ -506,22 +660,21 @@ function People({
                   onClick={() => toggle(p.uid, !p.paid, p.total)}
                   aria-pressed={p.paid}
                   className={cn(
-                    "h-8 shrink-0 rounded-full border px-3 text-sm transition-colors",
-                    p.paid
-                      ? "border-primary bg-primary-soft font-medium text-primary"
-                      : "border-border text-muted-foreground hover:bg-secondary",
+                    "press flex min-h-12 shrink-0 items-center gap-1 rounded-full border px-3.5 text-sm font-medium transition-colors",
+                    p.paid ? "border-[#d3f564] bg-[#d3f564] text-[#101014]" : "border-input",
                   )}
                 >
-                  {p.paid ? "Paid ✓" : "Mark paid"}
+                  {p.paid && <Check className="h-4 w-4" />}
+                  {p.paid ? "Paid" : "Mark paid"}
                 </button>
               ) : (
                 <span
                   className={cn(
-                    "w-14 shrink-0 text-right text-sm",
-                    p.paid ? "text-primary" : "text-muted-foreground",
+                    "shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-[#101014]",
+                    p.paid ? "bg-[#d3f564]" : "bg-[#ffbd59]",
                   )}
                 >
-                  {p.paid ? "Paid ✓" : "Pending"}
+                  {p.paid ? "Paid" : "Not yet"}
                 </span>
               ))}
           </div>
@@ -529,10 +682,24 @@ function People({
       </div>
       {b.people.length === 1 && (
         <p className="mt-2 px-1 text-sm text-muted-foreground">
-          Nobody has joined yet. Share the code above.
+          No one has joined yet. Share the code.
         </p>
       )}
     </section>
+  );
+}
+
+/** What someone still has to get or give, once several payments are in play. */
+function Balance({ net }: { net: number }) {
+  return (
+    <span
+      className={cn(
+        "num shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-[#101014]",
+        net < 0 ? "bg-[#ffbd59]" : "bg-[#d3f564]",
+      )}
+    >
+      {net < 0 ? `Owes ${inr(-net)}` : net > 0 ? `Gets ${inr(net)}` : "Settled"}
+    </span>
   );
 }
 
@@ -559,13 +726,19 @@ function WhatsAppSummary({ bill, b }: { bill: Bill; b: Breakdown }) {
   const lines = [
     `*${bill.restaurant}* — total ${inr(b.grandTotal)}`,
     "",
-    ...b.people
-      .filter((p) => !p.isPayer)
-      .map((p) => `• ${p.name}: ${inr(p.total)}${p.paid ? " ✓ paid" : ""}`),
-    "",
-    payerOf(bill) === bill.hostId
-      ? `Pay ${bill.hostName} on UPI: ${bill.upi}`
-      : `Pay ${b.people[0]!.name}`,
+    ...(b.settle
+      ? b.settle.transfers.map((t) => {
+          const upi = upiOf(bill, t.to);
+          const to = bill.members[t.to]?.name ?? "Guest";
+          return `• ${bill.members[t.from]?.name ?? "Guest"} pays ${to} ${inr(t.amount)}${upi ? ` (${upi})` : ""}`;
+        })
+      : [
+          ...b.people
+            .filter((p) => !p.isPayer)
+            .map((p) => `• ${p.name}: ${inr(p.total)}${p.paid ? " ✓ paid" : ""}`),
+          "",
+          `Pay ${bill.hostName} on UPI: ${bill.upi}`,
+        ]),
     `Details: ${billUrl(bill.code)}`,
   ];
   return (
@@ -606,39 +779,39 @@ function HostActions({ bill }: { bill: Bill }) {
           variant="secondary"
           block
           loading={busy}
-          onClick={() => run(() => setStatus(bill.code, "locked"), "Picks locked")}
+          onClick={() => run(() => setStatus(bill.code, "locked"), "Changes stopped")}
         >
-          <Lock className="h-4 w-4" /> Lock picks
+          <Lock className="h-4 w-4" /> Stop changes
         </Button>
       ) : (
         <Button
           variant="secondary"
           block
           loading={busy}
-          onClick={() => run(() => setStatus(bill.code, "open"), "Bill reopened")}
+          onClick={() => run(() => setStatus(bill.code, "open"), "Changes allowed")}
         >
-          <Unlock className="h-4 w-4" /> Reopen picks
+          <Unlock className="h-4 w-4" /> Allow changes
         </Button>
       )}
       <Button variant="ghost" block onClick={() => setMenu(true)}>
         <MoreHorizontal className="h-4 w-4" /> More
       </Button>
 
-      <Sheet open={menu} onClose={() => setMenu(false)} title="Bill options">
+      <Sheet open={menu} onClose={() => setMenu(false)} title="More">
         <div className="space-y-2">
           {bill.status !== "closed" && (
             <Button
               variant="secondary"
               block
               loading={busy}
-              onClick={() => run(() => setStatus(bill.code, "closed"), "Bill closed")}
+              onClick={() => run(() => setStatus(bill.code, "closed"), "Bill finished")}
             >
-              <Check className="h-4 w-4" /> Close bill
+              <Check className="h-4 w-4" /> Finish bill
             </Button>
           )}
           <p className="px-1 pb-2 text-sm text-muted-foreground">
-            Closing stops new picks and keeps the bill in your history and stats. You can still mark
-            payments, or reopen it.
+            Finishing stops changes and keeps the bill in your history. You can still mark payments,
+            or allow changes again.
           </p>
           <Button
             variant="danger"
@@ -653,10 +826,9 @@ function HostActions({ bill }: { bill: Bill }) {
         </div>
       </Sheet>
 
-      <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete this bill?">
+      <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete bill?">
         <p className="text-sm text-muted-foreground">
-          {bill.restaurant} will be removed for everyone at the table, including who paid. This
-          can't be undone.
+          {bill.restaurant} will be removed for everyone. This can't be undone.
         </p>
         <div className="mt-5 grid grid-cols-2 gap-2">
           <Button variant="secondary" onClick={() => setConfirmDelete(false)}>
@@ -685,11 +857,13 @@ function PayBar({
   bill,
   uid,
   amount,
+  total,
   paid,
 }: {
   bill: Bill;
   uid: string;
   amount: number;
+  total: number;
   paid: boolean;
 }) {
   const said = Boolean(bill.members[uid]?.saidPaid);
@@ -700,51 +874,90 @@ function PayBar({
       toast.error(authErrorMessage(e));
     }
   };
-  const payer = payerOf(bill);
-  const payerName = bill.members[payer]?.name ?? bill.hostName;
+  const payerName = bill.members[bill.hostId]?.name ?? bill.hostName;
   const host = payerName.split(" ")[0];
-  // Only the host's UPI ID is on the bill; when a friend paid, pay them however you usually do.
-  const upi = payer === bill.hostId ? bill.upi : "";
+  const upi = bill.upi;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_32px_-16px_var(--shadow)] backdrop-blur-md animate-in slide-in-from-bottom-4 fade-in duration-300">
-      <div className="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-xs text-muted-foreground">Your share</p>
-          <p className="num text-lg font-semibold">{inr(amount)}</p>
+    <div className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] animate-in slide-in-from-bottom-4 fade-in duration-300">
+      <BottomFade />
+      <div
+        className={cn(
+          "pop relative mx-auto max-w-md py-1 shadow-[0_16px_32px_-12px_var(--shadow)]",
+          paid ? "pop-lime" : "pop-orange",
+        )}
+      >
+        <div className="flex items-center gap-3 px-4 py-3">
+          <ShareRing part={total > 0 ? amount / total : 0} />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs">Your share</p>
+            <p className="num text-2xl font-bold leading-tight">{inr(amount)}</p>
+          </div>
+          {amount === 0 ? (
+            <span className="text-sm text-muted-foreground">
+              {bill.status === "open" ? "Choose what you had" : "Nothing to pay"}
+            </span>
+          ) : paid ? (
+            <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-primary-soft px-4 font-medium text-primary">
+              <Check className="h-4 w-4" /> Paid
+            </span>
+          ) : !upi ? (
+            <span className="text-sm text-muted-foreground">Pay {host}</span>
+          ) : (
+            <a
+              href={upiLink(upi, amount, `SplitClub ${bill.restaurant}`, payerName)}
+              className={buttonClass("primary")}
+            >
+              Pay on UPI
+            </a>
+          )}
         </div>
-        {amount === 0 ? (
-          <span className="text-sm text-muted-foreground">
-            {bill.status === "open" ? "Tick what you had" : "Nothing to pay"}
-          </span>
-        ) : paid ? (
-          <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-primary-soft px-4 font-medium text-primary">
-            <Check className="h-4 w-4" /> Paid
-          </span>
-        ) : !upi ? (
-          <span className="text-sm text-muted-foreground">Pay {host}</span>
-        ) : (
-          <a
-            href={upiLink(upi, amount, `SplitClub ${bill.restaurant}`, payerName)}
-            className={buttonClass("primary")}
-          >
-            Pay {host} on UPI
-          </a>
+        {!paid && amount > 0 && upi && (
+          <p className="mx-auto max-w-md px-4 pb-2 text-xs text-muted-foreground">
+            Or send {inr(amount)} to <span className="font-mono">{bill.upi}</span>
+          </p>
+        )}
+        {!paid && amount > 0 && (
+          <p className="mx-auto max-w-md px-4 pb-3 text-sm text-muted-foreground">
+            {said ? `${host} will check. ` : "Paid another way? "}
+            <button
+              type="button"
+              onClick={tellHost}
+              className="press ml-1 min-h-11 rounded-full border border-input px-4 font-semibold text-primary"
+            >
+              {said ? "Undo" : "I've paid"}
+            </button>
+          </p>
         )}
       </div>
-      {!paid && amount > 0 && upi && (
-        <p className="mx-auto max-w-md px-4 pb-2 text-xs text-muted-foreground">
-          Not on your phone? Pay {inr(amount)} to <span className="font-mono">{bill.upi}</span>
-        </p>
-      )}
-      {!paid && amount > 0 && (
-        <p className="mx-auto max-w-md px-4 pb-3 text-sm text-muted-foreground">
-          {said ? `Told ${host}. Waiting for them to confirm. ` : "Already paid? "}
-          <button type="button" onClick={tellHost} className="font-medium text-primary">
-            {said ? "Undo" : "I've paid"}
-          </button>
-        </p>
-      )}
     </div>
+  );
+}
+
+/** How much of the bill is mine, as a ring. */
+function ShareRing({ part }: { part: number }) {
+  const pct = Math.min(100, Math.round(part * 100));
+  return (
+    <span className="relative h-14 w-14 shrink-0" aria-hidden>
+      <svg viewBox="0 0 56 56" className="h-full w-full -rotate-90">
+        <circle cx="28" cy="28" r="23" fill="none" strokeWidth="8" className="stroke-white/60" />
+        {pct > 0 && (
+          <circle
+            cx="28"
+            cy="28"
+            r="23"
+            fill="none"
+            strokeWidth="8"
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${pct} 100`}
+            className="stroke-[#101014] transition-[stroke-dasharray] duration-500"
+          />
+        )}
+      </svg>
+      <span className="num absolute inset-0 flex items-center justify-center text-[11px] font-semibold">
+        {pct}%
+      </span>
+    </span>
   );
 }

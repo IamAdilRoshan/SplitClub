@@ -84,14 +84,14 @@ export function AccountSetup() {
 
   return (
     <main className="mx-auto w-full max-w-sm px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))]">
-      <img
-        src="/seal/planning.webp"
-        alt=""
-        width={440}
-        height={298}
-        className="float mx-auto h-auto w-36 select-none"
-        draggable={false}
-      />
+      <div className="pop pop-lav mx-auto flex h-40 w-40 items-center justify-center">
+        <img
+          src="/seal/planning.webp"
+          alt=""
+          className="float w-36 select-none"
+          draggable={false}
+        />
+      </div>
       <h1 className="mt-6 text-center text-[26px] font-semibold leading-tight">
         Set up your account
       </h1>
@@ -174,7 +174,7 @@ export function AccountSetup() {
             value={upi}
             onChange={(e) => setUpi(e.target.value)}
           />
-          <p className="mt-1.5 text-sm text-muted-foreground">Needed when you pay for the table.</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">Needed when you pay a bill.</p>
         </div>
 
         <div>

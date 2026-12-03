@@ -2,7 +2,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
-import { addExpense } from "@/lib/profile";
+import { usualExpenses } from "@/lib/insights";
+import { addExpense, deleteExpense } from "@/lib/profile";
 import { Button, Sheet } from "./kit";
 
 /** Log personal spend that didn't come from a shared bill. */
@@ -12,13 +13,8 @@ export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const { expenses } = useData();
-  // My own last four distinct expenses (the list is newest first), to fill the form from.
-  const recent = expenses
-    .filter(
-      (e, i) =>
-        e.note && expenses.findIndex((x) => x.note.toLowerCase() === e.note.toLowerCase()) === i,
-    )
-    .slice(0, 4);
+  // From my own habits only: see usualExpenses.
+  const usual = usualExpenses(expenses);
 
   const save = async (value: number, label: string) => {
     if (!user) return;
@@ -28,8 +24,19 @@ export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => 
     }
     setSaving(true);
     try {
-      await addExpense(user.uid, Math.round(value * 100) / 100, label.trim().slice(0, 80));
-      toast.success(`Added ₹${value} ${label ? `· ${label}` : ""}`);
+      const id = await addExpense(
+        user.uid,
+        Math.round(value * 100) / 100,
+        label.trim().slice(0, 80),
+      );
+      // One tap can add from "Your usual", so a slip is one tap to take back.
+      toast.success(`Added ₹${value} ${label ? `· ${label}` : ""}`, {
+        action: {
+          label: "Undo",
+          onClick: () =>
+            void deleteExpense(user.uid, id).catch(() => toast.error("Couldn't undo that.")),
+        },
+      });
       setAmount("");
       setNote("");
       onClose();
@@ -42,22 +49,20 @@ export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => 
 
   return (
     <Sheet open={open} onClose={onClose} title="Add an expense">
-      {recent.length > 0 && (
+      {usual.length > 0 && (
         <div className="mb-4">
-          <p className="label">Recent</p>
-          <div className="flex flex-wrap gap-2">
-            {recent.map((e) => (
+          <p className="label">Your usual · tap to add</p>
+          <div className="grid grid-cols-2 gap-2">
+            {usual.map((u) => (
               <button
-                key={e.id}
+                key={u.note}
                 type="button"
                 disabled={saving}
-                onClick={() => {
-                  setAmount(String(e.amount));
-                  setNote(e.note);
-                }}
-                className="h-9 rounded-full border border-border px-3.5 text-sm hover:bg-secondary"
+                onClick={() => void save(u.amount, u.note)}
+                className="pop pop-lime press flex min-h-14 items-center justify-between gap-2 px-4 py-2 text-left disabled:opacity-60"
               >
-                {e.note} · ₹{e.amount}
+                <span className="min-w-0 truncate text-sm font-semibold">{u.note}</span>
+                <span className="num font-bold">₹{u.amount}</span>
               </button>
             ))}
           </div>
@@ -70,33 +75,32 @@ export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => 
           void save(Number(amount), note);
         }}
       >
-        <div className="grid grid-cols-[1fr_2fr] gap-2">
-          <div>
-            <label className="label" htmlFor="exp-amount">
-              Amount (₹)
-            </label>
-            <input
-              id="exp-amount"
-              inputMode="decimal"
-              className="field num"
-              placeholder="0"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
-            />
-          </div>
-          <div>
-            <label className="label" htmlFor="exp-note">
-              What for
-            </label>
-            <input
-              id="exp-note"
-              className="field"
-              placeholder="Groceries"
-              maxLength={80}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
+        <div className="pop pop-lav px-5 pb-4 pt-4">
+          <label className="block text-center text-sm" htmlFor="exp-amount">
+            Amount (₹)
+          </label>
+          <input
+            id="exp-amount"
+            autoFocus
+            inputMode="decimal"
+            className="big-amount"
+            placeholder="0"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="exp-note">
+            What for
+          </label>
+          <input
+            id="exp-note"
+            className="field"
+            placeholder="Groceries"
+            maxLength={80}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
         </div>
         <Button type="submit" block loading={saving}>
           Add expense

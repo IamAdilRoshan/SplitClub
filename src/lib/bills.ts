@@ -12,7 +12,7 @@ import {
   where,
 } from "firebase/firestore";
 import { firebase } from "./firebase";
-import { makeRoomCode, newId, portionsLeft } from "./split";
+import { breakdown, makeRoomCode, newId, payerOf, portionsLeft } from "./split";
 import type { Bill, BillStatus, Item } from "./types";
 
 const billRef = (code: string) => doc(firebase().db, "bills", code.trim().toUpperCase());
@@ -58,7 +58,7 @@ export async function createBill(hostId: string, input: NewBill): Promise<string
     });
     if (created) return code;
   }
-  throw new Error("Couldn't create a room code. Please try again.");
+  throw new Error("Couldn't create a bill code. Please try again.");
 }
 
 export async function billExists(code: string): Promise<boolean> {
@@ -123,7 +123,7 @@ export async function setClaim(
     const item = bill.items.find((i) => i.id === itemId);
     if (!item) throw new Error("That item was removed.");
     if (portions > portionsLeft(bill, item, memberId)) {
-      throw new Error("Someone just claimed the last portion.");
+      throw new Error("Someone just took the last piece.");
     }
     tx.update(ref, {
       [`members.${memberId}.claims.${itemId}`]: portions > 0 ? portions : deleteField(),
@@ -245,8 +245,79 @@ export async function setPaid(
   });
 }
 
+/**
+ * Say who paid at the counter: one person (the whole bill) or several with their amounts.
+ * "Mark paid" ticks meant "paid the previous payer", so they're kept as that person's receipts.
+ */
+export async function setPayers(code: string, paid: Record<string, number>): Promise<void> {
+  const { db } = firebase();
+  const ref = billRef(code);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error("This bill no longer exists.");
+    const bill = snap.data() as Bill;
+    const before = payerOf(bill);
+    const ids = Object.keys(paid);
+    const only = ids.length === 1 ? ids[0]! : null;
+    if (only === before && !bill.payments) return;
+    const update: Record<string, unknown> = {
+      payments: only ? deleteField() : paid,
+      paidBy: only && only !== bill.hostId ? only : deleteField(),
+    };
+    for (const p of breakdown(bill).people) {
+      const m = bill.members[p.uid];
+      if (!m) continue;
+      if (m.saidPaid) update[`members.${p.uid}.saidPaid`] = deleteField();
+      if (!m.paid || p.uid === before) continue;
+      update[`members.${before}.got.${p.uid}`] =
+        (bill.members[before]?.got?.[p.uid] ?? 0) + (m.paidAmount ?? p.total);
+      update[`members.${p.uid}.paid`] = deleteField();
+      update[`members.${p.uid}.paidAmount`] = deleteField();
+    }
+    tx.update(ref, update);
+  });
+}
+
+/** The receiver's "Got it" (or the host's, for them). Checked again, so it can't count twice. */
+export async function confirmReceived(
+  code: string,
+  t: { from: string; to: string; amount: number },
+): Promise<void> {
+  const { db } = firebase();
+  const ref = billRef(code);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error("This bill no longer exists.");
+    const bill = snap.data() as Bill;
+    const still = breakdown(bill).settle?.transfers.some(
+      (x) => x.from === t.from && x.to === t.to && x.amount === t.amount,
+    );
+    if (!still) throw new Error("That payment changed. Check the list again.");
+    tx.update(ref, {
+      [`members.${t.to}.got.${t.from}`]: (bill.members[t.to]?.got?.[t.from] ?? 0) + t.amount,
+    });
+  });
+}
+
+export async function undoReceived(code: string, from: string, to: string): Promise<void> {
+  await updateDoc(billRef(code), { [`members.${to}.got.${from}`]: deleteField() });
+}
+
+/** "I've paid" towards one receiver (null takes it back). */
+export async function setSent(code: string, from: string, to: string, amount: number | null) {
+  await updateDoc(billRef(code), { [`members.${from}.sent.${to}`]: amount ?? deleteField() });
+}
+
+export async function setMemberUpi(code: string, memberId: string, upi: string): Promise<void> {
+  await updateDoc(billRef(code), { [`members.${memberId}.upi`]: upi });
+}
+
 export async function setItems(code: string, items: Item[]): Promise<void> {
   await updateDoc(billRef(code), { items });
+}
+
+export async function setRestaurant(code: string, restaurant: string): Promise<void> {
+  await updateDoc(billRef(code), { restaurant });
 }
 
 /** Add someone without a phone; the host claims for them. */

@@ -3,7 +3,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Check, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { MemberShell } from "@/components/app-shell";
-import { BottomFade } from "@/components/bottom-fade";
+import { ActionBar } from "@/components/action-bar";
+import coinArt from "@/assets/3d/coin.webp";
 import { Avatar, Button, PageHeader, SectionTitle } from "@/components/kit";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
@@ -114,27 +115,34 @@ function QuickSplit() {
     <div className="space-y-6 pb-28">
       <PageHeader title="Quick split" back="/" />
 
-      <section className="card space-y-4 p-4">
-        <div>
-          <label className="label" htmlFor="amount">
-            Amount (₹)
-          </label>
-          <input
-            id="amount"
-            autoFocus
-            // Normal keyboard: the number pad has no "+" on Android.
-            inputMode="text"
-            className="field num h-14 text-2xl"
-            placeholder="80 or 30+50"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value.replace(/[^0-9.+ ]/g, ""))}
-          />
-          {amount.includes("+") && total > 0 && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              = {inr(total, { decimals: total % 1 !== 0 })}
-            </p>
-          )}
-        </div>
+      <section className="pop pop-lav relative !mt-3 px-5 pb-4 pt-5">
+        <img
+          src={coinArt}
+          alt=""
+          aria-hidden
+          className="float pointer-events-none absolute -right-4 -top-8 h-24 w-24"
+        />
+        <label className="block text-center text-sm" htmlFor="amount">
+          How much? (₹)
+        </label>
+        <input
+          id="amount"
+          autoFocus
+          // Normal keyboard: the number pad has no "+" on Android.
+          inputMode="text"
+          className="big-amount"
+          placeholder="0"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value.replace(/[^0-9.+ ]/g, ""))}
+        />
+        <p className="num mt-1 min-h-5 text-center text-sm">
+          {amount.includes("+") && total > 0
+            ? `= ${inr(total, { decimals: total % 1 !== 0 })}`
+            : "Add up with +, like 30+50"}
+        </p>
+      </section>
+
+      <section className="space-y-3">
         <div>
           <label className="label" htmlFor="note">
             What for (optional)
@@ -166,7 +174,7 @@ function QuickSplit() {
 
       <section>
         <SectionTitle>Split with</SectionTitle>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-4 gap-y-3">
           {[
             ...friends.map((f) => ({
               key: f.key,
@@ -183,21 +191,29 @@ function QuickSplit() {
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle(p)}
-                className={cn(
-                  "flex h-9 items-center gap-2 rounded-full border pl-1 pr-3 text-sm transition-colors",
-                  on
-                    ? "border-primary bg-primary-soft font-medium text-primary"
-                    : "border-border bg-card",
-                )}
+                className="press flex min-w-0 flex-col items-center gap-1.5"
               >
-                {on ? (
-                  <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-primary text-primary-foreground">
-                    <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                  </span>
-                ) : (
-                  <Avatar name={p.name} size={26} />
-                )}
-                {p.name}
+                <span
+                  className={cn(
+                    "relative rounded-full p-[3px]",
+                    on ? "bg-[#d3f564]" : "bg-transparent",
+                  )}
+                >
+                  <Avatar name={p.name} uid={p.uid} size={56} />
+                  {on && (
+                    <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-[#d3f564] text-[#101014]">
+                      <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                    </span>
+                  )}
+                </span>
+                <span
+                  className={cn(
+                    "w-full truncate px-1 text-center text-xs",
+                    on ? "font-semibold" : "text-muted-foreground",
+                  )}
+                >
+                  {p.name.split(" ")[0]}
+                </span>
               </button>
             );
           })}
@@ -235,12 +251,7 @@ function QuickSplit() {
                   type="button"
                   aria-pressed={on}
                   onClick={() => setPayerKey(p.key)}
-                  className={cn(
-                    "h-9 rounded-full border px-4 text-sm transition-colors",
-                    on
-                      ? "border-primary bg-primary-soft font-medium text-primary"
-                      : "border-border bg-card",
-                  )}
+                  className="chip !pl-4"
                 >
                   {p.name}
                 </button>
@@ -250,24 +261,21 @@ function QuickSplit() {
         </section>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <BottomFade />
-        <div className="relative mx-auto flex max-w-md items-center gap-3 rounded-full border border-border bg-card/90 py-1.5 pl-5 pr-1.5 shadow-[0_16px_32px_-12px_var(--shadow)] backdrop-blur-md">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs text-muted-foreground">
-              {payer
-                ? `You owe ${payer.name.split(" ")[0]}`
-                : `${people} ${people === 1 ? "person" : "people"} incl. you`}
-            </p>
-            <p className="num text-lg font-semibold">
-              {total > 0 ? `${inr(Math.round(each))}${payer ? "" : " each"}` : "₹0"}
-            </p>
-          </div>
-          <Button onClick={save} loading={saving} disabled={!(total > 0) || picked.length === 0}>
-            Split
-          </Button>
-        </div>
-      </div>
+      <ActionBar
+        label={
+          payer
+            ? `You owe ${payer.name.split(" ")[0]}`
+            : picked.length === 0
+              ? "Pick who to split with"
+              : `Each, between ${people}`
+        }
+        value={total > 0 ? inr(Math.round(each)) : "₹0"}
+        tone={payer ? "pop-orange" : "pop-lime"}
+      >
+        <Button onClick={save} loading={saving} disabled={!(total > 0) || picked.length === 0}>
+          Split
+        </Button>
+      </ActionBar>
     </div>
   );
 }

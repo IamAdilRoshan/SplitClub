@@ -162,6 +162,33 @@ await expect("guest can't slip a claim in with it", false, () =>
     [`members.${guest.uid}.claims.i1`]: 1,
   }),
 );
+await expect("guest adds where to pay them on a locked bill", true, () =>
+  updateDoc(r(guest), { [`members.${guest.uid}.upi`]: "guest@upi" }),
+);
+await expect("guest confirms money received on a locked bill", true, () =>
+  updateDoc(r(guest), { [`members.${guest.uid}.got.${host.uid}`]: 50 }),
+);
+await expect("guest says they sent money", true, () =>
+  updateDoc(r(guest), { [`members.${guest.uid}.sent.${host.uid}`]: 50 }),
+);
+await expect("guest can't confirm for someone else", false, () =>
+  updateDoc(r(guest), { [`members.${host.uid}.got.${guest.uid}`]: 50 }),
+);
+await expect("guest can't set someone else's UPI", false, () =>
+  updateDoc(r(guest), { [`members.${host.uid}.upi`]: "thief@upi" }),
+);
+await expect("guest can't give a giant UPI ID", false, () =>
+  updateDoc(r(guest), { [`members.${guest.uid}.upi`]: "x".repeat(61) }),
+);
+await expect("guest can't say who paid", false, () =>
+  updateDoc(r(guest), { payments: { [guest.uid]: 200 } }),
+);
+await expect("guest can't make themselves the payer", false, () =>
+  updateDoc(r(guest), { paidBy: guest.uid }),
+);
+await expect("host says who paid", true, () =>
+  updateDoc(r(host), { payments: { [host.uid]: 100, [guest.uid]: 100 } }),
+);
 await expect("guest can't claim on a locked bill", false, () =>
   updateDoc(r(guest), { [`members.${guest.uid}.claims.i1`]: 1 }),
 );
@@ -213,11 +240,15 @@ const h1 = `ravi_${run}`,
   h2 = `ravi2_${run}`;
 const a = await member("a"),
   b = await member("b");
-const claim = (p, handle, old) => {
+const claim = (p, handle, old, extra = {}) => {
   const batch = writeBatch(p.db);
   if (old) batch.delete(doc(p.db, "usernames", old));
   batch.set(doc(p.db, "usernames", handle), { uid: p.uid });
-  batch.set(doc(p.db, "users", p.uid), { displayName: "X", username: handle }, { merge: true });
+  batch.set(
+    doc(p.db, "users", p.uid),
+    { displayName: "X", username: handle, ...extra },
+    { merge: true },
+  );
   return batch.commit();
 };
 await expect("member claims a free username", true, () => claim(a, h1));
@@ -238,12 +269,22 @@ await expect("others can't delete your username", false, () =>
 await expect("username lock can carry a display name", true, () => {
   const batch = writeBatch(b.db);
   batch.set(doc(b.db, "usernames", `bee_${run}`), { uid: b.uid, name: "Bee" });
-  batch.set(doc(b.db, "users", b.uid), { displayName: "Bee", username: `bee_${run}` }, { merge: true });
+  batch.set(
+    doc(b.db, "users", b.uid),
+    { displayName: "Bee", username: `bee_${run}` },
+    { merge: true },
+  );
   return batch.commit();
 });
-await expect("anyone signed in can look up a username", true, () => getDoc(doc(a.db, "usernames", `bee_${run}`)));
+await expect("anyone signed in can look up a username", true, () =>
+  getDoc(doc(a.db, "usernames", `bee_${run}`)),
+);
 await expect("profile saves added friends", true, () =>
-  setDoc(doc(a.db, "users", a.uid), { friends: { [b.uid]: { name: "Bee", uid: b.uid } } }, { merge: true }),
+  setDoc(
+    doc(a.db, "users", a.uid),
+    { friends: { [b.uid]: { name: "Bee", uid: b.uid } } },
+    { merge: true },
+  ),
 );
 await expect("friends must be a map", false, () =>
   setDoc(doc(a.db, "users", a.uid), { friends: "x" }, { merge: true }),
@@ -251,8 +292,15 @@ await expect("friends must be a map", false, () =>
 await expect("normal profile edits still work with a username", true, () =>
   setDoc(doc(a.db, "users", a.uid), { upi: "a@upi" }, { merge: true }),
 );
-await expect("member renames (old one released)", true, () => claim(a, h2, h1));
-await expect("released username can be claimed by someone else", true, () => claim(b, h1));
+const nowUtc = new Date();
+const counted = {
+  handleMonth: nowUtc.getUTCFullYear() * 100 + nowUtc.getUTCMonth() + 1,
+  handleCount: 1,
+};
+await expect("member renames (old one released)", true, () => claim(a, h2, h1, counted));
+await expect("released username can be claimed by someone else", true, () =>
+  claim(b, h1, `bee_${run}`, counted),
+);
 
 console.log("Nicknames");
 await expect("user saves a private nickname", true, () =>
@@ -263,6 +311,128 @@ await expect("nicknames must be a map", false, () =>
 );
 await expect("can't set nicknames on someone else's profile", false, () =>
   setDoc(doc(b.db, "users", a.uid), { nicknames: { x: "y" } }, { merge: true }),
+);
+
+console.log("Deleting an account");
+const gone = await member("gone");
+const goneName = `gone_${Date.now() % 1_000_000}`;
+await expect("(setup) a profile with username, expense and avatar", true, async () => {
+  const batch = writeBatch(gone.db);
+  batch.set(doc(gone.db, "usernames", goneName), { uid: gone.uid, name: "Gone" });
+  batch.set(doc(gone.db, "users", gone.uid), { displayName: "Gone", username: goneName });
+  await batch.commit();
+  await addDoc(collection(gone.db, "users", gone.uid, "expenses"), {
+    amount: 1,
+    note: "x",
+    createdAt: 1,
+  });
+  await setDoc(doc(gone.db, "avatars", gone.uid), { look: "top=bun" });
+});
+await expect("can't drop only the username lock", false, () =>
+  deleteDoc(doc(gone.db, "usernames", goneName)),
+);
+await expect("expenses and avatar are removed", true, async () => {
+  const list = await getDocs(collection(gone.db, "users", gone.uid, "expenses"));
+  for (const e of list.docs) await deleteDoc(e.ref);
+  await deleteDoc(doc(gone.db, "avatars", gone.uid));
+});
+await expect("profile and username go together", true, () => {
+  const batch = writeBatch(gone.db);
+  batch.delete(doc(gone.db, "usernames", goneName));
+  batch.delete(doc(gone.db, "users", gone.uid));
+  return batch.commit();
+});
+await expect("nobody else can delete a profile", false, () => deleteDoc(doc(b.db, "users", a.uid)));
+
+console.log("Avatars");
+await expect("someone shares their avatar", true, () =>
+  setDoc(doc(a.db, "avatars", a.uid), { look: "top=bun&skinColor=d08b5b" }),
+);
+await expect("anyone signed in can see it", true, async () => {
+  const s = await getDoc(doc(b.db, "avatars", a.uid));
+  if (!s.exists()) throw new Error("missing");
+});
+await expect("avatars can't be listed", false, () => getDocs(collection(b.db, "avatars")));
+await expect("can't set someone else's avatar", false, () =>
+  setDoc(doc(b.db, "avatars", a.uid), { look: "x" }),
+);
+await expect("can't remove someone else's avatar", false, () =>
+  deleteDoc(doc(b.db, "avatars", a.uid)),
+);
+await expect("only a look can be stored", false, () =>
+  setDoc(doc(a.db, "avatars", a.uid), { look: "x", photo: "data:" }),
+);
+await expect("a look must be short", false, () =>
+  setDoc(doc(a.db, "avatars", a.uid), { look: "x".repeat(601) }),
+);
+await expect("shares a photo with the look", true, () =>
+  setDoc(doc(a.db, "avatars", a.uid), { look: "x", photo: "data:image/jpeg;base64,AAAA" }),
+);
+await expect("a photo can't be a web address", false, () =>
+  setDoc(doc(a.db, "avatars", a.uid), { photo: "https://evil.example/x.jpg" }),
+);
+await expect("a photo must be small", false, () =>
+  setDoc(doc(a.db, "avatars", a.uid), { photo: "data:image/jpeg;base64," + "A".repeat(100001) }),
+);
+await expect("nobody else sets my photo", false, () =>
+  setDoc(doc(b.db, "avatars", a.uid), { photo: "data:image/png;base64,AAAA" }),
+);
+await expect("owner takes it down", true, () => deleteDoc(doc(a.db, "avatars", a.uid)));
+
+console.log("Friend requests");
+const fa = await member("fa"),
+  fb = await member("fb"),
+  fc = await member("fc");
+const ask = (p, id = `${fa.uid}_${fb.uid}`) => doc(p.db, "friendRequests", id);
+const req = { from: fa.uid, to: fb.uid, fromName: "A", createdAt: 1 };
+await expect("can't send a request in someone else's name", false, () => setDoc(ask(fc), req));
+await expect("can't send under another id", false, () => setDoc(ask(fa, "x_y"), req));
+await expect("can't send it already accepted", false, () =>
+  setDoc(ask(fa), { ...req, status: "accepted" }),
+);
+await expect("a huge name on a request is refused", false, () =>
+  setDoc(ask(fa), { ...req, toName: "x".repeat(41) }),
+);
+await expect("sends a request", true, () => setDoc(ask(fa), { ...req, toName: "B" }));
+await expect("sender can't accept for them", false, () =>
+  updateDoc(ask(fa), { status: "accepted", toName: "B" }),
+);
+await expect("outsider can't read it", false, () => getDoc(ask(fc)));
+await expect("receiver lists requests to them", true, () =>
+  getDocs(query(collection(fb.db, "friendRequests"), where("to", "==", fb.uid))),
+);
+await expect("outsider can't list them", false, () =>
+  getDocs(query(collection(fc.db, "friendRequests"), where("to", "==", fb.uid))),
+);
+await expect("receiver can't rewrite who sent it", false, () =>
+  updateDoc(ask(fb), { fromName: "Z" }),
+);
+await expect("receiver accepts", true, () =>
+  updateDoc(ask(fb), { status: "accepted", toName: "B" }),
+);
+await expect("sender clears it", true, () => deleteDoc(ask(fa)));
+
+console.log("Display names");
+const fh = `fa_${Date.now().toString(36)}`;
+await expect("claims a username with a name", true, () => {
+  const batch = writeBatch(fa.db);
+  batch.set(doc(fa.db, "usernames", fh), { uid: fa.uid, name: "A" });
+  batch.set(doc(fa.db, "users", fa.uid), {
+    displayName: "A",
+    upi: "",
+    monthlyBudget: 1,
+    username: fh,
+  });
+  return batch.commit();
+});
+await expect("owner corrects the name", true, () =>
+  updateDoc(doc(fa.db, "usernames", fh), { name: "Anu" }),
+);
+await expect("others can't rename them", false, () =>
+  updateDoc(doc(fb.db, "usernames", fh), { name: "x" }),
+);
+await expect("owner can't hand the username over", false, () =>
+  updateDoc(doc(fa.db, "usernames", fh), { uid: fb.uid }),
 );
 
 console.log(`\n${pass} passed, ${fail} failed`);

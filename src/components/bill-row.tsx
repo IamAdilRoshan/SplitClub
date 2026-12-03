@@ -1,55 +1,68 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check } from "lucide-react";
 import { myBalanceOn, myShare } from "@/lib/insights";
-import { inr, payerOf } from "@/lib/split";
+import { breakdown, inr, payerOf } from "@/lib/split";
 import type { Bill } from "@/lib/types";
-import { Balance } from "./kit";
+import { cn } from "@/lib/utils";
 
 const dateFmt = (t: number) =>
   new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
+/** A bill as a card: the colour tile says which way the money goes before you read a word. */
 export function BillRow({ bill, uid }: { bill: Bill; uid: string }) {
-  const balance = myBalanceOn(bill, uid);
-  const isHost = bill.hostId === uid;
+  const balance = Math.round(myBalanceOn(bill, uid));
   const payer = payerOf(bill);
-  // Quick splits a friend paid for: say who paid, not who made the entry.
+  const first = (id: string) =>
+    id === uid ? "You" : (bill.members[id]?.name ?? bill.hostName).split(" ")[0]!;
+  const payers = bill.payments ? Object.keys(breakdown(bill).settle!.paidIn) : [payer];
   const who =
-    payer !== bill.hostId
-      ? payer === uid
-        ? "You paid"
-        : `${bill.members[payer]?.name ?? "A friend"} paid`
-      : isHost
-        ? "You hosted"
-        : `Hosted by ${bill.hostName}`;
+    payers.length > 2 ? `${payers.length} people paid` : `${payers.map(first).join(" and ")} paid`;
   const people = bill.memberIds.length;
+  const Icon = balance > 0 ? ArrowDownLeft : balance < 0 ? ArrowUpRight : Check;
   return (
     <Link
       to="/bill/$code"
       params={{ code: bill.code }}
-      className="-mx-2 flex items-center gap-3 rounded-[14px] px-2 py-3.5 transition-colors duration-200 hover:bg-secondary/60 active:bg-secondary"
+      viewTransition
+      className="press flex items-center gap-3 rounded-[22px] bg-card p-3"
+      style={{ viewTransitionName: `bill-${bill.code}` }}
     >
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{bill.restaurant}</p>
-        <p className="mt-0.5 truncate text-sm text-muted-foreground">
+      <span
+        className={cn(
+          "flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] text-[#101014]",
+          balance > 0 ? "bg-[#d3f564]" : balance < 0 ? "bg-[#ffbd59]" : "bg-[#8fa3ff]",
+        )}
+        aria-hidden
+      >
+        <Icon className="h-5 w-5" strokeWidth={2.5} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-semibold">{bill.restaurant}</span>
+        <span className="block truncate text-xs text-muted-foreground">
           {dateFmt(bill.createdAt)} · {who} · {people} {people === 1 ? "person" : "people"}
-          {bill.status === "locked" && " · Locked"}
-          {bill.status === "closed" && Math.round(balance) !== 0 && " · Closed, still unpaid"}
-        </p>
-      </div>
-      {Math.round(balance) === 0 ? (
-        // Nothing owed either way: show what this bill cost you instead of "Settled".
-        <span className="num text-[15px] text-muted-foreground">{inr(myShare(bill, uid))}</span>
-      ) : (
-        <Balance amount={balance} className="text-[15px]" />
-      )}
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+        </span>
+      </span>
+      <span className="shrink-0 text-right">
+        <span
+          className={cn(
+            "num block font-bold",
+            balance > 0 && "text-gain",
+            balance < 0 && "text-destructive",
+          )}
+        >
+          {inr(balance === 0 ? myShare(bill, uid) : Math.abs(balance))}
+        </span>
+        <span className="block text-[11px] text-muted-foreground">
+          {balance > 0 ? "to get" : balance < 0 ? "to pay" : "your share"}
+        </span>
+      </span>
     </Link>
   );
 }
 
 export function BillList({ bills, uid }: { bills: Bill[]; uid: string }) {
   return (
-    <div className="divide-y divide-border border-y border-border px-2">
+    <div className="space-y-2">
       {bills.map((b) => (
         <BillRow key={b.code} bill={b} uid={uid} />
       ))}

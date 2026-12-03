@@ -1,10 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Camera, Keyboard, Minus, Plus, Trash2 } from "lucide-react";
+import { Camera, Check, Hand, Keyboard, Plus, Trash2, TriangleAlert, Users } from "lucide-react";
 import { toast } from "sonner";
-import { BottomFade } from "@/components/bottom-fade";
+import { createPortal } from "react-dom";
+import cameraArt from "@/assets/3d/camera.webp";
+import receiptArt from "@/assets/3d/receipt.webp";
+import { ActionBar } from "@/components/action-bar";
 import { MemberShell } from "@/components/app-shell";
-import { Button, PageHeader, SectionTitle } from "@/components/kit";
+import { Button, PageHeader } from "@/components/kit";
+import { tear, Ticket } from "@/components/ticket";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { createBill } from "@/lib/bills";
 import { inr, isUpi, newId } from "@/lib/split";
@@ -20,7 +24,14 @@ export const Route = createFileRoute("/create")({
   // Filled in by Scan & pay: where you paid, and how much.
   validateSearch: (
     s: Record<string, unknown>,
-  ): { place?: string | undefined; paid?: string | undefined; mode?: string | undefined } => ({
+  ): {
+    place?: string | undefined;
+    paid?: string | undefined;
+    mode?: string | undefined;
+    scan?: string | undefined;
+  } => ({
+    // From Home's "Scan the bill": open the camera straight away.
+    scan: text(s["scan"]),
     place: text(s["place"]),
     paid: text(s["paid"]),
     // "type": the form. Kept in the URL so Back returns to the Scan / Type choice.
@@ -34,16 +45,12 @@ export const Route = createFileRoute("/create")({
   ),
 });
 
-type Mode = "shared" | "portions" | "table" | "me";
-
-const modeOf = (i: Item): Mode =>
-  i.hostOnly ? "me" : i.wholeTable ? "table" : i.portions > 1 ? "portions" : "shared";
+/** Shared: whoever taps it splits it. Everyone: all who join pay a part. */
+type Mode = "shared" | "table";
 
 const MODES: { value: Mode; label: string; hint: string }[] = [
-  { value: "shared", label: "Shared", hint: "Split equally by whoever had it" },
-  { value: "portions", label: "Portions", hint: "Fixed pieces, e.g. 4 quarters of a mandi" },
-  { value: "table", label: "Whole table", hint: "Everyone pays an equal part" },
-  { value: "me", label: "Only me", hint: "You pay for it yourself" },
+  { value: "shared", label: "Shared", hint: "Only those who tap it pay" },
+  { value: "table", label: "Everyone", hint: "Everyone who joins pays a part" },
 ];
 
 /**
@@ -83,13 +90,15 @@ function CreateBill() {
   const typing = search.mode === "type" || !canScan() || Boolean(search.place);
   const showForm = () => void navigate({ to: "/create", search: { mode: "type" } });
   const [scanning, setScanning] = useState(false);
+  // The photo being read, shown under the sweeping line.
+  const [photo, setPhoto] = useState<string | null>(null);
   // What the bill photo said, to compare with what's typed in.
   const [read, setRead] = useState<ReadBill | null>(null);
 
   const scanPhoto = async () => {
     setScanning(true);
     try {
-      const r = await scanBill();
+      const r = await scanBill(setPhoto);
       if (!r) return;
       if (r.items.length === 0) {
         toast.error(
@@ -99,8 +108,7 @@ function CreateBill() {
       }
       setRestaurant((v) => v || r.place);
       setItems(
-        // Shared by default: friends tick what they had and it splits between them. Change any
-        // line to portions (e.g. 5 buns) if people had different amounts.
+        // Quantities are ignored: every line is shared by whoever taps it.
         r.items.map((i) => ({ id: newId(), name: i.name, price: i.price, portions: 1 })),
       );
       setGst(r.tax > 0 ? String(r.tax) : "");
@@ -112,8 +120,16 @@ function CreateBill() {
       toast.error(authErrorMessage(e));
     } finally {
       setScanning(false);
+      setPhoto(null);
     }
   };
+  const autoScanned = useRef(false);
+  useEffect(() => {
+    if (!search.scan || !canScan() || autoScanned.current) return;
+    autoScanned.current = true;
+    // Drop ?scan first, so Back doesn't reopen the camera.
+    void navigate({ to: "/create", search: {}, replace: true }).then(scanPhoto);
+  });
   const [hostName, setHostName] = useState("");
   const [upi, setUpi] = useState("");
   const [items, setItems] = useState<Item[]>([]);
@@ -129,22 +145,15 @@ function CreateBill() {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [mode, setMode] = useState<Mode>("shared");
-  // The added item whose split is being changed (tap an item to open it).
-  const [editing, setEditing] = useState<string | null>(null);
-  const setItemSplit = (id: string, m: Mode, n: number) =>
+  /** Flip an added line between Shared and Everyone. */
+  const flip = (id: string) =>
     setItems((prev) =>
       prev.map((i) => {
         if (i.id !== id) return i;
-        const { wholeTable: _w, hostOnly: _h, ...rest } = i;
-        return {
-          ...rest,
-          portions: m === "portions" ? Math.max(2, n) : 1,
-          ...(m === "table" && { wholeTable: true }),
-          ...(m === "me" && { hostOnly: true }),
-        };
+        const { wholeTable, ...rest } = i;
+        return wholeTable ? rest : { ...rest, wholeTable: true };
       }),
     );
-  const [portions, setPortions] = useState(4);
 
   useEffect(() => {
     if (!profile) return;
@@ -204,26 +213,29 @@ function CreateBill() {
     e.preventDefault();
     const value = parseFloat(price);
     if (!name.trim()) {
-      toast.error("Give the item a name.");
+      toast.error("Enter the item name.");
       return;
     }
     if (!(value > 0)) {
-      toast.error("Enter a price above zero.");
+      toast.error("Enter the price.");
       return;
     }
     const item: Item = {
       id: newId(),
       name: name.trim().slice(0, 60),
       price: Math.round(value * 100) / 100,
-      portions: mode === "portions" ? portions : 1,
+      portions: 1,
     };
     if (mode === "table") item.wholeTable = true;
-    if (mode === "me") item.hostOnly = true;
     setItems((prev) => [...prev, item]);
     setName("");
     setPrice("");
     setMode("shared");
   };
+
+  const stub = useRef<HTMLDivElement>(null);
+  const [torn, setTorn] = useState(false);
+  const [help, setHelp] = useState(false);
 
   const launch = async () => {
     if (!user) return;
@@ -232,7 +244,7 @@ function CreateBill() {
       return;
     }
     if (!hostName.trim()) {
-      toast.error("Add your name so friends know who to pay.");
+      toast.error("Enter your name.");
       return;
     }
     if (!isUpi(upi)) {
@@ -263,6 +275,9 @@ function CreateBill() {
           displayName: profile.displayName || hostName.trim(),
         });
       }
+      // The bill is saved: rip off the stub, then show it.
+      await tear(stub.current);
+      setTorn(true);
       void navigate({ to: "/bill/$code", params: { code } });
     } catch (e) {
       toast.error(authErrorMessage(e));
@@ -272,41 +287,56 @@ function CreateBill() {
 
   if (!typing)
     return (
-      <div className="space-y-3">
+      <div>
         <PageHeader title="New bill" back="/" />
-        <button
-          type="button"
-          disabled={scanning}
-          onClick={() => void scanPhoto()}
-          className="card press flex w-full items-center gap-3 p-4 text-left hover:border-input disabled:opacity-60"
+        {photo && <Scanning photo={photo} />}
+        <Ticket
+          art={
+            <img
+              src={cameraArt}
+              alt=""
+              aria-hidden
+              className="float pointer-events-none absolute z-10 -right-2 -top-9 h-36 w-36"
+            />
+          }
+          className="mt-8"
+          tone="pop-blue"
+          stub={
+            <button
+              type="button"
+              onClick={showForm}
+              className="press flex w-full items-center gap-4 p-5 text-left"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#101014] text-white">
+                <Keyboard className="h-5 w-5" />
+              </span>
+              <span>
+                <span className="block text-xl font-bold">Type it</span>
+                <span className="block text-sm">Add the items yourself</span>
+              </span>
+            </button>
+          }
         >
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-            <Camera className="h-5 w-5" />
-          </span>
-          <span className="min-w-0">
-            <span className="block font-medium">
+          <button
+            type="button"
+            disabled={scanning}
+            onClick={() => void scanPhoto()}
+            className="press relative block min-h-64 w-full p-5 text-left disabled:opacity-60"
+          >
+            <img
+              src={receiptArt}
+              alt=""
+              aria-hidden
+              className="mx-auto mt-10 h-28 w-28 -rotate-6"
+            />
+            <span className="mt-3 block text-center text-3xl font-bold">
               {scanning ? "Reading the bill…" : "Scan the bill"}
             </span>
-            <span className="block text-sm text-muted-foreground">
-              Take a photo of the printed bill and the items fill in
+            <span className="mt-1 flex items-center justify-center gap-2 text-sm">
+              <Camera className="h-4 w-4" /> Take a photo. Items fill in.
             </span>
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={showForm}
-          className="card press flex w-full items-center gap-3 p-4 text-left hover:border-input"
-        >
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-            <Keyboard className="h-5 w-5" />
-          </span>
-          <span className="min-w-0">
-            <span className="block font-medium">Type it out</span>
-            <span className="block text-sm text-muted-foreground">
-              Already paid, or paying later? Enter the bill yourself
-            </span>
-          </span>
-        </button>
+          </button>
+        </Ticket>
       </div>
     );
 
@@ -314,12 +344,7 @@ function CreateBill() {
     <div className="pb-20">
       <PageHeader title="New bill" back="/" />
       {read && (
-        <p
-          className={cn(
-            "mb-4 rounded-[12px] px-3 py-2 text-sm",
-            read.verified ? "bg-primary-soft text-primary" : "bg-destructive-soft text-destructive",
-          )}
-        >
+        <Stamp good={read.verified}>
           Read {read.items.length} {read.items.length === 1 ? "item" : "items"} from your photo.{" "}
           {read.verified
             ? "They add up to the bill's own subtotal, so they should be right."
@@ -329,105 +354,199 @@ function CreateBill() {
             ` The bill's total is ${inr(read.total)}, this comes to ${inr(total)}.`}
           {read.discount > 0 &&
             ` The bill has a ${inr(read.discount)} discount, not included here.`}
-        </p>
+        </Stamp>
       )}
       {paid > 0 && (
-        <p
-          className={cn(
-            "mb-4 rounded-[12px] px-3 py-2 text-sm",
-            Math.abs(total - paid) < 1
-              ? "bg-primary-soft text-primary"
-              : "bg-secondary text-muted-foreground",
-          )}
-        >
+        <Stamp good={Math.abs(total - paid) < 1}>
           You paid {inr(paid, { decimals: paid % 1 !== 0 })}.{" "}
           {Math.abs(total - paid) < 1
             ? "The bill adds up."
             : `Add the items and taxes until the total matches (now ${inr(total)}).`}
-        </p>
+        </Stamp>
       )}
 
-      <section className="card space-y-4 p-4">
-        <div>
-          <label className="label" htmlFor="restaurant">
-            Place
-          </label>
+      <Ticket
+        tone="pop-blue"
+        className="mt-3"
+        stubRef={stub}
+        torn={torn}
+        stub={
+          <div className="space-y-2 px-4 pb-4 pt-6">
+            {[
+              { id: "gst", label: "GST", value: gst, set: setGst, amt: gstAmt },
+              { id: "svc", label: "Service", value: service, set: setService, amt: serviceAmt },
+              { id: "tip", label: "Tip", value: tip, set: setTip, amt: tipAmt },
+              {
+                id: "fees",
+                label: "Delivery & fees",
+                value: fees,
+                set: setFees,
+                amt: feesAmt,
+                placeholder: "₹",
+              },
+            ].map((f) => (
+              <div key={f.id} className="flex items-center gap-3">
+                <label className="min-w-0 flex-1 text-sm font-medium" htmlFor={f.id}>
+                  {f.label}
+                  {/* What a "5%" comes to, or which rate a GST amount implies, to check against the bill. */}
+                  <span className="num block text-xs font-normal" aria-live="polite">
+                    {f.id === "gst"
+                      ? gstNote
+                      : f.amt > 0 && `= ${inr(f.amt, { decimals: f.amt % 1 !== 0 })}`}
+                  </span>
+                </label>
+                <input
+                  id={f.id}
+                  className="field num w-32 text-right"
+                  // Phone number pads have no % or + key, so boxes that take them use the
+                  // normal keyboard; the rupee-only box keeps the number pad.
+                  inputMode={f.placeholder ? "decimal" : "text"}
+                  autoComplete="off"
+                  placeholder={f.placeholder ?? "₹ or %"}
+                  value={f.value}
+                  onChange={(e) =>
+                    f.set(e.target.value.replace(f.placeholder ? /[^0-9.]/g : /[^0-9.%+]/g, ""))
+                  }
+                />
+              </div>
+            ))}
+            {offSlab && (
+              <p className="rounded-[14px] bg-[#ffbd59] px-3 py-2 text-sm">
+                That works out to {fmtPct(impliedRate!)} GST. Bills usually use 5%, 12% or 18%, so
+                check the GST amount, or whether some items have a different rate.
+              </p>
+            )}
+            <div className="flex flex-wrap gap-x-4">
+              <button
+                type="button"
+                onClick={() => {
+                  // Turning it off drops the per-item rates, so one GST applies again.
+                  if (perItemGst) setItems((prev) => prev.map(({ taxRate: _r, ...rest }) => rest));
+                  setPerItemGst((v) => !v);
+                }}
+                className="min-h-11 text-left text-sm font-semibold underline underline-offset-4"
+              >
+                {perItemGst ? "Use one GST rate" : "Different GST per item?"}
+              </button>
+              <button
+                type="button"
+                aria-expanded={help}
+                onClick={() => setHelp((v) => !v)}
+                className="min-h-11 text-sm font-semibold underline underline-offset-4"
+              >
+                How GST works
+              </button>
+            </div>
+            {help && (
+              <p className="text-sm">
+                Type the bill&apos;s GST in ₹ (CGST + SGST together, like 41.75+41.75) or as a rate
+                like 5%. Each person pays GST on what they ate; service and tip follow how much they
+                ate. Delivery, packaging and platform fees are split equally.
+              </p>
+            )}
+            {perItemGst && (
+              <p className="text-sm">
+                Type each item's rate from the bill in the list above. Items left empty use the GST
+                box.
+              </p>
+            )}
+            <div className="grid grid-cols-2 gap-3 border-t-2 border-dashed border-[#101014]/35 pt-3">
+              <div>
+                <label className="label" htmlFor="host">
+                  Your name
+                </label>
+                <input
+                  id="host"
+                  className="field"
+                  maxLength={40}
+                  value={hostName}
+                  onChange={(e) => setHostName(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="upi">
+                  Your UPI ID
+                </label>
+                <input
+                  id="upi"
+                  className="field"
+                  placeholder="name@okhdfcbank"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  value={upi}
+                  onChange={(e) => setUpi(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="flex items-end justify-between gap-3 pt-2">
+              <span className="text-sm font-semibold">Total</span>
+              <span className="num text-[40px] font-bold leading-none">{inr(total)}</span>
+            </div>
+          </div>
+        }
+      >
+        <div className="px-4 pb-6 pt-4">
+          <p className="mx-auto w-fit rounded-full bg-[#101014] px-5 py-1 text-xs font-semibold text-white">
+            Receipt
+          </p>
           <input
             id="restaurant"
-            className="field"
-            placeholder="Empire Restaurant"
+            aria-label="Place"
+            className="big-amount mt-2 !text-2xl !leading-10"
+            placeholder="Place name"
             maxLength={80}
             value={restaurant}
             onChange={(e) => setRestaurant(e.target.value)}
           />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="label" htmlFor="host">
-              Your name
-            </label>
-            <input
-              id="host"
-              className="field"
-              maxLength={40}
-              value={hostName}
-              onChange={(e) => setHostName(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className="label" htmlFor="upi">
-              Your UPI ID
-            </label>
-            <input
-              id="upi"
-              className="field"
-              placeholder="name@okhdfcbank"
-              autoCapitalize="none"
-              autoCorrect="off"
-              value={upi}
-              onChange={(e) => setUpi(e.target.value)}
-            />
-          </div>
-        </div>
-      </section>
 
-      <section className="mt-6">
-        <SectionTitle>Items {items.length > 0 && `· ${items.length}`}</SectionTitle>
-        <div className="card overflow-hidden">
-          {items.length > 0 && (
-            <ul className="divide-y divide-border border-b border-border">
+          {items.length === 0 ? (
+            <p className="py-6 text-center text-sm">Items you add print here.</p>
+          ) : (
+            <ul className="mt-3">
               {items.map((item) => (
-                <li key={item.id}>
-                  <div className="flex items-center gap-3 px-4 py-3">
-                    <button
-                      type="button"
-                      aria-expanded={editing === item.id}
-                      onClick={() => setEditing((v) => (v === item.id ? null : item.id))}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <p className="truncate font-medium">{item.name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {item.hostOnly
-                          ? "Only me"
-                          : item.wholeTable
-                            ? "Whole table"
-                            : item.portions > 1
-                              ? `${item.portions} portions`
-                              : "Shared"}
-                        {!perItemGst &&
-                          typeof item.taxRate === "number" &&
-                          ` · ${item.taxRate}% GST`}
-                        <span className="text-primary">
-                          {editing === item.id ? " · Done" : " · Change"}
+                <li key={item.id} className="printed border-b border-[#101014]/15">
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1 py-2">
+                      <p className="flex items-baseline gap-2">
+                        <span className="truncate font-semibold">{item.name}</span>
+                        <span
+                          aria-hidden
+                          className="min-w-4 flex-1 border-b-2 border-dotted border-[#101014]/30"
+                        />
+                        <span className="num font-semibold">
+                          {inr(item.price, { decimals: item.price % 1 !== 0 })}
                         </span>
                       </p>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => flip(item.id)}
+                        aria-label={`${item.name}: ${item.wholeTable ? "everyone pays" : "shared"}. Tap to change`}
+                        className="press flex min-h-11 items-center"
+                      >
+                        <span
+                          className={cn(
+                            "flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold",
+                            item.wholeTable ? "bg-[#101014] text-white" : "bg-white/60",
+                          )}
+                        >
+                          {item.wholeTable ? (
+                            <Users className="h-3.5 w-3.5" />
+                          ) : (
+                            <Hand className="h-3.5 w-3.5" />
+                          )}
+                          {item.wholeTable ? "Everyone" : "Shared"}
+                          {!perItemGst &&
+                            typeof item.taxRate === "number" &&
+                            ` · ${item.taxRate}% GST`}
+                        </span>
+                      </button>
+                    </div>
                     {perItemGst && (
                       <label className="relative shrink-0">
                         <span className="sr-only">GST % for {item.name}</span>
                         <input
                           aria-label={`GST % for ${item.name}`}
-                          className="field num h-9 w-[4.25rem] pl-2.5 pr-6 text-sm"
+                          className="field num w-[4.5rem] pl-2.5 pr-6 text-sm"
                           inputMode="decimal"
                           // Empty means "use the general GST above".
                           placeholder={
@@ -442,41 +561,26 @@ function CreateBill() {
                             setItemRate(item.id, e.target.value.replace(/[^0-9.]/g, ""))
                           }
                         />
-                        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs">
                           %
                         </span>
                       </label>
                     )}
-                    <span className="num">
-                      {inr(item.price, { decimals: item.price % 1 !== 0 })}
-                    </span>
                     <button
                       type="button"
                       aria-label={`Remove ${item.name}`}
                       onClick={() => setItems((prev) => prev.filter((i) => i.id !== item.id))}
-                      className="-mr-2 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-destructive"
+                      className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
-                  {editing === item.id && (
-                    <div className="space-y-3 px-4 pb-4">
-                      <SplitPicker
-                        mode={modeOf(item)}
-                        portions={item.portions > 1 ? item.portions : 4}
-                        onMode={(m) =>
-                          setItemSplit(item.id, m, item.portions > 1 ? item.portions : 4)
-                        }
-                        onPortions={(n) => setItemSplit(item.id, "portions", n)}
-                      />
-                    </div>
-                  )}
                 </li>
               ))}
             </ul>
           )}
 
-          <form onSubmit={addItem} className="space-y-3 p-4">
+          <form onSubmit={addItem} className="mt-4 space-y-3 rounded-[20px] bg-white/35 p-3">
             <div className="grid grid-cols-[2fr_1fr] gap-2">
               <input
                 aria-label="Item name"
@@ -495,129 +599,74 @@ function CreateBill() {
                 onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ""))}
               />
             </div>
-            <SplitPicker
-              mode={mode}
-              portions={portions}
-              onMode={setMode}
-              onPortions={setPortions}
-            />
-            <Button type="submit" variant="secondary" block>
+            <SplitPicker mode={mode} onMode={setMode} />
+            <Button type="submit" block>
               <Plus className="h-4 w-4" /> Add item
             </Button>
           </form>
         </div>
-      </section>
-
-      <section className="mt-6">
-        <SectionTitle>Taxes &amp; extras</SectionTitle>
-        <div className="card grid grid-cols-2 gap-x-3 gap-y-2 p-4">
-          {[
-            { id: "gst", label: "GST", value: gst, set: setGst, amt: gstAmt },
-            { id: "svc", label: "Service", value: service, set: setService, amt: serviceAmt },
-            { id: "tip", label: "Tip", value: tip, set: setTip, amt: tipAmt },
-            {
-              id: "fees",
-              label: "Delivery & fees",
-              value: fees,
-              set: setFees,
-              amt: feesAmt,
-              placeholder: "₹",
-            },
-          ].map((f) => (
-            <div key={f.id}>
-              <label className="label" htmlFor={f.id}>
-                {f.label}
-              </label>
-              <input
-                id={f.id}
-                className="field num"
-                // Phone number pads have no % or + key, so boxes that take them use the
-                // normal keyboard; the rupee-only box keeps the number pad.
-                inputMode={f.placeholder ? "decimal" : "text"}
-                autoComplete="off"
-                placeholder={f.placeholder ?? "₹ or %"}
-                value={f.value}
-                onChange={(e) =>
-                  f.set(e.target.value.replace(f.placeholder ? /[^0-9.]/g : /[^0-9.%+]/g, ""))
-                }
-              />
-              {/* What a "5%" comes to, or which rate a GST amount implies, to check against the bill. */}
-              <p className="num mt-1 min-h-4 text-xs text-muted-foreground" aria-live="polite">
-                {f.id === "gst"
-                  ? gstNote
-                  : f.amt > 0 && `= ${inr(f.amt, { decimals: f.amt % 1 !== 0 })}`}
-              </p>
-            </div>
-          ))}
-          {offSlab && (
-            <p className="col-span-2 rounded-[10px] bg-destructive-soft px-3 py-2 text-sm text-destructive">
-              That works out to {fmtPct(impliedRate!)} GST. Bills usually use 5%, 12% or 18%, so
-              check the GST amount, or whether some items have a different rate.
-            </p>
-          )}
-          <p className="col-span-2 text-sm text-muted-foreground">
-            Type the bill&apos;s GST in ₹ (CGST + SGST together, like 41.75+41.75) or as a rate like
-            5%. Each person pays GST on what they ate; service and tip follow how much they ate.
-            Delivery, packaging and platform fees are split equally.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              // Turning it off drops the per-item rates, so one GST applies again.
-              if (perItemGst) setItems((prev) => prev.map(({ taxRate: _r, ...rest }) => rest));
-              setPerItemGst((v) => !v);
-            }}
-            className="col-span-2 -mb-1 text-left text-sm font-medium text-primary"
-          >
-            {perItemGst
-              ? "Use one GST rate for everything"
-              : "Different GST on some items? Set it per item"}
-          </button>
-          {perItemGst && (
-            <p className="col-span-2 -mt-1 text-sm text-muted-foreground">
-              Type each item's rate from the bill in the list above. Items left empty use the GST
-              box.
-            </p>
-          )}
-        </div>
-      </section>
+      </Ticket>
 
       {/* No tab bar on this screen, so the total bar sits at the bottom. */}
-      <div className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <BottomFade />
-        <div className="relative mx-auto flex max-w-md items-center gap-3 rounded-full border border-border bg-card/90 py-1.5 pl-5 pr-1.5 shadow-[0_16px_32px_-12px_var(--shadow)] backdrop-blur-md">
-          <div className="min-w-0 flex-1">
-            <p className="num truncate text-xs text-muted-foreground">
-              {Math.abs(exact - total) >= 0.01
-                ? `Total · exact ${inr(exact, { decimals: true })}`
-                : "Bill total"}
-            </p>
-            <p className="num text-lg font-semibold">{inr(total)}</p>
-          </div>
-          <Button onClick={launch} loading={saving} disabled={items.length === 0}>
-            Create bill
-          </Button>
-        </div>
-      </div>
+      <ActionBar
+        label={
+          Math.abs(exact - total) >= 0.01
+            ? `Total · exact ${inr(exact, { decimals: true })}`
+            : "Bill total"
+        }
+        value={inr(total)}
+        tone="pop-lime"
+      >
+        <Button onClick={launch} loading={saving} disabled={items.length === 0}>
+          Create bill
+        </Button>
+      </ActionBar>
     </div>
   );
 }
 
-/** How an item is split: chips for the four ways, and the portions count for "Portions". */
-function SplitPicker({
-  mode,
-  portions,
-  onMode,
-  onPortions,
-}: {
-  mode: Mode;
-  portions: number;
-  onMode: (m: Mode) => void;
-  onPortions: (n: number) => void;
-}) {
+/** A note rubber-stamped above the receipt: lime when the numbers agree, orange when not. */
+function Stamp({ good, children }: { good: boolean; children: ReactNode }) {
+  const Icon = good ? Check : TriangleAlert;
+  return (
+    <p className={cn("pop mt-3 flex gap-3 p-3 text-sm", good ? "pop-lime" : "pop-orange")}>
+      <Icon className="mt-0.5 h-5 w-5 shrink-0" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/** The photo just taken, with a line sweeping down it while the text is read. */
+function Scanning({ photo }: { photo: string }) {
+  // On the body, so the page's rise animation can't trap the full-screen layer.
+  return createPortal(
+    <div
+      role="status"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-background p-8 animate-in fade-in duration-200"
+    >
+      <div className="relative">
+        <img src={photo} alt="" className="max-h-[65vh] rounded-[16px] object-contain" />
+        <span className="scan-line absolute inset-x-0 h-0.5 bg-primary shadow-[0_0_24px_6px_var(--primary)] motion-reduce:hidden" />
+        {[
+          "-left-2 -top-2 border-l-2 border-t-2",
+          "-right-2 -top-2 border-r-2 border-t-2",
+          "-bottom-2 -left-2 border-b-2 border-l-2",
+          "-bottom-2 -right-2 border-b-2 border-r-2",
+        ].map((corner) => (
+          <span key={corner} className={cn("absolute h-7 w-7 !border-primary", corner)} />
+        ))}
+      </div>
+      <p className="font-medium">Reading the bill…</p>
+    </div>,
+    document.body,
+  );
+}
+
+/** How the next item is split. */
+function SplitPicker({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
   return (
     <>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-1.5">
         {MODES.map((m) => (
           <button
             key={m.value}
@@ -625,41 +674,15 @@ function SplitPicker({
             aria-pressed={mode === m.value}
             onClick={() => onMode(m.value)}
             className={cn(
-              "h-8 shrink-0 rounded-full border px-3 text-sm transition-colors",
-              mode === m.value
-                ? "border-primary bg-primary-soft font-medium text-primary"
-                : "border-border text-muted-foreground hover:bg-secondary",
+              "press min-h-11 rounded-full border text-sm font-semibold",
+              mode === m.value ? "border-[#101014] bg-[#101014] text-white" : "border-input",
             )}
           >
             {m.label}
           </button>
         ))}
       </div>
-      <p className="text-sm text-muted-foreground">{MODES.find((m) => m.value === mode)?.hint}</p>
-      {mode === "portions" && (
-        <div className="flex items-center justify-between rounded-[10px] bg-secondary px-3 py-2">
-          <span className="text-sm">Number of portions</span>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              aria-label="Fewer portions"
-              onClick={() => onPortions(Math.max(2, portions - 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-card"
-            >
-              <Minus className="h-4 w-4" />
-            </button>
-            <span className="num w-5 text-center font-medium">{portions}</span>
-            <button
-              type="button"
-              aria-label="More portions"
-              onClick={() => onPortions(Math.min(20, portions + 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-card"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
+      <p className="text-center text-xs">{MODES.find((m) => m.value === mode)?.hint}</p>
     </>
   );
 }

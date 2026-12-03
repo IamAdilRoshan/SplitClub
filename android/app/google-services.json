@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "482178321295-2uotrd1q94tr1cj102idehkknh4skse8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.splitclub.app",
+            "certificate_hash": "8aa5acd42ee1f9e523f66bf83c063a5d92e20f2f"
+          }
+        },
+        {
           "client_id": "482178321295-gf5qn2l013ahl7utvf1g9rs7rtcff7rk.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

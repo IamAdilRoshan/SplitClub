@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronLeft, SearchX } from "lucide-react";
 import { toast } from "sonner";
+import receiptArt from "@/assets/3d/receipt.webp";
 import { Brand } from "@/components/app-shell";
 import { BillRoom } from "@/components/bill-room";
 import { Button, buttonClass, Spinner } from "@/components/kit";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { joinBill, watchBill } from "@/lib/bills";
-import { inr } from "@/lib/split";
+import { breakdown, inr } from "@/lib/split";
 import type { Bill } from "@/lib/types";
 
 export const Route = createFileRoute("/bill/$code")({
@@ -16,12 +17,12 @@ export const Route = createFileRoute("/bill/$code")({
       { title: "Your share — SplitClub" },
       {
         name: "description",
-        content: "Tick what you had and pay your share to the host over UPI.",
+        content: "Choose what you had and pay your share on UPI.",
       },
-      { property: "og:title", content: "Join the table on SplitClub" },
+      { property: "og:title", content: "Join the bill on SplitClub" },
       {
         property: "og:description",
-        content: "Tick what you had and pay only your part of the bill.",
+        content: "Pay only for what you had.",
       },
     ],
   }),
@@ -84,11 +85,26 @@ function BillPage() {
 }
 
 function JoinPrompt({ bill }: { bill: Bill }) {
-  const { user, profile } = useAuth();
+  const { user, profile, isMember } = useAuth();
   const [name, setName] = useState(profile?.displayName ?? "");
   const [busy, setBusy] = useState(false);
-  const total =
-    bill.items.reduce((s, i) => s + i.price, 0) + bill.taxAmount + bill.serviceCharge + bill.tip;
+  const [failed, setFailed] = useState(false);
+  const taken = (value: string) =>
+    bill.memberIds.some((id) => bill.members[id]?.name.toLowerCase() === value.toLowerCase());
+  // Someone with an account already has a name: join with it, no form.
+  const own = isMember ? (profile?.displayName ?? "").trim().slice(0, 40) : "";
+  const auto = Boolean(user && own && bill.status === "open" && !taken(own) && !failed);
+  const tried = useRef(false);
+
+  useEffect(() => {
+    if (!auto || tried.current) return;
+    tried.current = true;
+    joinBill(bill.code, user!.uid, own).catch((e: unknown) => {
+      toast.error(authErrorMessage(e));
+      setFailed(true);
+    });
+  }, [auto, bill.code, user, own]);
+  const total = breakdown(bill).grandTotal;
 
   useEffect(() => {
     if (profile?.displayName) setName((n) => n || profile.displayName);
@@ -97,8 +113,8 @@ function JoinPrompt({ bill }: { bill: Bill }) {
   if (bill.status !== "open") {
     return (
       <Message
-        title={`${bill.restaurant} is locked`}
-        body={`${bill.hostName} has locked this bill, so new people can't join. Ask them to reopen it.`}
+        title={`${bill.restaurant} is closed`}
+        body={`New people can't join. Ask ${bill.hostName} to allow changes.`}
       />
     );
   }
@@ -107,10 +123,7 @@ function JoinPrompt({ bill }: { bill: Bill }) {
     e.preventDefault();
     const value = name.trim();
     if (!user || !value) return;
-    const taken = bill.memberIds.some(
-      (id) => bill.members[id]?.name.toLowerCase() === value.toLowerCase(),
-    );
-    if (taken) {
+    if (taken(value)) {
       toast.error(`Someone called ${value} is already here. Add an initial?`);
       return;
     }
@@ -123,14 +136,25 @@ function JoinPrompt({ bill }: { bill: Bill }) {
     }
   };
 
+  if (auto) return <Spinner />;
+
   return (
-    <div className="pt-6">
-      <p className="text-sm text-muted-foreground">{bill.hostName} invited you to split</p>
-      <h1 className="mt-1 text-[26px] font-semibold leading-tight">{bill.restaurant}</h1>
-      <p className="num mt-1 text-muted-foreground">
-        {bill.items.length} items · {inr(Math.round(total))} total · {bill.memberIds.length} at the
-        table
-      </p>
+    <div className="pt-8">
+      <section className="pop pop-blue relative p-5">
+        <img
+          src={receiptArt}
+          alt=""
+          aria-hidden
+          className="float pointer-events-none absolute -right-3 -top-9 h-28 w-28 rotate-12"
+        />
+        <p className="max-w-[70%] text-sm">{bill.hostName} invited you</p>
+        <h1 className="mt-1 max-w-[75%] text-[26px] font-bold leading-tight">{bill.restaurant}</h1>
+        <p className="num mt-3 text-[40px] font-bold leading-none">{inr(total)}</p>
+        <p className="mt-1 text-sm">
+          {bill.items.length} {bill.items.length === 1 ? "item" : "items"} · {bill.memberIds.length}{" "}
+          {bill.memberIds.length === 1 ? "person" : "people"}
+        </p>
+      </section>
       <form onSubmit={join} className="mt-8 space-y-3">
         <label className="label" htmlFor="guest-name">
           Your name
@@ -141,15 +165,14 @@ function JoinPrompt({ bill }: { bill: Bill }) {
           autoComplete="given-name"
           className="field"
           maxLength={40}
-          placeholder="So the host knows who paid"
+          placeholder="So friends know it's you"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
         <Button type="submit" block loading={busy} disabled={!name.trim()}>
-          Join the table
+          Join and choose what you had
         </Button>
       </form>
-      <p className="mt-4 text-center text-sm text-muted-foreground">No app or account needed.</p>
     </div>
   );
 }
