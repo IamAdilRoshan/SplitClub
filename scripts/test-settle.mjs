@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { breakdown, fillAmounts, matchUp } from "../src/lib/split.ts";
+import { breakdown, fillAmounts, isSound, matchUp } from "../src/lib/split.ts";
 import { friendBalances, myBalanceOn } from "../src/lib/insights.ts";
 
 // A bill where each person had one item of their own price.
@@ -26,6 +26,12 @@ function bill(shares, extra = {}, member = {}) {
 }
 const list = (b) => breakdown(b).settle.transfers.map((t) => `${t.from}>${t.to} ${t.amount}`);
 const equal = { A: 300, N: 300, C: 300, D: 300, E: 300 };
+
+// Bills someone damaged are left out rather than crashing the screens.
+assert.ok(isSound(bill(equal)));
+for (const bad of [{ items: 5 }, { items: "boom" }, { items: [null] }, { members: null }])
+  assert.ok(!isSound(bill(equal, bad)), JSON.stringify(bad));
+assert.ok(!isSound(bill(equal, {}, { N: { upi: 5 } })));
 
 // The three examples shown to the user.
 assert.deepEqual(list(bill(equal, { payments: { A: 700, N: 800 } })), [

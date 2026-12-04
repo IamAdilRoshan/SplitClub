@@ -164,6 +164,49 @@ service cloud.firestore {
         return name is string && name.size() > 0 && name.size() <= 40;
       }
 
+      // What any one person's entry may hold when they write it themselves. Rules can't loop over
+      // a map, so claims are checked against the list of piece counts a bill can have.
+      function validEntry(m, memberIds) {
+        return m.keys().hasOnly(['name', 'joinedAt', 'claims', 'paid', 'paidAmount', 'saidPaid',
+                                 'offline', 'upi', 'got', 'sent'])
+          && validName(m.name)
+          && m.joinedAt is number
+          && m.get('claims', {}) is map
+          && m.get('claims', {}).size() <= 100
+          && m.get('claims', {}).values().hasOnly(
+               [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
+          && m.get('upi', '') is string
+          && m.get('upi', '').size() <= 60
+          && m.get('saidPaid', 0) is number
+          && m.get('got', {}) is map
+          && m.get('got', {}).keys().hasOnly(memberIds)
+          && m.get('sent', {}) is map
+          && m.get('sent', {}).keys().hasOnly(memberIds);
+      }
+
+      function billFields() {
+        return ['code', 'restaurant', 'upi', 'hostId', 'hostName', 'createdAt', 'status',
+                'taxAmount', 'serviceCharge', 'tip', 'equalFees', 'items', 'members', 'memberIds',
+                'paidBy', 'payments'];
+      }
+
+      // The shape every screen relies on. Another person's list shows this bill too.
+      function validBill(b) {
+        return b.restaurant is string && b.restaurant.size() <= 200
+          && b.get('upi', '') is string && b.get('upi', '').size() <= 100
+          && validName(b.hostName)
+          && b.items is list && b.items.size() <= 100
+          && b.members is map && b.members.size() <= 100
+          && b.memberIds is list && b.memberIds.size() <= 100
+          && b.memberIds.toSet().size() == b.memberIds.size()
+          && b.get('taxAmount', 0) is number
+          && b.get('serviceCharge', 0) is number
+          && b.get('tip', 0) is number
+          && b.get('equalFees', 0) is number
+          && b.get('paidBy', '') is string
+          && b.get('payments', {}) is map;
+      }
+
       // A guest joining or editing only their own entry.
       function guestUpdate() {
         let uid = request.auth.uid;
@@ -176,7 +219,13 @@ service cloud.firestore {
           && after.memberIds.toSet().difference(before.memberIds.toSet()).hasOnly([uid])
           && before.memberIds.toSet().difference(after.memberIds.toSet()).size() == 0
           && uid in after.memberIds
-          && validName(after.members[uid].name)
+          // No repeats: a name listed twice would be charged or counted twice.
+          && after.memberIds.size() <= 100
+          && after.memberIds.size() == before.memberIds.size() + (uid in before.memberIds ? 0 : 1)
+          && after.memberIds.toSet().size() == after.memberIds.size()
+          && validEntry(after.members[uid], after.memberIds)
+          && after.members[uid].diff(before.members.get(uid, {})).affectedKeys()
+               .hasOnly(['name', 'joinedAt', 'claims'])
           && after.members[uid].get('paid', false) == wasPaid
           && after.members[uid].get('paidAmount', null) == before.members.get(uid, {}).get('paidAmount', null)
           && after.members[uid].get('offline', false) == false;
@@ -193,11 +242,7 @@ service cloud.firestore {
           && after.members.diff(before.members).affectedKeys().hasOnly([uid])
           && after.members[uid].diff(before.members[uid]).affectedKeys()
                .hasOnly(['saidPaid', 'sent', 'got', 'upi'])
-          && after.members[uid].get('saidPaid', 0) is number
-          && after.members[uid].get('sent', {}) is map
-          && after.members[uid].get('got', {}) is map
-          && after.members[uid].get('upi', '') is string
-          && after.members[uid].get('upi', '').size() <= 60;
+          && validEntry(after.members[uid], before.memberIds);
       }
 
       allow get: if signedIn();
@@ -209,17 +254,19 @@ service cloud.firestore {
         && request.resource.data.hostId == request.auth.uid
         && request.resource.data.memberIds == [request.auth.uid]
         && request.resource.data.status == 'open'
-        && validName(request.resource.data.hostName)
-        && request.resource.data.restaurant is string
+        && request.resource.data.keys().hasOnly(billFields())
+        && validBill(request.resource.data)
         && request.resource.data.restaurant.size() <= 80
-        && request.resource.data.items is list
-        && request.resource.data.items.size() <= 100;
+        && request.resource.data.members.keys().hasOnly([request.auth.uid])
+        && validEntry(request.resource.data.members[request.auth.uid], [request.auth.uid]);
 
       allow update: if (isHost()
           && request.resource.data.hostId == resource.data.hostId
           && request.resource.data.code == resource.data.code
           && request.resource.data.createdAt == resource.data.createdAt
-          && request.resource.data.status in ['open', 'locked', 'closed'])
+          && request.resource.data.status in ['open', 'locked', 'closed']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(billFields())
+          && validBill(request.resource.data))
         || (signedIn() && (guestUpdate() || ownMoneyUpdate()));
 
       allow delete: if isHost();

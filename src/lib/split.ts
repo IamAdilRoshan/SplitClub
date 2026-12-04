@@ -10,7 +10,7 @@ const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const CODE_DIGITS = "23456789";
 
 export function makeRoomCode(): string {
-  const pick = (s: string) => s.charAt(Math.floor(Math.random() * s.length));
+  const pick = (s: string) => s.charAt(crypto.getRandomValues(new Uint32Array(1))[0]! % s.length);
   return (
     pick(CODE_LETTERS) +
     pick(CODE_LETTERS) +
@@ -327,6 +327,25 @@ export function breakdown(bill: Bill): Breakdown {
     toCollect: others.reduce((s, p) => s + p.total, 0),
     collected: others.filter((p) => p.paid).reduce((s, p) => s + p.total, 0),
   };
+}
+
+/**
+ * False for a bill that would break a screen. Anyone can put you on a bill, and the database
+ * rules can't look inside each item or person, so a damaged one is left out instead.
+ */
+export function isSound(bill: Bill): boolean {
+  try {
+    return (
+      typeof bill.restaurant === "string" &&
+      bill.items.every((i) => typeof i.name === "string") &&
+      Object.values(bill.members).every(
+        (m) => typeof m.name === "string" && ["string", "undefined"].includes(typeof m.upi),
+      ) &&
+      Number.isFinite(breakdown(bill).grandTotal)
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function shareOf(bill: Bill, uid: string): PersonShare | undefined {

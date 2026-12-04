@@ -105,6 +105,43 @@ await expect("guest claims 2 quarters", true, () =>
 await expect("guest removes a claim", true, () =>
   updateDoc(r(guest), { [`members.${guest.uid}.claims.i1`]: deleteField() }),
 );
+const mine = (data) => updateDoc(r(guest), data);
+await expect("guest can't claim a negative piece", false, () =>
+  mine({ [`members.${guest.uid}.claims.i1`]: -0.9 }),
+);
+await expect("guest can't claim half a piece", false, () =>
+  mine({ [`members.${guest.uid}.claims.i1`]: 0.5 }),
+);
+await expect("guest can't stuff junk into their entry", false, () =>
+  mine({ [`members.${guest.uid}.junk`]: "x".repeat(900000) }),
+);
+await expect("guest can't give a giant UPI ID while open", false, () =>
+  mine({ [`members.${guest.uid}.upi`]: "x".repeat(900000) }),
+);
+await expect("guest can't store a number as UPI ID", false, () =>
+  mine({ [`members.${guest.uid}.upi`]: 5 }),
+);
+await expect("guest can't name strangers in money received", false, () =>
+  mine({ [`members.${guest.uid}.got.nobody`]: 5 }),
+);
+await expect("guest can't list someone twice", false, () =>
+  mine({ memberIds: [host.uid, guest.uid, host.uid] }),
+);
+await expect("host can't turn items into text", false, () => updateDoc(r(host), { items: "boom" }));
+await expect("host can't turn members into a number", false, () =>
+  updateDoc(r(host), { members: 5 }),
+);
+await expect("host can't add unknown bill fields", false, () => updateDoc(r(host), { blob: "x" }));
+await expect("can't create a bill with extra fields", false, () =>
+  setDoc(doc(host.db, "bills", "XTR234"), { ...bill, code: "XTR234", blob: "x" }),
+);
+await expect("can't create a bill with other people already on it", false, () =>
+  setDoc(doc(host.db, "bills", "XTR235"), {
+    ...bill,
+    code: "XTR235",
+    members: { ...bill.members, [stranger.uid]: { name: "S", joinedAt: 1 } },
+  }),
+);
 await expect("guest can't mark themselves paid", false, () =>
   updateDoc(r(guest), { [`members.${guest.uid}.paid`]: true }),
 );

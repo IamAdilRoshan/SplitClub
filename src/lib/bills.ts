@@ -12,7 +12,7 @@ import {
   where,
 } from "firebase/firestore";
 import { firebase } from "./firebase";
-import { breakdown, makeRoomCode, newId, payerOf, portionsLeft } from "./split";
+import { breakdown, isSound, makeRoomCode, newId, payerOf, portionsLeft } from "./split";
 import type { Bill, BillStatus, Item } from "./types";
 
 const billRef = (code: string) => doc(firebase().db, "bills", code.trim().toUpperCase());
@@ -73,7 +73,7 @@ export function watchBill(
 ): () => void {
   return onSnapshot(
     billRef(code),
-    (snap) => cb(snap.exists() ? (snap.data() as Bill) : null),
+    (snap) => cb(snap.exists() && isSound(snap.data() as Bill) ? (snap.data() as Bill) : null),
     onError,
   );
 }
@@ -87,7 +87,13 @@ export function watchMyBills(
   const q = query(collection(firebase().db, "bills"), where("memberIds", "array-contains", uid));
   return onSnapshot(
     q,
-    (snap) => cb(snap.docs.map((d) => d.data() as Bill).sort((a, b) => b.createdAt - a.createdAt)),
+    (snap) =>
+      cb(
+        snap.docs
+          .map((d) => d.data() as Bill)
+          .filter(isSound)
+          .sort((a, b) => b.createdAt - a.createdAt),
+      ),
     onError,
   );
 }
