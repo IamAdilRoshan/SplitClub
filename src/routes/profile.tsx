@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Download,
   FileUp,
+  Fingerprint,
   Hash,
   IndianRupee,
   Info,
@@ -33,6 +34,7 @@ import { deleteAccount } from "@/lib/account";
 import { avatarSrc, codeOf } from "@/lib/avatar";
 import { publishFace, useSharedFace } from "@/lib/faces";
 import { inviteFriends } from "@/lib/invite";
+import { lockOn, saveLock, ScreenLock } from "@/lib/lock";
 import {
   claimUsername,
   DEFAULT_BUDGET,
@@ -121,6 +123,8 @@ function ProfilePage() {
         </div>
       </Group>
 
+      {Capacitor.isNativePlatform() && <LockSetting />}
+
       <Group title="App">
         <Row
           icon={Send}
@@ -176,6 +180,50 @@ function ProfilePage() {
         <HowItWorks />
       </Sheet>
     </div>
+  );
+}
+
+/** Android app only. Changing it either way asks for the phone's lock first. */
+function LockSetting() {
+  const [on, setOn] = useState(lockOn);
+  const busy = useRef(false);
+
+  const change = async (value: "off" | "on") => {
+    const want = value === "on";
+    if (want === on || busy.current) return;
+    busy.current = true;
+    try {
+      if ((await ScreenLock.secure()).secure) await ScreenLock.unlock();
+      else if (want) return void toast.error("Set a screen lock in your phone's settings first.");
+      saveLock(want);
+      setOn(want);
+    } catch {
+      toast.error("App lock not changed.");
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  return (
+    <Group title="Security">
+      <div className="flex min-h-14 flex-wrap items-center justify-end gap-3 px-3 py-2">
+        <Tile icon={Fingerprint} tone="#8fa3ff" />
+        <span className="flex-1 font-medium">
+          App lock
+          <span className="block text-xs font-normal text-muted-foreground">
+            Fingerprint or phone passcode
+          </span>
+        </span>
+        <Segmented
+          value={on ? "on" : "off"}
+          onChange={(v) => void change(v)}
+          options={[
+            { value: "off", label: "Off" },
+            { value: "on", label: "On" },
+          ]}
+        />
+      </div>
+    </Group>
   );
 }
 

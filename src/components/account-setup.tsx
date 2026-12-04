@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
+import { useDraft, useSavedDraft } from "@/hooks/use-draft";
+import { saveDraft } from "@/lib/draft";
 import {
   claimUsername,
   DEFAULT_BUDGET,
@@ -18,10 +20,19 @@ type Status = "idle" | "checking" | "free" | "taken" | "invalid" | "error";
 /** One-time setup after the first sign-in: name, unique @username, UPI, budget. */
 export function AccountSetup() {
   const { user, profile, signOut } = useAuth();
-  const [name, setName] = useState(profile?.displayName ?? "");
-  const [handle, setHandle] = useState(() => suggestHandle(profile?.displayName ?? ""));
-  const [upi, setUpi] = useState(profile?.upi ?? "");
-  const [budget, setBudget] = useState(String(profile?.monthlyBudget || DEFAULT_BUDGET));
+  const draftKey = `setup:${user?.uid}`;
+  const saved = useSavedDraft<{ name: string; handle: string; upi: string; budget: string }>(
+    draftKey,
+  );
+  const [name, setName] = useState(saved?.name ?? profile?.displayName ?? "");
+  const [handle, setHandle] = useState(
+    () => saved?.handle ?? suggestHandle(profile?.displayName ?? ""),
+  );
+  const [upi, setUpi] = useState(saved?.upi ?? profile?.upi ?? "");
+  const [budget, setBudget] = useState(
+    saved?.budget ?? String(profile?.monthlyBudget || DEFAULT_BUDGET),
+  );
+  useDraft(draftKey, { name, handle, upi, budget });
   const [check, setCheck] = useState<Status>("idle");
   const [saving, setSaving] = useState(false);
   const [checkError, setCheckError] = useState("");
@@ -63,6 +74,7 @@ export function AccountSetup() {
         upi: upi.trim(),
         monthlyBudget: Math.round(cap),
       });
+      saveDraft(draftKey, null);
       // The profile listener picks up the username and the shell lets you in.
     } catch (err) {
       toast.error(authErrorMessage(err));

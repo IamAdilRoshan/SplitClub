@@ -59,6 +59,10 @@ export function readReceipt(response: string): { status: PayStatus; txnId: strin
   return { status, txnId: fields.get("txnid") ?? fields.get("txnref") ?? "" };
 }
 
+/** A payment started and not yet sorted out, kept so it's asked about rather than repeated. */
+export type PendingPay = { raw: string; amount: string; step: "confirm" | "paid" };
+export const payKey = (uid: string | undefined) => `pay:${uid}`;
+
 export type UpiApp = { id: string; name: string };
 
 const Upi = registerPlugin<{

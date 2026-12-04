@@ -9,6 +9,9 @@ import { Avatar, Button, PageHeader, SectionTitle } from "@/components/kit";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { createQuickSplit } from "@/lib/bills";
+import { useDraft, useSavedDraft } from "@/hooks/use-draft";
+import { saveDraft } from "@/lib/draft";
+import { payKey } from "@/lib/upi";
 import { friendBalances } from "@/lib/insights";
 import { inr, isUpi } from "@/lib/split";
 import { cn } from "@/lib/utils";
@@ -44,20 +47,41 @@ function sumAmount(raw: string): number {
 
 type Pick = { key: string; name: string; uid?: string | undefined };
 
+type QuickDraft = {
+  from: string;
+  amount: string;
+  note: string;
+  upi: string;
+  picked: Pick[];
+  payerKey: string | null;
+};
+
 /** One amount, split equally between you and the friends you pick. You or one of them paid. */
 function QuickSplit() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
   const { bills } = useData();
   const search = Route.useSearch();
-  const [amount, setAmount] = useState(search.amount ?? "");
-  const [note, setNote] = useState(search.note ?? "");
-  const [upi, setUpi] = useState("");
-  const [picked, setPicked] = useState<Pick[]>([]);
+  const draftKey = `quick:${user?.uid}`;
+  const kept = useSavedDraft<QuickDraft>(draftKey);
+  // A fresh hand-over from Scan & pay wins over an older draft.
+  const handed = search.amount ? `${search.amount}|${search.note}` : "";
+  const saved = !handed || kept?.from === handed ? kept : undefined;
+  const from = handed || saved?.from || "";
+  const [amount, setAmount] = useState(saved?.amount ?? search.amount ?? "");
+  const [note, setNote] = useState(saved?.note ?? search.note ?? "");
+  const [upi, setUpi] = useState(saved?.upi ?? "");
+  const [picked, setPicked] = useState<Pick[]>(saved?.picked ?? []);
   const [newName, setNewName] = useState("");
   const [saving, setSaving] = useState(false);
   // Key of the friend who paid; null means you did.
-  const [payerKey, setPayerKey] = useState<string | null>(null);
+  const [payerKey, setPayerKey] = useState<string | null>(saved?.payerKey ?? null);
+  useDraft<QuickDraft>(
+    draftKey,
+    picked.length || (!handed && (amount || note))
+      ? { from, amount, note, upi, picked, payerKey }
+      : null,
+  );
 
   useEffect(() => setUpi((v) => v || profile?.upi || ""), [profile]);
 
@@ -99,6 +123,8 @@ function QuickSplit() {
         friends: picked.map(({ uid, name }) => ({ uid, name })),
         paidBy: payer ? picked.indexOf(payer) : undefined,
       });
+      saveDraft(draftKey, null);
+      if (from) saveDraft(payKey(user.uid), null); // the payment is accounted for
       toast.success(
         payer
           ? `You owe ${payer.name} ${inr(Math.round(each))}`

@@ -17,7 +17,14 @@ import bellArt from "@/assets/3d/bell.webp";
 import receiptArt from "@/assets/3d/receipt.webp";
 import { canScan } from "@/lib/scan";
 import { toast } from "sonner";
-import { authErrorMessage, signInTestUser, useAuth } from "@/context/AuthContext";
+import {
+  authErrorMessage,
+  forgetPendingEmail,
+  pendingEmail,
+  signInTestUser,
+  useAuth,
+} from "@/context/AuthContext";
+import { useDraft, useSavedDraft } from "@/hooks/use-draft";
 import { useEmulators } from "@/lib/firebase";
 import { Capacitor } from "@capacitor/core";
 import { useEdgeSwipeBack } from "@/hooks/use-edge-swipe";
@@ -277,9 +284,11 @@ export function Brand() {
 
 export function SignIn({ title = "Split the bill, not the friendship." }: { title?: string }) {
   const { signInWithGoogle, sendEmailLink } = useAuth();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(useSavedDraft<string>("signin") ?? "");
+  useDraft("signin", email || null);
   const [busy, setBusy] = useState<"google" | "email" | null>(null);
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  // Still "check your inbox" after they've been to their mail app and back.
+  const [sentTo, setSentTo] = useState(pendingEmail);
 
   const google = async () => {
     setBusy("google");
@@ -345,7 +354,15 @@ export function SignIn({ title = "Split the bill, not the friendship." }: { titl
               We sent a sign-in link to <span className="text-foreground">{sentTo}</span>. Open it
               on this device.
             </p>
-            <Button variant="ghost" size="sm" className="mt-3" onClick={() => setSentTo(null)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mt-3"
+              onClick={() => {
+                forgetPendingEmail();
+                setSentTo(null);
+              }}
+            >
               Use a different email
             </Button>
           </div>

@@ -133,6 +133,7 @@ import { THEME_BOOT, useTheme } from "@/lib/theme";
 import { useAndroidBack } from "@/hooks/use-android-back";
 import { useAppLinks } from "@/hooks/use-app-links";
 import { useUpdateNotice } from "@/hooks/use-update-notice";
+import { AppLock } from "@/components/app-lock";
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
@@ -149,6 +150,7 @@ function RootComponent() {
           <Outlet />
         </DataProvider>
         <Toaster position="top-center" theme={theme} />
+        <AppLock />
       </AuthProvider>
     </QueryClientProvider>
   );

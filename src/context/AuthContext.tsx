@@ -29,6 +29,8 @@ import { Capacitor } from "@capacitor/core";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { firebase, isFirebaseConfigured, useEmulators } from "@/lib/firebase";
 import { deletingAccount } from "@/lib/account";
+import { clearDrafts, saveDraft } from "@/lib/draft";
+import { saveLock } from "@/lib/lock";
 import { codeOf } from "@/lib/avatar";
 import { publishFace } from "@/lib/faces";
 import { DEFAULT_BUDGET, saveProfile, syncHandleName, watchProfile } from "@/lib/profile";
@@ -88,6 +90,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return onAuthStateChanged(auth, (u) => {
       setUser(u);
+      if (u && !u.isAnonymous) {
+        window.localStorage.removeItem(EMAIL_KEY);
+        saveDraft("signin", null);
+      }
       if (!u) setProfile(null);
       setLoading(false);
     });
@@ -188,6 +194,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Also forget the native Google account, so the next sign-in can pick a different one.
     if (Capacitor.isNativePlatform()) await FirebaseAuthentication.signOut().catch(() => {});
     await fbSignOut(firebase().auth);
+    clearDrafts();
+    saveLock(false);
   }, []);
 
   const value = useMemo<AuthState>(
@@ -208,6 +216,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
+
+/** The address a sign-in link is waiting in, if any. */
+export const pendingEmail = () =>
+  typeof window === "undefined" ? null : window.localStorage.getItem(EMAIL_KEY);
+
+export const forgetPendingEmail = () => window.localStorage.removeItem(EMAIL_KEY);
 
 export function useAuth(): AuthState {
   const ctx = useContext(AuthContext);

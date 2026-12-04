@@ -9,6 +9,8 @@ import { Avatar, Button, PageHeader } from "@/components/kit";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { createLoan } from "@/lib/bills";
+import { loadDraft, saveDraft } from "@/lib/draft";
+import { payKey, type PendingPay } from "@/lib/upi";
 import { friendBalances } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 import { addExpense } from "@/lib/profile";
@@ -45,14 +47,21 @@ function ScanPay() {
   const router = useRouter();
   const { user } = useAuth();
   const [apps, setApps] = useState<UpiApp[] | null>(null);
+  // A payment left unfinished: a call, or Android closing us while the UPI app was open.
+  const [pending] = useState(() => loadDraft<PendingPay>(payKey(user?.uid)));
   // Why we're suggesting paying inside the UPI app, if a payment was just refused.
   const [blocked, setBlocked] = useState(false);
-  const [step, setStep] = useState<Step>("scan");
-  const [target, setTarget] = useState<UpiTarget | null>(null);
-  const [amount, setAmount] = useState("");
+  const [step, setStep] = useState<Step>(pending?.value.step ?? "scan");
+  const [target, setTarget] = useState<UpiTarget | null>(() =>
+    pending ? parseUpiQr(pending.value.raw) : null,
+  );
+  const [amount, setAmount] = useState(pending?.value.amount ?? "");
   const [busy, setBusy] = useState(false);
   const total = target?.am ?? Math.round((parseFloat(amount) || 0) * 100) / 100;
   const shop = target?.pn ?? "";
+  const remember = (at: PendingPay["step"]) =>
+    target && saveDraft<PendingPay>(payKey(user?.uid), { raw: target.raw, amount, step: at });
+  const forget = () => saveDraft(payKey(user?.uid), null);
 
   // There is no page of our own before the camera, so leaving it goes where they came from.
   const leave = () => {
@@ -85,7 +94,7 @@ function ScanPay() {
   };
 
   // Straight into the camera: this page is only ever opened to scan.
-  const started = useRef(false);
+  const started = useRef(Boolean(pending));
   useEffect(() => {
     if (started.current) return;
     started.current = true;
@@ -100,10 +109,12 @@ function ScanPay() {
     if (!target) return;
     // Handy if they pay by UPI ID rather than scanning the QR again.
     await navigator.clipboard?.writeText(target.pa).catch(() => {});
+    remember("confirm"); // before leaving: we may not be here when they come back
     try {
       await openUpiApp(app.id);
       setStep("confirm");
     } catch (e) {
+      forget();
       toast.error(authErrorMessage(e));
     }
   };
@@ -111,14 +122,18 @@ function ScanPay() {
   const pay = async () => {
     if (!target || !(total > 0)) return void toast.error("Enter the amount to pay.");
     setBusy(true);
+    remember("confirm");
     try {
       // A person's QR goes out exactly as scanned (amount typed in the UPI app): the closest
       // thing to scanning it there, which UPI apps are less likely to refuse.
       const { status } = await payUpi(
         isPersonal(target) ? target.raw : payLink(target, total, "SplitClub"),
       );
-      if (status === "success") setStep("paid");
-      else if (status === "failure") {
+      if (status === "success") {
+        remember("paid");
+        setStep("paid");
+      } else if (status === "failure") {
+        forget();
         // Usually the UPI app refusing a payment started by another app. Offer the way round.
         setBlocked(true);
         setStep("inapp");
@@ -126,6 +141,7 @@ function ScanPay() {
       // No clear answer from the UPI app: ask instead of guessing.
       else setStep("confirm");
     } catch (e) {
+      forget();
       toast.error(authErrorMessage(e));
     } finally {
       setBusy(false);
@@ -135,11 +151,14 @@ function ScanPay() {
   const justMine = async () => {
     if (!user) return;
     setBusy(true);
+    // Forgotten first: the expense is queued on the phone, so asking again would add it twice.
+    forget();
     try {
       await addExpense(user.uid, total, shop.slice(0, 80));
       toast.success(`Added ${inr(total)} · ${shop}`);
       void navigate({ to: "/" });
     } catch (e) {
+      remember("paid");
       toast.error(authErrorMessage(e));
       setBusy(false);
     }
@@ -206,7 +225,12 @@ function ScanPay() {
           )}
           <button
             type="button"
-            onClick={() => setStep("scan")}
+            onClick={() => {
+              forget();
+              started.current = false; // the effect above opens the camera again
+              setTarget(null);
+              setStep("scan");
+            }}
             className="w-full text-center text-sm text-muted-foreground"
           >
             Scan a different QR
@@ -245,7 +269,10 @@ function ScanPay() {
           )}
           <button
             type="button"
-            onClick={() => setStep("confirm")}
+            onClick={() => {
+              remember("confirm");
+              setStep("confirm");
+            }}
             className="w-full text-center text-sm text-muted-foreground"
           >
             I've already paid
@@ -253,7 +280,7 @@ function ScanPay() {
         </section>
       )}
 
-      {step === "lend" && <Lend amount={total} payee={shop} />}
+      {step === "lend" && <Lend amount={total} payee={shop} onSaved={forget} />}
 
       {step === "confirm" && (
         <section className="card space-y-4 p-5 text-center">
@@ -261,13 +288,28 @@ function ScanPay() {
             Did {inr(total, { decimals: total % 1 !== 0 })} to {shop} go through?
           </p>
           <p className="text-sm text-muted-foreground">
-            Your UPI app didn't say. Check it, then tell us.
+            {pending &&
+              `Started ${new Date(pending.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}. `}
+            Check your UPI app or bank before paying again. If it shows pending, wait.
           </p>
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" onClick={() => setStep("amount")}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                forget();
+                setStep("amount");
+              }}
+            >
               No
             </Button>
-            <Button onClick={() => setStep("paid")}>Yes, paid</Button>
+            <Button
+              onClick={() => {
+                remember("paid");
+                setStep("paid");
+              }}
+            >
+              Yes, paid
+            </Button>
           </div>
         </section>
       )}
@@ -294,6 +336,7 @@ function ScanPay() {
               title="Split equally"
               tone="pop-lav"
               hint="Chai, snacks: everyone pays the same"
+              // Still remembered until that screen saves it.
               onClick={() =>
                 void navigate({ to: "/quick", search: { amount: String(total), note: shop } })
               }
@@ -303,6 +346,7 @@ function ScanPay() {
               title="Split by items"
               tone="pop-blue"
               hint="Each person pays for what they had"
+              // Still remembered until that screen saves it.
               onClick={() =>
                 void navigate({ to: "/create", search: { place: shop, paid: String(total) } })
               }
@@ -329,7 +373,7 @@ function ScanPay() {
 }
 
 /** Pick who you lent the money to; they then owe all of it. */
-function Lend({ amount, payee }: { amount: number; payee: string }) {
+function Lend({ amount, payee, onSaved }: { amount: number; payee: string; onSaved: () => void }) {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
   const { bills } = useData();
@@ -356,6 +400,7 @@ function Lend({ amount, payee }: { amount: number; payee: string }) {
           ? { uid: picked.key.startsWith("n_") ? undefined : picked.key, name: picked.realName }
           : { name: name.slice(0, 40) },
       });
+      onSaved();
       toast.success(`${name} owes you ${inr(amount)}`);
       void navigate({ to: "/friends" });
     } catch (e) {

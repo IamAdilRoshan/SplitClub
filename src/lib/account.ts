@@ -20,7 +20,9 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
+import { clearDrafts } from "./draft";
 import { firebase } from "./firebase";
+import { saveLock } from "./lock";
 
 /** True while an account is being removed, so nothing recreates the profile behind us. */
 export let deletingAccount = false;
@@ -95,5 +97,7 @@ export async function deleteAccount(): Promise<void> {
   await terminate(db)
     .then(() => clearIndexedDbPersistence(db))
     .catch(() => {});
+  clearDrafts();
+  saveLock(false);
   window.location.replace("/");
 }

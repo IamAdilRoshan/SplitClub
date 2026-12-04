@@ -14,6 +14,9 @@ import { ExpenseSheet } from "@/components/expense-sheet";
 import { Avatar, EmptyState, SectionTitle } from "@/components/kit";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
+import { useToday } from "@/hooks/use-draft";
+import { loadDraft } from "@/lib/draft";
+import { parseUpiQr, payKey, type PendingPay } from "@/lib/upi";
 import {
   daysLeftInMonth,
   friendBalances,
@@ -51,7 +54,9 @@ function Home() {
   const { user, profile } = useAuth();
   const { bills, expenses, ready } = useData();
   const [expenseOpen, setExpenseOpen] = useState(false);
+  useToday(); // redraws the date, the week and days left after time away
   if (!user) return null;
+  const unfinished = loadDraft<PendingPay>(payKey(user.uid))?.value;
 
   const name = profile?.displayName || "there";
   const budget = profile?.monthlyBudget || DEFAULT_BUDGET;
@@ -88,6 +93,14 @@ function Home() {
     <div className="space-y-4">
       <Tour />
       <Reminders />
+      {unfinished && (
+        <Link to="/pay" className="pop pop-orange press mt-3 block p-4 text-sm font-semibold">
+          Finish your payment to {parseUpiQr(unfinished.raw)?.pn ?? "the shop"}
+          <span className="block font-normal">
+            {unfinished.step === "paid" ? "Say what it was." : "Check it before paying again."}
+          </span>
+        </Link>
+      )}
       <header className="flex items-center gap-2 pt-3">
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-xl font-semibold leading-tight">
@@ -129,7 +142,8 @@ function Home() {
           src={walletArt}
           alt=""
           aria-hidden
-          className="pointer-events-none absolute -right-1 -top-4 h-20 w-20 [transform:perspective(300px)_rotateY(-26deg)_rotate(-10deg)]"
+          // Covers the corner, yet stays under the 16px gap below the avatar and the page edge.
+          className="pointer-events-none absolute -right-[18px] -top-[26px] h-[88px] w-[88px] rotate-[-20deg]"
         />
         <div
           className="relative mx-auto aspect-square w-full max-w-[172px]"
@@ -166,15 +180,17 @@ function Home() {
             )}
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <p className="text-xs">{over ? "Over budget by" : "Left to spend"}</p>
-            <p className="num text-[31px] font-bold leading-tight tracking-tight">
-              {inr(Math.abs(left))}
-            </p>
-            <p className="num text-[11px]">
-              {inr(spent)} of {inr(budget)}
-            </p>
+            <p className="text-xs">Spent this month</p>
+            <p className="num text-[31px] font-bold leading-tight tracking-tight">{inr(spent)}</p>
+            <p className="num text-[11px]">of {inr(budget)}</p>
           </div>
-          <p className="num absolute inset-x-0 bottom-2 text-center text-xs font-semibold">
+        </div>
+        {/* Pulled up into the ring's open bottom. */}
+        <div className="num relative -mt-6 text-center">
+          <p className="text-sm font-semibold">
+            {over ? `Over budget by ${inr(-left)}` : `${inr(left)} left to spend`}
+          </p>
+          <p className="text-[11px]">
             {/* Today still has to be paid for, so the daily figure counts it too. */}
             {!over && days > 0 && `${inr(Math.floor(left / (days + 1)))} a day · `}
             {days === 0 ? "last day" : `${days} ${days === 1 ? "day" : "days"} left`}
@@ -213,7 +229,8 @@ function Home() {
             src={coinArt}
             alt=""
             aria-hidden
-            className="pointer-events-none absolute -bottom-2 -right-0.5 h-[72px] w-[72px] [transform:perspective(300px)_rotateY(-26deg)_rotate(-10deg)]"
+            // Turned 4°, then stretched a little across the face so it tilts slightly toward the viewer.
+            className="pointer-events-none absolute -bottom-3.5 -right-3 h-[84px] w-[84px] drop-shadow-[0_10px_8px_rgba(16,16,20,0.3)] max-[359px]:h-[72px] max-[359px]:w-[72px][transform:rotate(-26deg)_scaleX(1.15)_rotate(26deg)_rotate(4deg)]"
           />
           <span className="text-xs">You'll get back</span>
           <span className="num text-[28px] font-bold leading-tight">{inr(owedToMe)}</span>

@@ -30,6 +30,7 @@ import {
 import { CATEGORIES, categorize, type Category, type CategoryId } from "@/lib/categories";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
+import { useToday } from "@/hooks/use-draft";
 import { monthlySeries, spendBetween, spendLines, type SpendLine } from "@/lib/insights";
 import { DEFAULT_BUDGET, deleteExpense } from "@/lib/profile";
 import { inr } from "@/lib/split";
@@ -61,9 +62,12 @@ function Stats() {
   const { user, profile } = useAuth();
   const { bills, expenses, ready } = useData();
   const [range, setRange] = useState<Range>("6");
+  const today = useToday();
   const series = useMemo(
     () => (user ? monthlySeries(bills, expenses, user.uid, Number(range)) : []),
-    [bills, expenses, user, range],
+    // monthlySeries reads the clock, so a new day must recompute it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [bills, expenses, user, range, today],
   );
   const [picked, setPicked] = useState<number | null>(null);
   if (!user) return null;

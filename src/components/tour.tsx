@@ -18,7 +18,7 @@ const STEPS = [
     art: "planning",
     target: '[data-tour="budget"]',
     title: "Your month",
-    body: "What is left of your budget, and how much that makes per day.",
+    body: "What you have spent this month, and what is left of your budget.",
   },
   {
     art: "goal-live",

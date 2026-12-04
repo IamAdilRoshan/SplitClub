@@ -11,6 +11,9 @@ import { Button, PageHeader } from "@/components/kit";
 import { tear, Ticket } from "@/components/ticket";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { createBill } from "@/lib/bills";
+import { useDraft, useSavedDraft } from "@/hooks/use-draft";
+import { saveDraft } from "@/lib/draft";
+import { payKey } from "@/lib/upi";
 import { inr, isUpi, newId } from "@/lib/split";
 import type { Item } from "@/lib/types";
 import type { ReadBill } from "@/lib/receipt";
@@ -80,14 +83,35 @@ function amountOrPercent(raw: string, base: number): number {
 const GST_SLABS = [0, 5, 12, 18, 28];
 const fmtPct = (n: number) => `${Math.round(n * 100) / 100}%`;
 
+type BillDraft = {
+  from: string;
+  restaurant: string;
+  hostName: string;
+  upi: string;
+  items: Item[];
+  gst: string;
+  service: string;
+  tip: string;
+  fees: string;
+  perItemGst: boolean;
+  name: string;
+  price: string;
+};
+
 function CreateBill() {
   const navigate = useNavigate();
   const { user, profile, updateProfile } = useAuth();
   const search = Route.useSearch();
-  const [restaurant, setRestaurant] = useState(search.place ?? "");
+  const draftKey = `create:${user?.uid}`;
+  const kept = useSavedDraft<BillDraft>(draftKey);
+  // A fresh hand-over from Scan & pay wins over an older draft.
+  const handed = search.place ? `${search.place}|${search.paid}` : "";
+  const saved = !handed || kept?.from === handed ? kept : undefined;
+  const from = handed || saved?.from || "";
+  const [restaurant, setRestaurant] = useState(saved?.restaurant ?? search.place ?? "");
   const paid = parseFloat(search.paid ?? "") || 0;
   // In the app, New bill starts by asking: scan the shop's QR and pay, or type the bill out.
-  const typing = search.mode === "type" || !canScan() || Boolean(search.place);
+  const typing = search.mode === "type" || !canScan() || Boolean(search.place || saved);
   const showForm = () => void navigate({ to: "/create", search: { mode: "type" } });
   const [scanning, setScanning] = useState(false);
   // The photo being read, shown under the sweeping line.
@@ -106,7 +130,8 @@ function CreateBill() {
         );
         return;
       }
-      setRestaurant((v) => v || r.place);
+      // A new photo of a different bill replaces the old place along with the old items.
+      setRestaurant((v) => (items.length ? r.place || v : v || r.place));
       setItems(
         // Quantities are ignored: every line is shared by whoever taps it.
         r.items.map((i) => ({ id: newId(), name: i.name, price: i.price, portions: 1 })),
@@ -130,21 +155,37 @@ function CreateBill() {
     // Drop ?scan first, so Back doesn't reopen the camera.
     void navigate({ to: "/create", search: {}, replace: true }).then(scanPhoto);
   });
-  const [hostName, setHostName] = useState("");
-  const [upi, setUpi] = useState("");
-  const [items, setItems] = useState<Item[]>([]);
-  const [gst, setGst] = useState("");
-  const [service, setService] = useState("");
-  const [tip, setTip] = useState("");
-  const [fees, setFees] = useState("");
+  const [hostName, setHostName] = useState(saved?.hostName ?? "");
+  const [upi, setUpi] = useState(saved?.upi ?? "");
+  const [items, setItems] = useState<Item[]>(saved?.items ?? []);
+  const [gst, setGst] = useState(saved?.gst ?? "");
+  const [service, setService] = useState(saved?.service ?? "");
+  const [tip, setTip] = useState(saved?.tip ?? "");
+  const [fees, setFees] = useState(saved?.fees ?? "");
   const [saving, setSaving] = useState(false);
   // Shows a GST % box on each item, for bills that print different rates per item.
-  const [perItemGst, setPerItemGst] = useState(false);
+  const [perItemGst, setPerItemGst] = useState(saved?.perItemGst ?? false);
 
   // New item draft
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
+  const [name, setName] = useState(saved?.name ?? "");
+  const [price, setPrice] = useState(saved?.price ?? "");
   const [mode, setMode] = useState<Mode>("shared");
+  const started = Boolean(
+    items.length || name || price || gst || service || tip || fees || (restaurant && !search.place),
+  );
+  useDraft<BillDraft>(
+    draftKey,
+    started
+      ? { from, restaurant, hostName, upi, items, gst, service, tip, fees, perItemGst, name, price }
+      : null,
+  );
+  const startOver = () => {
+    setRestaurant(search.place ?? "");
+    setItems([]);
+    for (const clear of [setName, setPrice, setGst, setService, setTip, setFees]) clear("");
+    setPerItemGst(false);
+    setRead(null);
+  };
   /** Flip an added line between Shared and Everyone. */
   const flip = (id: string) =>
     setItems((prev) =>
@@ -275,6 +316,8 @@ function CreateBill() {
           displayName: profile.displayName || hostName.trim(),
         });
       }
+      saveDraft(draftKey, null);
+      if (from) saveDraft(payKey(user.uid), null); // the payment is accounted for
       // The bill is saved: rip off the stub, then show it.
       await tear(stub.current);
       setTorn(true);
@@ -342,7 +385,17 @@ function CreateBill() {
 
   return (
     <div className="pb-20">
-      <PageHeader title="New bill" back="/" />
+      <PageHeader
+        title="New bill"
+        back="/"
+        action={
+          started && (
+            <Button size="sm" variant="ghost" className="h-11" onClick={startOver}>
+              Start over
+            </Button>
+          )
+        }
+      />
       {read && (
         <Stamp good={read.verified}>
           Read {read.items.length} {read.items.length === 1 ? "item" : "items"} from your photo.{" "}

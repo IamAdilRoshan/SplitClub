@@ -1,5 +1,4 @@
 import {
-  addDoc,
   collection,
   deleteDoc,
   deleteField,
@@ -15,12 +14,16 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { Camera } from "@capacitor/camera";
+import { toast } from "sonner";
 import { firebase } from "./firebase";
+import { queued } from "./queued";
 import type { Expense, Profile } from "./types";
 
 export const DEFAULT_BUDGET = 6000;
 
 const profileRef = (uid: string) => doc(firebase().db, "users", uid);
+
+const refused = () => void toast.error("A change saved while offline was refused.");
 
 export function watchProfile(uid: string, cb: (p: Profile | null) => void): () => void {
   return onSnapshot(
@@ -38,7 +41,7 @@ export function watchProfile(uid: string, cb: (p: Profile | null) => void): () =
 }
 
 export async function saveProfile(uid: string, data: Partial<Profile>): Promise<void> {
-  await setDoc(profileRef(uid), data, { merge: true });
+  await queued(setDoc(profileRef(uid), data, { merge: true }), refused);
 }
 
 export const HANDLE_RE = /^[a-z0-9_]{3,20}$/;
@@ -144,7 +147,9 @@ export function watchExpenses(uid: string, since: number, cb: (e: Expense[]) => 
 }
 
 export async function addExpense(uid: string, amount: number, note: string): Promise<string> {
-  return (await addDoc(expensesCol(uid), { amount, note, createdAt: Date.now() })).id;
+  const ref = doc(expensesCol(uid));
+  await queued(setDoc(ref, { amount, note, createdAt: Date.now() }), refused);
+  return ref.id;
 }
 
 /** Payments from a statement. Their ids come from their contents, so none is added twice. */
@@ -152,6 +157,8 @@ export async function addImported(
   uid: string,
   rows: { id: string; date: number; amount: number; note: string }[],
 ): Promise<void> {
+  // Queue every batch before waiting: one left unqueued would be lost if the app closed.
+  const sent: Promise<void>[] = [];
   for (let i = 0; i < rows.length; i += 400) {
     const batch = writeBatch(firebase().db);
     for (const r of rows.slice(i, i + 400))
@@ -160,8 +167,9 @@ export async function addImported(
         note: r.note.slice(0, 80),
         createdAt: r.date,
       });
-    await batch.commit();
+    sent.push(batch.commit());
   }
+  await queued(Promise.all(sent), refused);
 }
 
 export async function removeExpenses(uid: string, ids: string[]): Promise<void> {
