@@ -28,7 +28,9 @@ paid in real time.
 
 ## Deploy (Firebase Hosting)
 
-The web app is hosted free on Firebase Hosting at `https://<project-id>.web.app`.
+The web app is hosted free on Firebase Hosting at <https://splitclub.web.app>, with
+the first address, `https://splitclub-68c14.web.app`, kept serving the same build
+(both sites are listed in [`firebase.json`](firebase.json)).
 `npm run build:web` makes a static, client-only build in `.output/public`, and
 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) deploys it on every push
 to `main` once the repository variables and the `FIREBASE_SERVICE_ACCOUNT` secret listed

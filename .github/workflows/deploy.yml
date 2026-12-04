@@ -1,5 +1,5 @@
 # Builds the static web app and deploys it to Firebase Hosting
-# (https://splitclub-68c14.web.app) on every push to main.
+# (https://splitclub.web.app and https://splitclub-68c14.web.app) on every push to main.
 #
 # One-time setup: add a repository secret named FIREBASE_SERVICE_ACCOUNT
 # (Settings → Secrets and variables → Actions) containing the JSON key of a

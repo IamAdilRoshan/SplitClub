@@ -27,6 +27,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="splitclub.web.app" android:pathPrefix="/bill/" />
                 <data android:scheme="https" android:host="splitclub-68c14.web.app" android:pathPrefix="/bill/" />
             </intent-filter>
 

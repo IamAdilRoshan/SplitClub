@@ -25,7 +25,9 @@ const PROJECT = {
 };
 
 /** The hosted website, for links shared from the Android app. */
-export const PUBLIC_URL = `https://${PROJECT.projectId}.web.app`;
+export const PUBLIC_URL = "https://splitclub.web.app";
+/** The first address. Links already shared use it, and it still gets every deploy. */
+export const OLD_URL = `https://${PROJECT.projectId}.web.app`;
 
 const config = useEmulators
   ? { apiKey: "demo-key", authDomain: "localhost", projectId: "demo-splitclub", appId: "demo" }
