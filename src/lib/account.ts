@@ -21,6 +21,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { clearDrafts } from "./draft";
+import { forgetOutbox } from "./outbox";
 import { firebase } from "./firebase";
 import { saveLock } from "./lock";
 
@@ -108,6 +109,7 @@ export async function deleteAccount(): Promise<void> {
     .then(() => clearIndexedDbPersistence(db))
     .catch(() => {});
   clearDrafts();
+  forgetOutbox(user.uid);
   saveLock(false);
   window.location.replace("/");
 }

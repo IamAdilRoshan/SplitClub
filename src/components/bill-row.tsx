@@ -30,15 +30,19 @@ export function BillRow({ bill, uid }: { bill: Bill; uid: string }) {
       <span
         className={cn(
           "flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] text-[#101014]",
-          balance > 0 ? "bg-[#d3f564]" : balance < 0 ? "bg-[#ffbd59]" : "bg-[#8fa3ff]",
+          balance > 0
+            ? "bg-[var(--c-lime)]"
+            : balance < 0
+              ? "bg-[var(--c-orange)]"
+              : "bg-[var(--c-blue)]",
         )}
         aria-hidden
       >
         <Icon className="h-5 w-5" strokeWidth={2.5} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">{bill.restaurant}</span>
-        <span className="block truncate text-xs text-muted-foreground">
+        <span className="line-clamp-2 break-words font-semibold">{bill.restaurant}</span>
+        <span className="block text-xs text-muted-foreground">
           {dateFmt(bill.createdAt)} · {who} · {people} {people === 1 ? "person" : "people"}
         </span>
       </span>
@@ -47,12 +51,12 @@ export function BillRow({ bill, uid }: { bill: Bill; uid: string }) {
           className={cn(
             "num block font-bold",
             balance > 0 && "text-gain",
-            balance < 0 && "text-destructive",
+            balance < 0 && "text-owe",
           )}
         >
           {inr(balance === 0 ? myShare(bill, uid) : Math.abs(balance))}
         </span>
-        <span className="block text-[11px] text-muted-foreground">
+        <span className="block text-xs text-muted-foreground">
           {balance > 0 ? "to get" : balance < 0 ? "to pay" : "your share"}
         </span>
       </span>

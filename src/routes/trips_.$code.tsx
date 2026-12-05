@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Check, Keyboard, Plus, ScanLine, Share2 } from "lucide-react";
+import {
+  Check,
+  CloudUpload,
+  Keyboard,
+  Plus,
+  ScanLine,
+  Share2,
+  UserPlus,
+  WifiOff,
+} from "lucide-react";
 import { toast } from "sonner";
 import { MemberShell } from "@/components/app-shell";
 import { BottomFade } from "@/components/bottom-fade";
@@ -16,14 +25,17 @@ import {
 } from "@/components/kit";
 import { Notifications } from "@/components/reminders";
 import { UpiPay } from "@/components/upi-pay";
+import { Waiting } from "@/components/waiting";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { useDraft, useSavedDraft } from "@/hooks/use-draft";
-import { createTripExpense } from "@/lib/bills";
+import { useOutbox } from "@/hooks/use-outbox";
+import { createTripExpense, deleteBill, updateTripExpense } from "@/lib/bills";
 import { saveDraft } from "@/lib/draft";
 import { PUBLIC_URL } from "@/lib/firebase";
 import { inviteFriends } from "@/lib/invite";
 import {
+  canEditExpense,
   friendBalances,
   isTypedExpense,
   myShare,
@@ -31,8 +43,18 @@ import {
   tripName,
   tripSettle,
 } from "@/lib/insights";
+import { dropQueued, expenseDraftKey, patchQueued } from "@/lib/outbox";
+import { queued } from "@/lib/queued";
 import { breakdown, claimOf, inr, isUpi, payerOf } from "@/lib/split";
-import { confirmTripReceived, joinTrip, setTripSent, setTripUpi } from "@/lib/trips";
+import {
+  addTripFriend,
+  confirmTripReceived,
+  joinTrip,
+  setTripSent,
+  setTripUpi,
+  undoTripReceived,
+  type Received,
+} from "@/lib/trips";
 import type { Bill, TripView } from "@/lib/types";
 import { canScan } from "@/lib/scan";
 import { cn } from "@/lib/utils";
@@ -52,6 +74,7 @@ function TripPage() {
   const { trips } = useData();
   const view = trips.find((v) => v.trip.code === code);
   const [failed, setFailed] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const me = view && user ? view.trip.members[user.uid] : undefined;
 
   // Opening a trip's link or code joins it. Joining twice changes nothing.
@@ -62,7 +85,7 @@ function TripPage() {
     joinTrip(code, user!.uid, { name: profile!.displayName, upi: profile!.upi }).catch(
       (e: unknown) => setFailed(authErrorMessage(e)),
     );
-  }, [joining, code, user, profile]);
+  }, [joining, code, user, profile, attempt]);
 
   // Friends pay me on whatever UPI ID my profile says now.
   const upi = profile?.upi ?? "";
@@ -76,7 +99,12 @@ function TripPage() {
     <div>
       <PageHeader title="Trip" back="/trips" />
       {failed ? (
-        <EmptyState icon="peace" title="Couldn't open this trip" body={failed} />
+        <EmptyState
+          icon="peace"
+          title="Couldn't open this trip"
+          body={failed}
+          action={<Button onClick={() => setAttempt((n) => n + 1)}>Retry</Button>}
+        />
       ) : (
         <Spinner />
       )}
@@ -84,15 +112,17 @@ function TripPage() {
   );
 }
 
-type Panel = "add" | "settle" | "mine" | null;
+type Panel = "add" | "edit" | "settle" | "mine" | "invite" | null;
 
 function Room({ view, uid }: { view: TripView; uid: string }) {
   const { trip, bills } = view;
-  const addKey = `trip-expense:${uid}:${trip.code}`;
+  const addKey = expenseDraftKey(uid, trip.code);
   const kept = useSavedDraft<ExpenseDraft>(addKey);
   // A half-typed expense comes back open.
   const [panel, setPanel] = useState<Panel>(kept ? "add" : null);
   const close = useCallback(() => setPanel(null), []);
+  const [editCode, setEditCode] = useState("");
+  const editing = bills.find((b) => b.code === editCode);
   const { net, transfers, unpicked, broken } = tripSettle(view);
   const mine = net[uid] ?? 0;
   const toPay = transfers.filter((t) => t.from === uid);
@@ -100,6 +130,15 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
   const paidByMe = myTripBills(view, uid);
   const cleared = paidByMe.filter((x) => x.cleared).length;
   const paidTotal = paidByMe.reduce((s, x) => s + breakdown(x.bill).grandTotal, 0);
+  const { waiting, online } = useOutbox(uid);
+  const unsent = new Set(waiting.filter((q) => q.trip === trip.code).map((q) => q.code));
+  // What others will owe me from expenses they can't see yet.
+  const unsentBack = bills
+    .filter((b) => unsent.has(b.code))
+    .reduce(
+      (s, b) => s + breakdown(b).grandTotal - (b.memberIds.includes(uid) ? myShare(b, uid) : 0),
+      0,
+    );
 
   const days = new Map<string, Bill[]>();
   for (const b of bills) {
@@ -110,10 +149,8 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
     });
     days.set(day, [...(days.get(day) ?? []), b]);
   }
-  const share = () =>
-    void inviteFriends(`Join "${trip.name}" on SplitClub:`, `/trips/${trip.code}`);
   const people = trip.memberIds.length;
-  const big = "!h-14 min-w-0 flex-1 whitespace-nowrap";
+  const big = "!min-h-14 flex-1";
 
   return (
     <div className="space-y-4 pb-20">
@@ -124,11 +161,11 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
           <div className="flex gap-2">
             <button
               type="button"
-              aria-label="Invite friends to this trip"
-              onClick={share}
+              aria-label="Add friends to this trip"
+              onClick={() => setPanel("invite")}
               className="press flex h-12 w-12 items-center justify-center rounded-full bg-card"
             >
-              <Share2 className="h-5 w-5" />
+              <UserPlus className="h-5 w-5" />
             </button>
             <Notifications />
           </div>
@@ -138,24 +175,30 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
         {people} {people === 1 ? "person" : "people"} · code {trip.code}
       </p>
 
-      <div className="grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={() => setPanel("settle")}
-          className="pop pop-orange press p-4 text-left"
+      {/* A state, not a mistake: one quiet line. The queued rows below carry the detail. */}
+      {(!online || unsent.size > 0) && (
+        <p
+          role="status"
+          className="!mt-2 flex w-fit max-w-full items-center gap-2 rounded-[18px] bg-secondary px-3.5 py-1.5 text-xs font-medium"
         >
-          <span className="block text-xs">You owe</span>
-          <span className="num block text-[28px] font-bold leading-tight">
-            {inr(Math.max(0, -mine))}
-          </span>
-          <span className="block text-xs">
-            {toPay.length ? `to ${toPay.map((t) => tripName(view, t.to)).join(", ")}` : "nothing"}
-          </span>
-        </button>
+          {online ? (
+            <CloudUpload className="h-4 w-4 shrink-0 text-destructive" />
+          ) : (
+            <WifiOff className="h-4 w-4 shrink-0 text-destructive" />
+          )}
+          {online
+            ? `${unsent.size} not sent yet · sends by itself`
+            : unsent.size
+              ? `No signal · ${unsent.size} will send later`
+              : "No signal · + Expense still works"}
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-2.5">
         <button
           type="button"
           onClick={() => setPanel("settle")}
-          className="pop pop-lime press p-4 text-left"
+          className="pop pop-lime press flex-1 basis-[calc(50%-0.3125rem)] p-4 text-left"
         >
           <span className="block text-xs">You'll get back</span>
           <span className="num block text-[28px] font-bold leading-tight">
@@ -165,6 +208,24 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
             {toGet.length
               ? `from ${toGet.length} ${toGet.length === 1 ? "person" : "people"}`
               : "nothing"}
+          </span>
+          {mine > 0 && unsentBack > 0 && (
+            <span className="num block text-xs font-semibold">
+              {inr(Math.min(mine, unsentBack))} of this not sent
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanel("settle")}
+          className="pop pop-orange press flex-1 basis-[calc(50%-0.3125rem)] p-4 text-left"
+        >
+          <span className="block text-xs">You owe</span>
+          <span className="num block text-[28px] font-bold leading-tight">
+            {inr(Math.max(0, -mine))}
+          </span>
+          <span className="block text-xs">
+            {toPay.length ? `to ${toPay.map((t) => tripName(view, t.to)).join(", ")}` : "nothing"}
           </span>
         </button>
       </div>
@@ -188,12 +249,15 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
         </button>
       )}
 
-      {transfers.length > 0 && (
+      {(transfers.length > 0 || lastGot.has(trip.code)) && (
         <Button variant="secondary" block onClick={() => setPanel("settle")}>
-          Settle up · {transfers.length} {transfers.length === 1 ? "payment" : "payments"}
+          {transfers.length
+            ? `Settle up · ${transfers.length} ${transfers.length === 1 ? "payment" : "payments"}`
+            : "Settled · see last payment"}
         </Button>
       )}
       <Unfinished unpicked={unpicked} broken={broken} />
+      <Waiting uid={uid} trip={trip.code} onAgain={() => setPanel("add")} />
 
       {bills.length === 0 ? (
         <EmptyState
@@ -201,7 +265,7 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
           title="Nothing added yet"
           body="Invite your friends, then add the first expense."
           action={
-            <Button variant="secondary" onClick={share}>
+            <Button variant="secondary" onClick={() => setPanel("invite")}>
               Invite friends
             </Button>
           }
@@ -213,7 +277,20 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
             <ul className="space-y-2">
               {list.map((b) => (
                 <li key={b.code}>
-                  <ExpenseRow bill={b} view={view} uid={uid} />
+                  <ExpenseRow
+                    bill={b}
+                    view={view}
+                    uid={uid}
+                    queued={unsent.has(b.code)}
+                    edit={
+                      b.hostId === uid && canEditExpense(b)
+                        ? () => {
+                            setEditCode(b.code);
+                            setPanel("edit");
+                          }
+                        : undefined
+                    }
+                  />
                 </li>
               ))}
             </ul>
@@ -223,7 +300,7 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
 
       <div className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <BottomFade />
-        <div className="relative mx-auto flex max-w-md gap-2">
+        <div className="relative mx-auto flex max-w-md flex-wrap gap-2">
           <Button className={big} onClick={() => setPanel("add")}>
             <Plus className="h-5 w-5" /> Expense
           </Button>
@@ -238,8 +315,23 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
         </div>
       </div>
 
+      <Sheet open={panel === "invite"} onClose={close} title="Add friends">
+        <Invite view={view} uid={uid} />
+      </Sheet>
       <Sheet open={panel === "add"} onClose={close} title="Add expense">
         <AddExpense view={view} uid={uid} draftKey={addKey} done={close} />
+      </Sheet>
+      <Sheet open={panel === "edit" && Boolean(editing)} onClose={close} title="Edit expense">
+        {editing && (
+          <AddExpense
+            key={editing.code}
+            view={view}
+            uid={uid}
+            draftKey={`${addKey}:edit`}
+            editing={editing}
+            done={close}
+          />
+        )}
       </Sheet>
       <Sheet open={panel === "settle"} onClose={close} title={`Settle ${trip.name}`}>
         <Settle view={view} uid={uid} />
@@ -258,7 +350,7 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
                 <span
                   className={cn(
                     "rounded-full px-3 py-1 text-xs font-semibold text-[#101014]",
-                    x.cleared ? "bg-[#d3f564]" : "bg-[#8fa3ff]",
+                    x.cleared ? "bg-[var(--c-lime)]" : "bg-[var(--c-blue)]",
                   )}
                 >
                   {x.cleared ? "Cleared" : "Open"}
@@ -271,6 +363,96 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
           Trip money is paid in one go, so the oldest bills clear first.
         </p>
       </Sheet>
+    </div>
+  );
+}
+
+/** My friends in the app, one tap each; the link is for people who aren't there yet. */
+function Invite({ view, uid }: { view: TripView; uid: string }) {
+  const { profile } = useAuth();
+  const [busy, setBusy] = useState<string | null>(null);
+  const { trip } = view;
+  // Their own name goes on the trip, never my nickname for them: everyone there reads it.
+  const friends = Object.values(profile?.friends ?? {})
+    .flatMap((f) => (f.uid && f.uid !== uid ? [{ uid: f.uid, name: f.name }] : []))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const path = `/trips/${trip.code}`;
+  const add = async (f: { uid: string; name: string }) => {
+    setBusy(f.uid);
+    try {
+      await addTripFriend(trip.code, uid, f);
+      toast.success(`${f.name} is on the trip`);
+    } catch (e) {
+      const refused = (e as { code?: string }).code === "permission-denied";
+      toast.error(
+        refused
+          ? `Couldn't add ${f.name}. They need to have you as a friend too, or send them the link.`
+          : authErrorMessage(e),
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(`${PUBLIC_URL}${path}`);
+      toast.success("Link copied");
+    } catch {
+      toast.error(`Couldn't copy. The trip code is ${trip.code}`);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      {friends.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No friends in the app yet.{" "}
+          <Link to="/friends" className="font-medium text-primary">
+            Add them on People
+          </Link>
+          , or send the link.
+        </p>
+      ) : (
+        <ul className="space-y-2">
+          {friends.map((f) => (
+            <li key={f.uid} className="flex items-center gap-3 rounded-[22px] bg-secondary p-3">
+              <Avatar name={f.name} uid={f.uid} size={40} />
+              <span className="min-w-0 flex-1 truncate font-medium">
+                {profile?.nicknames?.[f.uid] || f.name}
+              </span>
+              {trip.memberIds.includes(f.uid) ? (
+                <span className="flex items-center gap-1 px-2 text-sm text-muted-foreground">
+                  <Check className="h-4 w-4" /> On the trip
+                </span>
+              ) : (
+                <Button
+                  size="sm"
+                  className="!h-12"
+                  loading={busy === f.uid}
+                  disabled={busy !== null}
+                  onClick={() => void add(f)}
+                >
+                  Add
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="pt-1 text-center text-xs text-muted-foreground">
+        Not on SplitClub yet? Send the link, or tell them code {trip.code}.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={() => void copy()}>
+          Copy link
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => void inviteFriends(`Join "${trip.name}" on SplitClub:`, path)}
+        >
+          <Share2 className="h-4 w-4" /> Share
+        </Button>
+      </div>
     </div>
   );
 }
@@ -291,7 +473,20 @@ function Unfinished({ unpicked, broken }: { unpicked: Bill[]; broken: Bill[] }) 
   );
 }
 
-function ExpenseRow({ bill, view, uid }: { bill: Bill; view: TripView; uid: string }) {
+function ExpenseRow({
+  bill,
+  view,
+  uid,
+  queued,
+  edit,
+}: {
+  bill: Bill;
+  view: TripView;
+  uid: string;
+  queued: boolean;
+  /** Mine to change: tapping opens that instead of the bill. */
+  edit?: (() => void) | undefined;
+}) {
   const b = breakdown(bill);
   const sharers = isTypedExpense(bill)
     ? bill.memberIds.filter((id) => claimOf(bill, bill.items[0]!, id)).length
@@ -299,15 +494,17 @@ function ExpenseRow({ bill, view, uid }: { bill: Bill; view: TripView; uid: stri
   const payers = Object.keys(bill.payments ?? { [payerOf(bill)]: 1 });
   const who = payers.map((id) => (id === uid ? "You" : tripName(view, id))).join(" + ");
   const mine = bill.memberIds.includes(uid) ? myShare(bill, uid) : 0;
-  return (
-    <Link
-      to="/bill/$code"
-      params={{ code: bill.code }}
-      className="press flex items-center gap-3 rounded-[22px] bg-card px-4 py-3"
-    >
+  // Dashed means not sent yet.
+  const look = cn(
+    "press flex w-full items-center gap-3 rounded-[22px] px-4 py-3 text-left",
+    queued ? "border-2 border-dashed border-muted-foreground" : "bg-card",
+  );
+  const inner = (
+    <>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{bill.restaurant}</span>
         <span className="block truncate text-xs text-muted-foreground">
+          {queued ? "Queued · " : ""}
           {who} paid ·{" "}
           {sharers === 0
             ? "nobody picked yet"
@@ -318,37 +515,57 @@ function ExpenseRow({ bill, view, uid }: { bill: Bill; view: TripView; uid: stri
         <span className="num block font-semibold">{inr(b.grandTotal)}</span>
         <span className="num block text-xs text-muted-foreground">yours {inr(mine)}</span>
       </span>
+    </>
+  );
+  return edit ? (
+    <button type="button" onClick={edit} className={look}>
+      {inner}
+    </button>
+  ) : (
+    <Link to="/bill/$code" params={{ code: bill.code }} className={look}>
+      {inner}
     </Link>
   );
 }
 
 type ExpenseDraft = { note: string; amount: string; skip: string[] };
 
-/** What it was, how much, who shares it. Whoever adds it paid it. */
+/** What it was, how much, who shares it. Whoever adds it paid it. Also edits one I added. */
 function AddExpense({
   view,
   uid,
   draftKey,
+  editing,
   done,
 }: {
   view: TripView;
   uid: string;
   draftKey: string;
+  editing?: Bill;
   done: () => void;
 }) {
   const { profile } = useAuth();
   const saved = useSavedDraft<ExpenseDraft>(draftKey);
-  const [note, setNote] = useState(saved?.note ?? "");
-  const [amount, setAmount] = useState(saved?.amount ?? "");
-  // Remembered as who is left out, so someone who joins meanwhile is in.
-  const [skip, setSkip] = useState<string[]>(saved?.skip ?? []);
+  const item = editing?.items[0];
+  const ticked = editing ? editing.memberIds.filter((id) => claimOf(editing, item!, id)) : [];
+  const ids = [...new Set([uid, ...view.trip.memberIds, ...ticked])];
+  const [note, setNote] = useState(editing?.restaurant ?? saved?.note ?? "");
+  const [amount, setAmount] = useState(item ? String(item.price) : (saved?.amount ?? ""));
+  const [discount, setDiscount] = useState(editing?.discount ? String(editing.discount) : "");
+  // Remembered as who is left out, so someone who joins meanwhile is in. An edit starts from who
+  // is ticked now: anyone who unticked themselves, or joined since, stays out.
+  const [skip, setSkip] = useState<string[]>(() =>
+    editing ? ids.filter((id) => !ticked.includes(id)) : (saved?.skip ?? []),
+  );
   const [busy, setBusy] = useState(false);
-  useDraft<ExpenseDraft>(draftKey, note || amount ? { note, amount, skip } : null);
+  const [removing, setRemoving] = useState(false);
+  useDraft<ExpenseDraft>(draftKey, !editing && (note || amount) ? { note, amount, skip } : null);
 
-  const ids = [uid, ...view.trip.memberIds.filter((id) => id !== uid)];
   const sharing = ids.filter((id) => !skip.includes(id));
   const rupees = Number(amount);
-  const ok = note.trim() && rupees > 0 && sharing.length > 0;
+  const off = Number(discount);
+  const splits = rupees - off;
+  const ok = note.trim() && rupees > 0 && splits > 0 && sharing.length > 0;
   const onlyMe = sharing.length === 1 && sharing[0] === uid;
 
   const add = async (e: React.FormEvent) => {
@@ -356,7 +573,23 @@ function AddExpense({
     if (!ok || busy) return;
     setBusy(true);
     try {
-      await createTripExpense(uid, {
+      if (editing) {
+        const name = note.trim().slice(0, 80);
+        await queued(
+          updateTripExpense(editing, {
+            note: name,
+            amount: rupees,
+            discount: off,
+            sharers: sharing.map((id) => ({ uid: id, name: tripName(view, id).slice(0, 40) })),
+          }),
+          (err) => toast.error(`Changes to ${name} weren't saved. ${authErrorMessage(err)}`),
+        );
+        patchQueued(uid, editing.code, { note: name, amount: rupees, sharers: sharing });
+        toast.success(navigator.onLine ? "Saved" : "Saved here. It sends when signal is back.");
+        done();
+        return;
+      }
+      const { sent } = await createTripExpense(uid, {
         trip: view.trip.code,
         note: note.trim().slice(0, 80),
         amount: rupees,
@@ -368,7 +601,25 @@ function AddExpense({
           .map((id) => ({ uid: id, name: view.trip.members[id]!.name })),
       });
       saveDraft(draftKey, null);
-      toast.success("Added");
+      const name = note.trim().slice(0, 80);
+      sent.catch((err: unknown) => toast.error(`${name} didn't send. ${authErrorMessage(err)}`));
+      toast.success(navigator.onLine ? "Added" : "Saved here. It sends when signal is back.");
+      done();
+    } catch (err) {
+      toast.error(authErrorMessage(err));
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    try {
+      // Dropped first: a removed expense mustn't be reported as one that didn't send.
+      dropQueued(uid, editing!.code);
+      await queued(deleteBill(editing!.code), (err) =>
+        toast.error(`${editing!.restaurant} wasn't removed. ${authErrorMessage(err)}`),
+      );
+      toast.success(navigator.onLine ? "Removed" : "Removed here. It sends when signal is back.");
       done();
     } catch (err) {
       toast.error(authErrorMessage(err));
@@ -404,12 +655,34 @@ function AddExpense({
         // Whole rupees; seven digits is plenty for a trip.
         onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, "").slice(0, 7))}
       />
+      {editing && (
+        <>
+          <label className="label" htmlFor="exp-off">
+            Discount in rupees
+          </label>
+          <input
+            id="exp-off"
+            className="field num"
+            inputMode="numeric"
+            placeholder="0"
+            value={discount}
+            onChange={(e) => setDiscount(e.target.value.replace(/[^0-9]/g, "").slice(0, 7))}
+          />
+          {off > 0 && (
+            <p className="num text-sm text-muted-foreground">
+              {splits > 0
+                ? `Splits ${inr(splits)}`
+                : "The discount has to be less than the amount."}
+            </p>
+          )}
+        </>
+      )}
       <div className="flex items-center justify-between pt-1">
         <p className="label !mb-0">Who shares it?</p>
         <button
           type="button"
           onClick={() => setSkip([])}
-          className="h-9 px-2 text-sm font-medium text-primary"
+          className="h-12 px-2 text-sm font-medium text-primary"
         >
           Everyone
         </button>
@@ -429,7 +702,7 @@ function AddExpense({
               <span className="relative">
                 <Avatar name={tripName(view, id)} uid={id} size={48} />
                 {on && (
-                  <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#d3f564] text-[#101014]">
+                  <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--c-lav)] text-[#101014]">
                     <Check className="h-3 w-3" strokeWidth={3} />
                   </span>
                 )}
@@ -439,23 +712,54 @@ function AddExpense({
           );
         })}
       </div>
-      {rupees > 0 && sharing.length > 0 && (
+      {splits > 0 && sharing.length > 0 && (
         <div className="pop pop-lav p-3 text-center">
           <p className="text-xs">
             {sharing.length} {sharing.length === 1 ? "person" : "people"}
           </p>
           <p className="num text-2xl font-bold">
-            {rupees % sharing.length ? "about " : ""}
-            {inr(Math.round(rupees / sharing.length))} each
+            {splits % sharing.length ? "about " : ""}
+            {inr(Math.round(splits / sharing.length))} each
           </p>
         </div>
       )}
       <Button type="submit" block loading={busy} disabled={!ok}>
-        {onlyMe ? "Add" : "Add and tell them"}
+        {editing ? (onlyMe ? "Save" : "Save and tell them") : onlyMe ? "Add" : "Add and tell them"}
       </Button>
+      {editing &&
+        (removing ? (
+          <div className="space-y-2 rounded-[22px] bg-secondary p-3 text-sm">
+            <p>Remove {editing.restaurant} for everyone? It can't be brought back yet.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" onClick={() => setRemoving(false)}>
+                Keep it
+              </Button>
+              <Button variant="danger" disabled={busy} onClick={() => void remove()}>
+                Remove
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex justify-between">
+            <Button variant="danger" size="sm" className="!h-12" onClick={() => setRemoving(true)}>
+              Remove expense
+            </Button>
+            <Link
+              to="/bill/$code"
+              params={{ code: editing.code }}
+              className={cn(buttonClass("ghost", "sm"), "!h-12")}
+            >
+              Open as bill
+            </Link>
+          </div>
+        ))}
     </form>
   );
 }
+
+// The last "Got it" on each trip, so it can be taken back after the sheet is closed.
+// shortcut: forgotten when the app closes; store it on the trip if people need it later.
+const lastGot = new Map<string, Received>();
 
 /** The fewest payments that clear the whole trip. */
 function Settle({ view, uid }: { view: TripView; uid: string }) {
@@ -484,8 +788,12 @@ function Settle({ view, uid }: { view: TripView; uid: string }) {
     `${PUBLIC_URL}/trips/${trip.code}`,
   ].join("\n");
 
-  if (transfers.length === 0)
-    return <p className="py-6 text-center text-sm text-muted-foreground">All clear.</p>;
+  // Offered only while the record is still exactly as that tap left it.
+  const last = lastGot.get(trip.code);
+  const undoable =
+    last && last.to === uid && trip.members[uid]?.got?.[last.from] === last.before + last.amount
+      ? last
+      : null;
   // Mine first.
   const sorted = [...transfers].sort(
     (a, b) => Number(b.from === uid || b.to === uid) - Number(a.from === uid || a.to === uid),
@@ -493,6 +801,27 @@ function Settle({ view, uid }: { view: TripView; uid: string }) {
   return (
     <div className="space-y-3">
       <Unfinished unpicked={unpicked} broken={broken} />
+      {undoable && (
+        <div className="flex items-center gap-3 rounded-[22px] bg-secondary p-3">
+          <Avatar name={tripName(view, undoable.from)} uid={undoable.from} size={36} />
+          <p className="num min-w-0 flex-1 text-sm font-medium">
+            {tripName(view, undoable.from)} paid you {inr(undoable.amount)}
+            <span className="block text-xs font-normal text-muted-foreground">Marked just now</span>
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="!h-12"
+            disabled={busy}
+            onClick={() => void run(undoTripReceived(trip.code, undoable))}
+          >
+            Undo
+          </Button>
+        </div>
+      )}
+      {transfers.length === 0 && (
+        <p className="py-4 text-center text-sm text-muted-foreground">All clear.</p>
+      )}
       {sorted.map((t) => {
         const got = trip.members[t.to]?.got?.[t.from] ?? 0;
         const to = trip.members[t.to]?.upi ?? "";
@@ -561,9 +890,14 @@ function Settle({ view, uid }: { view: TripView; uid: string }) {
                   <Button
                     className="min-w-0 flex-1"
                     disabled={busy}
-                    onClick={() =>
-                      void run(confirmTripReceived(trip.code, t.from, uid, t.said || t.amount, got))
-                    }
+                    onClick={() => {
+                      const amount = t.said || t.amount;
+                      void run(
+                        confirmTripReceived(trip.code, t.from, uid, amount, got).then(() => {
+                          lastGot.set(trip.code, { from: t.from, to: uid, before: got, amount });
+                        }),
+                      );
+                    }}
                   >
                     Got {inr(t.said || t.amount)}
                   </Button>
@@ -583,14 +917,16 @@ function Settle({ view, uid }: { view: TripView; uid: string }) {
           </div>
         );
       })}
-      <a
-        href={`https://wa.me/?text=${encodeURIComponent(summary)}`}
-        target="_blank"
-        rel="noreferrer"
-        className={buttonClass("secondary", "md", true)}
-      >
-        Share summary on WhatsApp
-      </a>
+      {transfers.length > 0 && (
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(summary)}`}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonClass("secondary", "md", true)}
+        >
+          Share summary on WhatsApp
+        </a>
+      )}
     </div>
   );
 }

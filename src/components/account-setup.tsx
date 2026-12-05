@@ -35,6 +35,8 @@ export function AccountSetup() {
   useDraft(draftKey, { name, handle, upi, budget });
   const [check, setCheck] = useState<Status>("idle");
   const [saving, setSaving] = useState(false);
+  // Their own word, asked once. Not saved in the draft, so it is always a fresh tick.
+  const [adult, setAdult] = useState(false);
   const [checkError, setCheckError] = useState("");
 
   // Live availability, a moment after typing stops.
@@ -202,7 +204,23 @@ export function AccountSetup() {
           />
         </div>
 
-        <Button type="submit" block loading={saving} disabled={check !== "free" || !name.trim()}>
+        <label className="flex min-h-12 items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            required
+            className="h-6 w-6 shrink-0 accent-[var(--c-lav)]"
+            checked={adult}
+            onChange={(e) => setAdult(e.target.checked)}
+          />
+          I'm 18 or older
+        </label>
+
+        <Button
+          type="submit"
+          block
+          loading={saving}
+          disabled={check !== "free" || !name.trim() || !adult}
+        >
           Continue
         </Button>
       </form>

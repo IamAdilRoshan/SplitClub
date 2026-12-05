@@ -68,11 +68,11 @@ function Friends() {
           {outstanding.length > 0 && (
             <section>
               <SectionTitle>Not settled</SectionTitle>
-              <ul className="grid grid-cols-2 gap-2.5">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(7em,1fr))] gap-2.5">
                 {outstanding.map((f) => {
                   const owesMe = f.net > 0;
                   const action =
-                    "press flex h-11 w-full items-center justify-center rounded-full bg-button text-sm font-semibold text-primary-foreground";
+                    "press flex h-12 w-full items-center justify-center rounded-full bg-button text-sm font-semibold text-primary-foreground";
                   return (
                     <li
                       key={f.key}
@@ -194,7 +194,7 @@ function Requests({
           <Button
             size="sm"
             variant="ghost"
-            className="h-11"
+            className="h-12"
             onClick={() => void act(dropRequest(r), "Request taken back")}
           >
             Cancel
@@ -280,7 +280,7 @@ function AddFriend({
       <button
         type="button"
         onClick={() => void inviteFriends()}
-        className="pop pop-lime press flex w-full items-center gap-3 p-4 text-left"
+        className="pop pop-lav press flex w-full items-center gap-3 p-4 text-left"
       >
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#101014] text-white">
           <Send className="h-5 w-5" />

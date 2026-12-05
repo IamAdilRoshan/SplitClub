@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { watchMyBills, watchTripBills } from "@/lib/bills";
+import { watchMyBills, watchOutbox, watchTripBills } from "@/lib/bills";
 import {
   finishRequest,
   watchReminders,
@@ -24,7 +24,9 @@ type Data = {
   bills: Bill[];
   expenses: Expense[];
   ready: boolean;
-  error: string | null;
+  /** Something didn't load: what's on screen may be missing things. */
+  problem: "failed" | "unreachable" | null;
+  retry: () => void;
   /** Friend requests waiting for my answer, and mine waiting for theirs. */
   incoming: FriendRequest[];
   outgoing: FriendRequest[];
@@ -40,7 +42,8 @@ const DataContext = createContext<Data>({
   bills: [],
   expenses: [],
   ready: false,
-  error: null,
+  problem: null,
+  retry: () => {},
   incoming: [],
   outgoing: [],
   reminders: [],
@@ -54,29 +57,53 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const { user, isMember } = useAuth();
   const [bills, setBills] = useState<Bill[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [ready, setReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [received, setReceived] = useState(false);
+  // What failed to load, by name. A listener that fails stops, so Retry starts them all again.
+  const [failed, setFailed] = useState<string[]>([]);
+  const note = useCallback((what: string, bad: boolean) => {
+    setFailed((f) =>
+      bad === f.includes(what) ? f : bad ? [...f, what] : f.filter((x) => x !== what),
+    );
+  }, []);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setFailed([]);
+    setAttempt((n) => n + 1);
+  }, []);
+  // Nothing saved here and no word from the server. Given a few seconds before saying so.
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!unconfirmed) return;
+    const id = setTimeout(() => setSlow(true), 6000);
+    return () => clearTimeout(id);
+  }, [unconfirmed, attempt]);
 
   useEffect(() => {
     if (!user) {
       setBills([]);
-      setReady(false);
+      setReceived(false);
+      setUnconfirmed(false);
       return;
     }
-    const unsub = watchMyBills(
+    return watchMyBills(
       user.uid,
-      (b) => {
+      (b, waiting) => {
         setBills(b);
-        setReady(true);
-        setError(null);
+        setReceived(true);
+        setUnconfirmed(waiting);
+        note("bills", false);
       },
-      (e) => {
-        setError(e.message);
-        setReady(true);
+      () => {
+        setReceived(true);
+        setUnconfirmed(false);
+        note("bills", true);
       },
     );
-    return unsub;
-  }, [user]);
+  }, [user, attempt, note]);
+  // An empty phone copy isn't an answer yet, so lists keep waiting rather than say "none".
+  const ready = received && (!unconfirmed || slow);
 
   useEffect(() => {
     if (!user || !isMember) {
@@ -85,8 +112,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
     const now = new Date();
     const since = new Date(now.getFullYear(), now.getMonth() - 11, 1).getTime();
-    return watchExpenses(user.uid, since, setExpenses);
-  }, [user, isMember]);
+    return watchExpenses(
+      user.uid,
+      since,
+      (list) => {
+        setExpenses(list);
+        note("expenses", false);
+      },
+      () => note("expenses", true),
+    );
+  }, [user, isMember, attempt, note]);
 
   const [requests, setRequests] = useState<[FriendRequest[], FriendRequest[]]>([[], []]);
   useEffect(() => {
@@ -110,14 +145,27 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return watchReminders(user.uid, setReminders);
   }, [user, isMember]);
 
+  // Expenses added with no signal, in case the app closed before the server answered.
+  useEffect(() => {
+    if (!user || !isMember) return;
+    return watchOutbox(user.uid);
+  }, [user, isMember]);
+
   const [myTrips, setMyTrips] = useState<Trip[]>([]);
   useEffect(() => {
     if (!user || !isMember) {
       setMyTrips([]);
       return;
     }
-    return watchMyTrips(user.uid, setMyTrips);
-  }, [user, isMember]);
+    return watchMyTrips(
+      user.uid,
+      (list) => {
+        setMyTrips(list);
+        note("trips", false);
+      },
+      () => note("trips", true),
+    );
+  }, [user, isMember, attempt, note]);
   const codes = myTrips.map((t) => t.code).join();
   const [tripBills, setTripBills] = useState<Record<string, Bill[]>>({});
   useEffect(() => {
@@ -128,13 +176,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const stop = codes.split(",").map((code) =>
       watchTripBills(
         code,
-        (list) => setTripBills((all) => ({ ...all, [code]: list })),
+        (list) => {
+          setTripBills((all) => ({ ...all, [code]: list }));
+          note(code, false);
+        },
         // Can't read them: drop the trip, so its bills still count one by one.
-        () => setTripBills(({ [code]: _gone, ...rest }) => rest),
+        () => {
+          setTripBills(({ [code]: _gone, ...rest }) => rest);
+          note(code, true);
+        },
       ),
     );
     return () => stop.forEach((s) => s());
-  }, [codes]);
+  }, [codes, attempt, note]);
   const trips = useMemo(
     () =>
       myTrips.flatMap((trip) => {
@@ -169,7 +223,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         bills,
         expenses,
         ready,
-        error,
+        problem: failed.length ? "failed" : unconfirmed && slow ? "unreachable" : null,
+        retry,
         incoming,
         outgoing,
         reminders,

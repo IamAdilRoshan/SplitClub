@@ -1,7 +1,14 @@
 // Trip money: one ledger across bills. Run: npx -y tsx scripts/test-trip.mjs
 import assert from "node:assert";
 import { breakdown } from "../src/lib/split.ts";
-import { friendBalances, myTripBills, totals, tripNews, tripSettle } from "../src/lib/insights.ts";
+import {
+  canEditExpense,
+  friendBalances,
+  myTripBills,
+  totals,
+  tripNews,
+  tripSettle,
+} from "../src/lib/insights.ts";
 import { tripCodeFrom } from "../src/lib/links.ts";
 
 let at = 0;
@@ -110,6 +117,50 @@ assert.equal(tripNews([v], "C").find((n) => n.kind === "confirm").open, true);
 const meal = expense("A", 90, ["B"]);
 meal.items.push({ id: "j", name: "y", price: 10, portions: 1 });
 assert.equal(tripNews([view([meal])], "C").find((n) => n.kind === "pick").open, false);
+
+// Being put on a trip by a friend shows on the bell, once.
+const put = view([], { B: { addedBy: "A", joinedAt: 5 } });
+assert.deepEqual(
+  tripNews([put], "B").map((n) => [n.kind, n.at, n.open]),
+  [["joined", 5, false]],
+);
+assert.deepEqual(tripNews([put], "A"), []);
+
+// A discount shrinks every share alike; shares still add up to the new total.
+const cheap = expense("A", 3000, ["A", "B", "C"]);
+cheap.discount = 300;
+const cb = breakdown(cheap);
+assert.equal(cb.grandTotal, 2700);
+assert.deepEqual(
+  cb.people.map((p) => p.total),
+  [900, 900, 900],
+);
+cheap.discount = 9999;
+assert.equal(breakdown(cheap).grandTotal, 0);
+assert.ok(breakdown(cheap).people.every((p) => p.total === 0));
+const meals = expense("A", 100, ["B"]);
+meals.items.push({ id: "j", name: "y", price: 300, portions: 1 });
+meals.members.A.claims = { j: 1 };
+meals.equalFees = 40;
+meals.discount = 110;
+const mb = breakdown(meals);
+assert.equal(mb.grandTotal, 330);
+assert.equal(
+  mb.people.reduce((s, p) => s + p.total, 0),
+  330,
+);
+assert.equal(mb.people.find((p) => p.uid === "B").total, 90);
+
+// Only a plain typed expense can be edited in place.
+assert.equal(canEditExpense(cheap), true);
+assert.equal(canEditExpense(meals), false);
+// The others hear about a change, once, in place of "added you".
+const changed = expense("A", 90, ["B"]);
+changed.editedAt = 50;
+assert.deepEqual(
+  tripNews([view([changed])], "B").map((n) => [n.kind, n.at]),
+  [["changed", 50]],
+);
 
 const site = "https://splitclub.web.app";
 assert.equal(tripCodeFrom(`${site}/trips/abc234`, site), "ABC234");

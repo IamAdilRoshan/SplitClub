@@ -224,12 +224,12 @@ function QuickSplit() {
                 <span
                   className={cn(
                     "relative rounded-full p-[3px]",
-                    on ? "bg-[#d3f564]" : "bg-transparent",
+                    on ? "bg-[var(--c-lav)]" : "bg-transparent",
                   )}
                 >
                   <Avatar name={p.name} uid={p.uid} size={56} />
                   {on && (
-                    <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-[#d3f564] text-[#101014]">
+                    <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-[var(--c-lav)] text-[#101014]">
                       <Check className="h-3.5 w-3.5" strokeWidth={3} />
                     </span>
                   )}

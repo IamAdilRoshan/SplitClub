@@ -199,7 +199,7 @@ function Import() {
             <Button
               size="sm"
               variant="secondary"
-              className="h-11"
+              className="h-12"
               onClick={() => setPicked(new Set(rows.map((r) => r.id)))}
             >
               Tick all
@@ -207,7 +207,7 @@ function Import() {
             <Button
               size="sm"
               variant="secondary"
-              className="h-11"
+              className="h-12"
               onClick={() => setPicked(new Set())}
             >
               Untick all
@@ -247,7 +247,7 @@ function Import() {
             })}
           </ul>
           <div className="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 px-4">
-            <div className="pop pop-lime mx-auto flex max-w-md items-center gap-3 p-3 shadow-[0_16px_32px_-12px_var(--shadow)]">
+            <div className="pop pop-blue mx-auto flex max-w-md items-center gap-3 p-3 shadow-[0_16px_32px_-12px_var(--shadow)]">
               <p className="min-w-0 flex-1 text-sm">
                 <b className="num block text-lg">{inr(total)}</b>
                 {chosen.length} ticked

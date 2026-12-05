@@ -3,10 +3,7 @@
     {
       "site": "splitclub",
       "public": ".output/public",
-      "ignore": [
-        "firebase.json",
-        "**/.DS_Store"
-      ],
+      "ignore": ["firebase.json", "**/.DS_Store"],
       "rewrites": [
         {
           "source": "**",
@@ -24,6 +21,10 @@
             {
               "key": "Referrer-Policy",
               "value": "strict-origin-when-cross-origin"
+            },
+            {
+              "key": "Content-Security-Policy",
+              "value": "frame-ancestors 'self'"
             }
           ]
         },
@@ -63,10 +64,7 @@
     {
       "site": "splitclub-68c14",
       "public": ".output/public",
-      "ignore": [
-        "firebase.json",
-        "**/.DS_Store"
-      ],
+      "ignore": ["firebase.json", "**/.DS_Store"],
       "rewrites": [
         {
           "source": "**",
@@ -84,6 +82,10 @@
             {
               "key": "Referrer-Policy",
               "value": "strict-origin-when-cross-origin"
+            },
+            {
+              "key": "Content-Security-Policy",
+              "value": "frame-ancestors 'self'"
             }
           ]
         },

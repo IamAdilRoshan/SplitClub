@@ -1,3 +1,4 @@
+import { errorText } from "@/lib/errors";
 import {
   createContext,
   useCallback,
@@ -30,6 +31,8 @@ import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { firebase, isFirebaseConfigured, useEmulators } from "@/lib/firebase";
 import { deletingAccount } from "@/lib/account";
 import { clearDrafts, saveDraft } from "@/lib/draft";
+import { clearIndexedDbPersistence, terminate, waitForPendingWrites } from "firebase/firestore";
+import { forgetOutbox } from "@/lib/outbox";
 import { saveLock } from "@/lib/lock";
 import { codeOf } from "@/lib/avatar";
 import { publishFace } from "@/lib/faces";
@@ -191,11 +194,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    const { auth, db } = firebase();
+    const uid = auth.currentUser?.uid;
+    // Nothing still waiting to be sent? Then this phone's copy of the account can go too.
+    const sent = await Promise.race([
+      waitForPendingWrites(db).then(
+        () => true,
+        () => false,
+      ),
+      new Promise<boolean>((done) => setTimeout(() => done(false), 3000)),
+    ]);
     // Also forget the native Google account, so the next sign-in can pick a different one.
     if (Capacitor.isNativePlatform()) await FirebaseAuthentication.signOut().catch(() => {});
-    await fbSignOut(firebase().auth);
+    await fbSignOut(auth);
     clearDrafts();
     saveLock(false);
+    if (!sent) return;
+    if (uid) forgetOutbox(uid);
+    // Fails if SplitClub is open in another tab; the copy then stays until the next sign-out.
+    await terminate(db)
+      .then(() => clearIndexedDbPersistence(db))
+      .catch(() => {});
+    window.location.reload();
   }, []);
 
   const value = useMemo<AuthState>(
@@ -240,21 +260,4 @@ export async function signInTestUser(): Promise<void> {
   );
 }
 
-export function authErrorMessage(e: unknown): string {
-  if (e instanceof FirebaseError) {
-    switch (e.code) {
-      case "auth/popup-closed-by-user":
-      case "auth/cancelled-popup-request":
-        return "Sign-in was cancelled.";
-      case "auth/popup-blocked":
-        return "Your browser blocked the sign-in popup. Allow popups and try again.";
-      case "auth/invalid-email":
-        return "That email address doesn't look right.";
-      case "auth/network-request-failed":
-        return "No internet connection.";
-      case "permission-denied":
-        return "You don't have permission to do that.";
-    }
-  }
-  return e instanceof Error ? e.message : "Something went wrong.";
-}
+export const authErrorMessage = errorText;

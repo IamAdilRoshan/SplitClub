@@ -41,7 +41,7 @@ export function Notifications() {
       >
         <Bell className="h-5 w-5" />
         {count > 0 && (
-          <span className="num absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-[#ff7ac8] px-1 text-center text-[11px] font-semibold leading-5 text-[#101014]">
+          <span className="num absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-[var(--c-pink)] px-1 text-center text-xs font-semibold leading-5 text-[#101014]">
             {count > 9 ? "9+" : count}
           </span>
         )}
@@ -69,7 +69,7 @@ export function Notifications() {
                   type="button"
                   aria-label="Dismiss reminder"
                   onClick={() => void dismissReminder(r).catch(() => {})}
-                  className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+                  className="press flex h-12 w-12 shrink-0 items-center justify-center rounded-full"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -144,7 +144,7 @@ function TripLine({ news, uid, close }: { news: TripNews; uid: string; close: ()
           type="button"
           disabled={busy}
           onClick={() => void leave()}
-          className="press mb-3 ml-11 h-9 rounded-full border border-input px-4 text-sm font-semibold disabled:opacity-50"
+          className="press mb-3 ml-11 h-12 rounded-full border border-input px-4 text-sm font-semibold disabled:opacity-50"
         >
           I wasn't there
         </button>

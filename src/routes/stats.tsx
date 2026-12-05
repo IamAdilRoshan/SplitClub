@@ -30,6 +30,7 @@ import {
 import { CATEGORIES, categorize, type Category, type CategoryId } from "@/lib/categories";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
+import { useKept } from "@/hooks/use-kept";
 import { useToday } from "@/hooks/use-draft";
 import {
   daysLeftInMonth,
@@ -69,7 +70,7 @@ const ICONS: Record<CategoryId, typeof Bus> = {
 function Stats() {
   const { user, profile } = useAuth();
   const { bills, expenses, ready } = useData();
-  const [range, setRange] = useState<Range>("6");
+  const [range, setRange] = useKept<Range>(`range:${user?.uid}`, "6");
   const today = useToday();
   const series = useMemo(
     () => (user ? monthlySeries(bills, expenses, user.uid, Number(range)) : []),
@@ -77,7 +78,7 @@ function Stats() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [bills, expenses, user, range, today],
   );
-  const [picked, setPicked] = useState<number | null>(null);
+  const [picked, setPicked] = useKept<number | null>(`month:${user?.uid}`, null);
   if (!user) return null;
 
   const idx = picked !== null && picked < series.length ? picked : series.length - 1;
@@ -232,7 +233,7 @@ function Stats() {
                     type="button"
                     onClick={exportCsv}
                     aria-label="Download this month as CSV"
-                    className="press -my-1 flex h-11 items-center gap-1.5 rounded-full bg-secondary px-4 text-xs font-medium"
+                    className="press -my-1 flex h-12 items-center gap-1.5 rounded-full bg-secondary px-4 text-xs font-medium"
                   >
                     <Download className="h-4 w-4" /> Export
                   </button>
@@ -276,7 +277,7 @@ function MonthBars({
   const last = n - 1; // the series always ends at the current month
   return (
     <figure className="mt-3">
-      <p className="num flex items-center justify-end gap-1.5 text-[11px] font-medium">
+      <p className="num flex items-center justify-end gap-1.5 text-xs font-medium">
         <span className="w-5 border-t-2 border-dashed border-[#101014]/60" aria-hidden />
         Budget {inr(budget)}
       </p>
@@ -286,7 +287,7 @@ function MonthBars({
           style={{ bottom: 22 + (budget / max) * H }}
           aria-hidden
         />
-        <div className={cn("flex items-end pt-1.5", n > 6 ? "gap-1" : "gap-2")}>
+        <div className={cn("flex items-end pt-1.5", "gap-1")}>
           {series.map((s, i) => (
             <button
               key={s.from}
@@ -315,7 +316,7 @@ function MonthBars({
               </span>
               <span
                 className={cn(
-                  "mt-1 h-[18px] text-[11px]",
+                  "mt-1 h-[18px] text-xs",
                   i === selected ? "font-bold" : "font-medium",
                 )}
               >
@@ -455,7 +456,7 @@ function CategoryHero({ group, total }: { group: Group; total: number }) {
         {stats.map((x) => (
           <div key={x.label} className="rounded-[16px] bg-white/55 px-2 py-2 text-center">
             <dd className="num text-base font-bold">{x.value}</dd>
-            <dt className="text-[11px]">{x.label}</dt>
+            <dt className="text-xs">{x.label}</dt>
           </div>
         ))}
       </dl>
@@ -488,7 +489,7 @@ function ItemList({ lines, uid, color }: { lines: SpendLine[]; uid: string; colo
               aria-hidden
             >
               <b className="num text-base leading-none">{new Date(l.createdAt).getDate()}</b>
-              <span className="text-[10px]">
+              <span className="text-xs">
                 {new Date(l.createdAt).toLocaleDateString("en-IN", { month: "short" })}
               </span>
             </span>
@@ -511,7 +512,7 @@ function ItemList({ lines, uid, color }: { lines: SpendLine[]; uid: string; colo
                 type="button"
                 aria-label={`Remove ${l.title}`}
                 onClick={() => void remove(l.id)}
-                className="-mr-2 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-destructive"
+                className="tap relative -mr-2 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-destructive"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -560,12 +561,12 @@ function LastWeek({
           <span
             key={d.from}
             className={cn(
-              "flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center rounded-full border text-[10px]",
+              "flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center rounded-full border text-xs",
               i === 6 ? "border-foreground bg-foreground text-background" : "border-input",
             )}
           >
             {d.label}
-            <b className="num text-[11px]">
+            <b className="num text-xs">
               {d.amount === 0
                 ? "–"
                 : d.amount >= 1000

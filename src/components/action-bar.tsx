@@ -6,7 +6,7 @@ import { BottomFade } from "./bottom-fade";
 export function ActionBar({
   label,
   value,
-  tone = "pop-lime",
+  tone = "pop-blue",
   children,
 }: {
   label: string;

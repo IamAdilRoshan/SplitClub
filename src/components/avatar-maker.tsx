@@ -40,7 +40,7 @@ export function AvatarMaker({
         <button
           type="button"
           onClick={() => setLook(randomLook())}
-          className="press absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-button text-primary-foreground"
+          className="press absolute bottom-3 right-3 flex h-12 w-12 items-center justify-center rounded-full bg-button text-primary-foreground"
           aria-label="Shuffle"
         >
           <Shuffle className="h-5 w-5" />
@@ -55,7 +55,7 @@ export function AvatarMaker({
             aria-selected={p.part === tab}
             onClick={() => setTab(p.part)}
             className={cn(
-              "h-11 shrink-0 rounded-full px-4 text-sm font-medium",
+              "h-12 shrink-0 rounded-full px-4 text-sm font-medium",
               p.part === tab ? "bg-foreground text-background" : "bg-secondary",
             )}
           >
@@ -96,7 +96,7 @@ export function AvatarMaker({
           </button>
         ))}
         {tab === "backgroundColor" && (
-          <label className="press relative flex aspect-square flex-col items-center justify-center gap-1 rounded-[18px] bg-secondary text-[11px] font-medium">
+          <label className="press relative flex aspect-square flex-col items-center justify-center gap-1 rounded-[18px] bg-secondary text-xs font-medium">
             <Pipette className="h-5 w-5" />
             Any colour
             <input

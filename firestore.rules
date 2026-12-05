@@ -27,7 +27,8 @@ service cloud.firestore {
     // carry a username whose lock it owns, and a lock may only exist for the profile using it,
     // so both are written together in one transaction (see claimUsername).
     match /usernames/{handle} {
-      allow get: if signedIn();
+      // Members only: a throwaway guest must not turn a username into an account id.
+      allow get: if member();
       allow create: if member()
         && validHandle(handle)
         && request.resource.data.keys().hasOnly(['uid', 'name'])
@@ -164,7 +165,7 @@ service cloud.firestore {
     // Its expenses are ordinary bills carrying its code. Each person writes only their own entry.
     match /trips/{code} {
       function validTripEntry(m) {
-        return m.keys().hasOnly(['name', 'joinedAt', 'upi', 'got', 'sent'])
+        return m.keys().hasOnly(['name', 'joinedAt', 'upi', 'got', 'sent', 'addedBy'])
           && m.name is string && m.name.size() > 0 && m.name.size() <= 40
           && m.joinedAt is number
           && m.get('upi', '') is string && m.get('upi', '').size() <= 60
@@ -172,8 +173,8 @@ service cloud.firestore {
           && m.get('sent', {}) is map && m.get('sent', {}).size() <= 100;
       }
 
-      // Joining needs the code, like a bill.
-      allow get: if signedIn();
+      // Joining needs the code, like a bill, and a real account: it shows everyone's UPI ID.
+      allow get: if member();
       allow list: if member() && request.auth.uid in resource.data.memberIds;
 
       allow create: if member()
@@ -189,8 +190,35 @@ service cloud.firestore {
         && request.resource.data.members.keys().hasOnly([request.auth.uid])
         && validTripEntry(request.resource.data.members[request.auth.uid]);
 
+      // Someone on the trip adding one friend who has them in their own friend list. Only a new,
+      // bare entry: no money notes, and nobody already there can be touched.
+      function addsFriend() {
+        let uid = request.auth.uid;
+        let before = resource.data;
+        let after = request.resource.data;
+        let n = before.memberIds.size();
+        let added = after.memberIds[n];
+        return uid in before.memberIds
+          && after.diff(before).affectedKeys().hasOnly(['members', 'memberIds'])
+          && after.memberIds.size() == n + 1
+          && n < 50
+          && !(added in before.memberIds)
+          && after.memberIds == before.memberIds.concat([added])
+          && after.members.diff(before.members).affectedKeys().hasOnly([added])
+          && after.members[added].keys().hasOnly(['name', 'joinedAt', 'addedBy'])
+          && after.members[added].addedBy == uid
+          && validTripEntry(after.members[added])
+          && uid in get(/databases/$(database)/documents/users/$(added)).data.get('friends', {});
+      }
+
       // Joining, or changing your own entry. Nothing else about a trip changes.
-      allow update: if member()
+      function ownEntry() {
+        return request.resource.data.members.get(request.auth.uid, {}).get('addedBy', '')
+          == resource.data.members.get(request.auth.uid, {}).get('addedBy', '');
+      }
+
+      allow update: if member() && addsFriend();
+      allow update: if member() && ownEntry()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds'])
         && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])
         && request.resource.data.memberIds.toSet().difference(resource.data.memberIds.toSet()).hasOnly([request.auth.uid])
@@ -239,7 +267,7 @@ service cloud.firestore {
       function billFields() {
         return ['code', 'restaurant', 'upi', 'hostId', 'hostName', 'createdAt', 'status',
                 'taxAmount', 'serviceCharge', 'tip', 'equalFees', 'items', 'members', 'memberIds',
-                'paidBy', 'payments', 'trip'];
+                'paidBy', 'payments', 'trip', 'discount', 'editedAt'];
       }
 
       // The shape every screen relies on. Another person's list shows this bill too.
@@ -255,6 +283,9 @@ service cloud.firestore {
           && b.get('serviceCharge', 0) is number
           && b.get('tip', 0) is number
           && b.get('equalFees', 0) is number
+          && b.get('discount', 0) is number
+          && b.get('discount', 0) >= 0
+          && b.get('editedAt', 0) is number
           && b.get('paidBy', '') is string
           && b.get('payments', {}) is map;
       }
@@ -302,8 +333,10 @@ service cloud.firestore {
       allow list: if signedIn() && (request.auth.uid in resource.data.memberIds
         || ('trip' in resource.data && onTrip(resource.data.trip)));
 
-      allow create: if signedIn()
+      // Only real accounts make bills; guests join them by code.
+      allow create: if member()
         && code.matches('^[A-Z0-9]{6}$')
+        && request.resource.data.createdAt is number
         && request.resource.data.code == code
         && request.resource.data.hostId == request.auth.uid
         && request.resource.data.memberIds == [request.auth.uid]

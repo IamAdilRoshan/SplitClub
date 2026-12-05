@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { Search, X } from "lucide-react";
 import { MemberShell } from "@/components/app-shell";
@@ -6,6 +5,7 @@ import { BillList } from "@/components/bill-row";
 import { PageHeader, SectionTitle } from "@/components/kit";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
+import { useKept } from "@/hooks/use-kept";
 import { FOLDERS, folderTitle, inFolder, type Folder } from "@/lib/folders";
 import { myBalanceOn, myShare, looseBills } from "@/lib/insights";
 import { inr } from "@/lib/split";
@@ -29,8 +29,8 @@ function FolderPage() {
   const folder = Route.useParams().folder as Folder;
   const { user } = useAuth();
   const { bills: every, ready, trips } = useData();
-  const [searching, setSearching] = useState(false);
-  const [q, setQ] = useState("");
+  const [searching, setSearching] = useKept(`searching:${user?.uid}:${folder}`, false);
+  const [q, setQ] = useKept(`search:${user?.uid}:${folder}`, "");
   if (!user) return null;
 
   const s = q.trim().toLowerCase();
@@ -57,7 +57,7 @@ function FolderPage() {
               setSearching((v) => !v);
               setQ("");
             }}
-            className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary"
+            className="-mr-2 flex h-12 w-12 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary"
           >
             {searching ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
           </button>
@@ -69,7 +69,8 @@ function FolderPage() {
       {searching && (
         <input
           type="search"
-          autoFocus
+          // Coming back to a search already typed shouldn't pop the keyboard.
+          autoFocus={!q}
           aria-label="Search bills"
           placeholder="Place, person or code"
           className="field mb-5 animate-in fade-in slide-in-from-top-1 duration-200"

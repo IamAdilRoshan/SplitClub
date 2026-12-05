@@ -6,19 +6,11 @@ export const inr = (n: number, opts: { decimals?: boolean } = {}) =>
     maximumFractionDigits: opts.decimals ? 2 : 0,
   })}`;
 
-const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-const CODE_DIGITS = "23456789";
+// No 0/O or 1/I. 32 characters in any position: about a billion codes, so guessing one is slow.
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export function makeRoomCode(): string {
-  const pick = (s: string) => s.charAt(crypto.getRandomValues(new Uint32Array(1))[0]! % s.length);
-  return (
-    pick(CODE_LETTERS) +
-    pick(CODE_LETTERS) +
-    pick(CODE_LETTERS) +
-    pick(CODE_DIGITS) +
-    pick(CODE_DIGITS) +
-    pick(CODE_DIGITS)
-  );
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => CODE_CHARS[n % 32]).join("");
 }
 
 export const isUpi = (s: string) => /^[\w.-]{2,}@[a-z]{2,}$/i.test(s.trim());
@@ -61,6 +53,8 @@ export type PersonShare = {
   tax: number;
   /** Their equal part of delivery/packaging/platform fees, part of `extras`. */
   fees: number;
+  /** Their part of the bill's discount. */
+  off: number;
   /** GST + service + tip + fees. */
   extras: number;
   /** Whole rupees. Non-hosts are rounded; the host absorbs the rounding. */
@@ -76,6 +70,8 @@ export type Breakdown = {
   taxTotal: number;
   /** Fees split equally (delivery, packaging, platform). */
   feesTotal: number;
+  /** Discount actually applied: never more than the bill. */
+  discountTotal: number;
   extras: number;
   grandTotal: number;
   people: PersonShare[];
@@ -136,7 +132,9 @@ function allocate(
  */
 /** Who paid the bill: `paidBy` if they're still at the table, else the host. */
 export const payerOf = (bill: Bill): string =>
-  bill.paidBy && bill.members[bill.paidBy] ? bill.paidBy : bill.hostId;
+  bill.paidBy && Object.prototype.hasOwnProperty.call(bill.members, bill.paidBy)
+    ? bill.paidBy
+    : bill.hostId;
 
 /**
  * The simple case, the host paid alone, is ticked off person by person. Anything else
@@ -200,7 +198,7 @@ function settle(bill: Bill, people: PersonShare[], total: number, unclaimed: num
   const payer = payerOf(bill);
   const paidIn: Record<string, number> = {};
   for (const [id, n] of Object.entries(bill.payments ?? { [payer]: total }))
-    if (bill.members[id] && n > 0) paidIn[id] = n;
+    if (Object.prototype.hasOwnProperty.call(bill.members, id) && n > 0) paidIn[id] = n;
 
   const net: Record<string, number> = {};
   for (const p of people) net[p.uid] = (paidIn[p.uid] ?? 0) - p.total;
@@ -209,7 +207,12 @@ function settle(bill: Bill, people: PersonShare[], total: number, unclaimed: num
   const done: Settlement["done"] = [];
   const record = (from: string, to: string, amount: number, ticked?: boolean) => {
     // Written by members themselves, so anything odd is ignored.
-    if (from === to || !(from in net) || !(Number.isFinite(amount) && amount > 0)) return;
+    if (
+      from === to ||
+      !Object.prototype.hasOwnProperty.call(net, from) ||
+      !(Number.isFinite(amount) && amount > 0)
+    )
+      return;
     net[from]! += amount;
     net[to]! -= amount;
     done.push({ from, to, amount, ...(ticked && { ticked }) });
@@ -258,7 +261,13 @@ export function breakdown(bill: Bill): Breakdown {
   const feesTotal = bill.equalFees || 0;
   const feesEach = ids.length > 0 ? feesTotal / ids.length : 0;
   const extras = taxTotal + serviceTip + feesTotal;
-  const grandTotal = Math.round(foodTotal + extras);
+  // A discount shrinks every share by the same fraction, so nobody can end up below zero.
+  // shortcut: per-item GST rates are still worked out on the price before the discount.
+  const gross = foodTotal + extras;
+  const asked = Number.isFinite(bill.discount) ? (bill.discount as number) : 0;
+  const discountTotal = Math.min(Math.max(0, asked), gross);
+  const cut = gross > 0 ? discountTotal / gross : 0;
+  const grandTotal = Math.round(gross - discountTotal);
 
   const shared = isShared(bill);
   const people: PersonShare[] = ids.map((uid) => {
@@ -271,7 +280,8 @@ export function breakdown(bill: Bill): Breakdown {
     // Once paid, a share is what they actually paid; the payer absorbs any later change.
     const frozen =
       !shared && !isPayer && m?.paid && typeof m.paidAmount === "number" ? m.paidAmount : null;
-    const total = frozen ?? Math.round(f + e);
+    const off = (f + e) * cut;
+    const total = frozen ?? Math.round(f + e - off);
     return {
       uid,
       name: m?.name ?? (uid === bill.hostId ? bill.hostName : "Guest"),
@@ -279,6 +289,7 @@ export function breakdown(bill: Bill): Breakdown {
       food: f,
       tax,
       fees: feesEach,
+      off,
       extras: e,
       total,
       // Someone who owes nothing counts as paid, so they never hold a bill open.
@@ -306,6 +317,7 @@ export function breakdown(bill: Bill): Breakdown {
       foodTotal,
       taxTotal,
       feesTotal,
+      discountTotal,
       extras,
       grandTotal,
       people,
@@ -320,6 +332,7 @@ export function breakdown(bill: Bill): Breakdown {
     foodTotal,
     taxTotal,
     feesTotal,
+    discountTotal,
     extras,
     grandTotal,
     people,
@@ -335,12 +348,36 @@ export function breakdown(bill: Bill): Breakdown {
  */
 export function isSound(bill: Bill): boolean {
   try {
+    const text = (v: unknown) => typeof v === "string";
+    const maybeText = (v: unknown) => v === undefined || text(v);
+    const maybeNum = (v: unknown) => v === undefined || Number.isFinite(v);
+    const time = (v: number) => Number.isFinite(v) && !Number.isNaN(new Date(v).getTime());
+    // "toString" and friends as an id would be found on every object.
+    const id = (v: unknown) => typeof v === "string" && !(v in Object.prototype);
     return (
-      typeof bill.restaurant === "string" &&
-      bill.items.every((i) => typeof i.name === "string") &&
-      Object.values(bill.members).every(
-        (m) => typeof m.name === "string" && ["string", "undefined"].includes(typeof m.upi),
+      [bill.code, bill.restaurant, bill.hostName].every(text) &&
+      maybeText(bill.upi) &&
+      maybeText(bill.paidBy) &&
+      id(bill.hostId) &&
+      time(bill.createdAt) &&
+      [
+        bill.taxAmount,
+        bill.serviceCharge,
+        bill.tip,
+        bill.equalFees,
+        bill.discount,
+        bill.editedAt,
+      ].every(maybeNum) &&
+      bill.items.every(
+        (i) =>
+          text(i.name) && Number.isFinite(i.price) && maybeNum(i.portions) && maybeNum(i.taxRate),
       ) &&
+      bill.memberIds.every(id) &&
+      Object.entries(bill.members).every(
+        ([k, m]) =>
+          id(k) && text(m.name) && maybeText(m.upi) && time(m.joinedAt) && maybeNum(m.paidAmount),
+      ) &&
+      Object.entries(bill.payments ?? {}).every(([k, n]) => id(k) && Number.isFinite(n)) &&
       Number.isFinite(breakdown(bill).grandTotal)
     );
   } catch {

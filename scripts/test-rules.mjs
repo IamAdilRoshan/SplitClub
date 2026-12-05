@@ -22,6 +22,10 @@ import {
   getDocs,
   addDoc,
   writeBatch,
+  disableNetwork,
+  enableNetwork,
+  getDocFromCache,
+  getDocFromServer,
 } from "firebase/firestore";
 
 const cfg = { apiKey: "demo-key", projectId: "demo-splitclub", appId: "demo" };
@@ -66,7 +70,8 @@ async function expect(label, shouldWork, fn) {
     );
   }
 }
-const host = await person("host"),
+// Hosting a bill needs a real account; guests only join.
+const host = await member("host"),
   guest = await person("guest"),
   stranger = await person("stranger");
 const code = "ABC234",
@@ -498,11 +503,42 @@ await expect("friend joins as themselves", true, () =>
 await expect("lists my trips", true, () =>
   getDocs(query(collection(tb.db, "trips"), where("memberIds", "array-contains", tb.uid))),
 );
+const td = await member("tripd");
+const put = (by, who_, extra = {}) =>
+  updateDoc(trip(by), {
+    [`members.${who_.uid}`]: { name: "D", joinedAt: 2, addedBy: by.uid, ...extra },
+    memberIds: arrayUnion(who_.uid),
+  });
+await expect("can't add someone who isn't a friend", false, () => put(tb, td));
+await setDoc(
+  doc(td.db, "users", td.uid),
+  { displayName: "D", upi: "", monthlyBudget: 1, friends: { [tb.uid]: { name: "B" } } },
+  { merge: true },
+);
+await expect("an outsider can't add anyone", false, () => put(tc, td));
+await expect("can't add a friend with money notes filled in", false, () =>
+  put(tb, td, { got: { [tb.uid]: 500 } }),
+);
+await expect("can't add under another's name", false, () => put(tb, td, { addedBy: ta.uid }));
+await expect("member adds a friend", true, () => put(tb, td));
+await expect("the added friend saves their UPI ID", true, () =>
+  updateDoc(trip(td), { [`members.${td.uid}.upi`]: "d@upi" }),
+);
+await expect("can't change who added you", false, () =>
+  updateDoc(trip(td), { [`members.${td.uid}.addedBy`]: ta.uid }),
+);
+await expect("can't rewrite someone already on the trip", false, () => put(tb, td));
 await expect("can't mark money received for another", false, () =>
   updateDoc(trip(tb), { [`members.${ta.uid}.got.${tb.uid}`]: 100 }),
 );
 await expect("receiver records money received", true, () =>
   updateDoc(trip(ta), { [`members.${ta.uid}.got.${tb.uid}`]: 100 }),
+);
+await expect("sender can't undo the receiver's record", false, () =>
+  updateDoc(trip(tb), { [`members.${ta.uid}.got.${tb.uid}`]: deleteField() }),
+);
+await expect("receiver undoes it", true, () =>
+  updateDoc(trip(ta), { [`members.${ta.uid}.got.${tb.uid}`]: deleteField() }),
 );
 await expect("sender says they paid", true, () =>
   updateDoc(trip(tb), { [`members.${tb.uid}.sent.${ta.uid}`]: 100 }),
@@ -536,8 +572,157 @@ await expect("outsider can't list trip bills", false, () => onTripBills(tc));
 await expect("my own bill list still works", true, () =>
   getDocs(query(collection(ta.db, "bills"), where("memberIds", "array-contains", ta.uid))),
 );
+const edit = (p, change) => updateDoc(doc(p.db, "bills", bcode), change);
+await expect("host adds a discount and marks the edit", true, () =>
+  edit(ta, { discount: 20, editedAt: 5 }),
+);
+await expect("discount can't be negative", false, () => edit(ta, { discount: -5 }));
+await expect("discount must be a number", false, () => edit(ta, { discount: "5" }));
+await expect("friend can't change someone else's expense", false, () => edit(tb, { discount: 1 }));
 await expect("host can't move it out of the trip", false, () =>
   updateDoc(doc(ta.db, "bills", bcode), { trip: deleteField() }),
+);
+
+// A code made offline might already be someone else's bill: the write must change nothing.
+await expect("a trip friend can't write their own bill over someone else's code", false, () =>
+  setDoc(doc(tb.db, "bills", bcode), tbill(tb)),
+);
+await expect("an outsider can't either", false, () =>
+  setDoc(doc(tc.db, "bills", bcode), tbill(tc)),
+);
+await expect("friend can't slip a discount onto someone else's bill", false, () =>
+  edit(tb, { discount: 5, editedAt: 9 }),
+);
+
+// Added with no signal: the same two writes the app queues, sent in order once it's back.
+const queue = async (p, code) => {
+  const ref = doc(p.db, "bills", code);
+  await disableNetwork(p.db);
+  const made = setDoc(ref, { ...tbill(p), code });
+  const filled = updateDoc(ref, {
+    "members.queued_friend": { name: "B", joinedAt: 2, claims: { i1: 1 } },
+    memberIds: arrayUnion("queued_friend"),
+  });
+  const both = Promise.all([made, filled]);
+  both.catch(() => {});
+  const here = await getDocFromCache(ref);
+  if (!here.exists() || !here.metadata.hasPendingWrites) throw new Error("not on the phone");
+  await enableNetwork(p.db);
+  await both;
+  const there = await getDocFromServer(ref);
+  if (there.data().memberIds.length !== 2) throw new Error("sharers missing");
+};
+await expect("expense queued offline arrives with its sharers", true, () =>
+  queue(ta, `Q${bcode.slice(1)}`),
+);
+await expect("an outsider's queued trip expense is still refused", false, () =>
+  queue(tc, `R${bcode.slice(1)}`),
+);
+
+console.log("Attacks");
+const anon = await person("anon"),
+  evil = await member("evil"),
+  victim = await member("victim");
+const stamp = Date.now().toString(36).toUpperCase().slice(-4);
+const own = (p, c, more = {}) => ({
+  ...bill,
+  code: c,
+  hostId: p.uid,
+  members: { [p.uid]: { name: "X", joinedAt: 1, claims: {} } },
+  memberIds: [p.uid],
+  ...more,
+});
+const handle = `v_${stamp.toLowerCase()}`;
+const setup = writeBatch(victim.db);
+setup.set(doc(victim.db, "usernames", handle), { uid: victim.uid, name: "Victim" });
+setup.set(doc(victim.db, "users", victim.uid), {
+  displayName: "Victim",
+  upi: "",
+  monthlyBudget: 1,
+  username: handle,
+});
+await expect("victim sets up an account", true, () => setup.commit());
+const vtrip = `VT${stamp}`;
+await expect("victim makes a trip", true, () =>
+  setDoc(doc(victim.db, "trips", vtrip), {
+    code: vtrip,
+    name: "Goa",
+    hostId: victim.uid,
+    createdAt: 1,
+    members: { [victim.uid]: { name: "V", joinedAt: 1 } },
+    memberIds: [victim.uid],
+  }),
+);
+await expect("a throwaway guest can't create a bill (to drop it on someone)", false, () =>
+  setDoc(doc(anon.db, "bills", `AN${stamp}`), own(anon, `AN${stamp}`)),
+);
+await expect("a throwaway guest can't turn a username into an account id", false, () =>
+  getDoc(doc(anon.db, "usernames", handle)),
+);
+await expect("a member can still look up a username", true, () =>
+  getDoc(doc(evil.db, "usernames", handle)),
+);
+await expect("a throwaway guest can't open a trip and read everyone's UPI", false, () =>
+  getDoc(doc(anon.db, "trips", vtrip)),
+);
+await expect("a member with the code can still open a trip to join", true, () =>
+  getDoc(doc(evil.db, "trips", vtrip)),
+);
+await expect("a bill can't carry a date that crashes screens", false, () =>
+  setDoc(doc(evil.db, "bills", `DT${stamp}`), own(evil, `DT${stamp}`, { createdAt: "soon" })),
+);
+await expect("a bill can't be created with someone else already on it", false, () =>
+  setDoc(
+    doc(evil.db, "bills", `FR${stamp}`),
+    own(evil, `FR${stamp}`, { memberIds: [evil.uid, victim.uid] }),
+  ),
+);
+for (const name of [
+  "bills",
+  "trips",
+  "usernames",
+  "users",
+  "avatars",
+  "friendRequests",
+  "reminders",
+])
+  await expect(`nobody can list every one of ${name}`, false, () =>
+    getDocs(collection(evil.db, name)),
+  );
+await expect("nobody can read someone's profile", false, () =>
+  getDoc(doc(evil.db, "users", victim.uid)),
+);
+await expect("nobody can read someone's expenses", false, () =>
+  getDocs(collection(evil.db, "users", victim.uid, "expenses")),
+);
+await expect("nobody can replace someone's avatar", false, () =>
+  setDoc(doc(evil.db, "avatars", victim.uid), { look: "x" }),
+);
+await expect("nobody can delete someone's username", false, () =>
+  deleteDoc(doc(evil.db, "usernames", handle)),
+);
+await expect("nobody can take over someone's trip", false, () =>
+  updateDoc(doc(evil.db, "trips", vtrip), { hostId: evil.uid }),
+);
+await expect("nobody can send a friend request as someone else", false, () =>
+  setDoc(doc(evil.db, "friendRequests", `${victim.uid}_${evil.uid}`), {
+    from: victim.uid,
+    to: evil.uid,
+    fromName: "V",
+    createdAt: 1,
+  }),
+);
+await expect("nobody can nag a person who isn't their friend", false, () =>
+  setDoc(doc(evil.db, "reminders", `${evil.uid}_${victim.uid}`), {
+    from: evil.uid,
+    to: victim.uid,
+    fromName: "E",
+    amount: 5,
+    createdAt: 1,
+  }),
+);
+await expect("no made-up collections", false, () =>
+  setDoc(doc(evil.db, "anything", "x"), { a: 1 }),
 );
 
 console.log(`\n${pass} passed, ${fail} failed`);

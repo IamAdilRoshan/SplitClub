@@ -157,7 +157,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
           type="button"
           onClick={done}
           className={cn(
-            "min-h-11 rounded-full bg-white/60 px-4 text-sm font-semibold transition-opacity",
+            "min-h-12 rounded-full bg-white/60 px-4 text-sm font-semibold transition-opacity",
             last && "pointer-events-none opacity-0",
           )}
         >

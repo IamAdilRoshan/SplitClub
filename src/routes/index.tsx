@@ -1,12 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRight, Hash, Keyboard, ScanLine } from "lucide-react";
-import bellArt from "@/assets/3d/bell.webp";
+import bagArt from "@/assets/3d/bag.webp";
 import doneArt from "@/assets/3d/done.webp";
 import walletArt from "@/assets/3d/wallet.webp";
 import coinArt from "@/assets/3d/coin.webp";
 import receiptArt from "@/assets/3d/receipt.webp";
 import { Notifications } from "@/components/reminders";
 import { Tour } from "@/components/tour";
+import { Waiting } from "@/components/waiting";
 import { MemberShell } from "@/components/app-shell";
 import { BillList } from "@/components/bill-row";
 import { TripRow } from "@/components/trip-row";
@@ -69,7 +70,7 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const { user, profile } = useAuth();
-  const { bills, expenses, ready, trips } = useData();
+  const { bills, expenses, ready, trips, problem } = useData();
   useToday(); // redraws the date and this month after time away
   if (!user) return null;
   const unfinished = loadDraft<PendingPay>(payKey(user.uid))?.value;
@@ -89,7 +90,7 @@ function Home() {
   const activity = recentActivity(bills, expenses, user.uid);
   const left = budget - spent;
   const hopping = !walletSeen();
-  const solid = "press flex h-14 items-center rounded-full bg-button text-primary-foreground";
+  const solid = "press flex min-h-14 items-center rounded-full bg-button text-primary-foreground";
   const quiet =
     "press flex h-14 items-center justify-center gap-2 rounded-full border border-input bg-card font-semibold";
 
@@ -97,7 +98,7 @@ function Home() {
     <div className="space-y-4">
       <Tour />
       {unfinished && (
-        <Link to="/pay" className="pop pop-orange press mt-3 block p-4 text-sm font-semibold">
+        <Link to="/pay" className="pop pop-pink press mt-3 block p-4 text-sm font-semibold">
           Finish your payment to {parseUpiQr(unfinished.raw)?.pn ?? "the shop"}
           <span className="block font-normal">
             {unfinished.step === "paid" ? "Say what it was." : "Check it before paying again."}
@@ -106,7 +107,7 @@ function Home() {
       )}
       <header className="flex items-center gap-2 pt-3">
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-semibold leading-tight">
+          <h1 className="line-clamp-2 break-words text-xl font-semibold leading-tight">
             Hello, {name.split(" ")[0]}
           </h1>
           <p className="text-xs text-muted-foreground">
@@ -127,14 +128,14 @@ function Home() {
         </Link>
       </header>
 
-      {/* The card stays lavender: orange blocks mean money owed. The warning is the pill below. */}
+      {/* The card stays lavender: orange blocks mean money owed. The warning is the pill. */}
       {/* The whole card opens Money; the arrow says so, down where a thumb is. */}
       <Link
         to="/stats"
         data-tour="budget"
         aria-label={`Spent ${inr(spent)} of ${inr(budget)} this month. Open spending`}
         onClick={sawWallet}
-        className="pop pop-lav press relative z-10 block px-4 pb-4 pt-4"
+        className="pop pop-lav press relative z-10 block p-4"
       >
         <img
           src={walletArt}
@@ -148,19 +149,24 @@ function Home() {
         />
         <span
           aria-hidden
-          className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#101014] text-white"
+          className="absolute bottom-3 right-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#101014] text-white"
         >
           <ArrowUpRight className="h-5 w-5" />
         </span>
+        {/* Sized in em, so the ring grows with the phone's text size and stays centred. */}
         <div
-          className="relative mx-auto aspect-square w-full max-w-[172px]"
+          className="relative mx-auto grid aspect-square w-[min(100%,12em)] place-items-center"
           role="meter"
           aria-valuemin={0}
           aria-valuemax={budget}
           aria-valuenow={Math.round(spent)}
           aria-label="Monthly budget used"
         >
-          <svg viewBox="0 0 214 214" className="h-full w-full rotate-[135deg]" aria-hidden>
+          <svg
+            viewBox="0 0 214 214"
+            className="absolute inset-0 h-full w-full rotate-[135deg]"
+            aria-hidden
+          >
             <circle
               cx="107"
               cy="107"
@@ -186,16 +192,27 @@ function Home() {
               />
             )}
           </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <div className="relative px-[13%] text-center">
             <p className="text-xs">Spent this month</p>
-            <p className="num text-[31px] font-bold leading-tight tracking-tight">{inr(spent)}</p>
-            <p className="num text-[11px]">of {inr(budget)}</p>
+            <p
+              className={cn(
+                "num font-bold leading-tight tracking-tight",
+                inr(spent).length > 7 ? "text-[25px]" : "text-[31px]",
+              )}
+            >
+              {inr(spent)}
+            </p>
+            <p className="num text-xs">of {inr(budget)}</p>
           </div>
         </div>
-        {/* Pulled up into the ring's open bottom. Narrow phones keep clear of the arrow. */}
-        <p className="num relative -mt-5 text-center text-sm font-semibold max-[359px]:pr-10">
+        {/* Pulled up into the ring's open bottom; equal padding keeps it centred beside the arrow. */}
+        <p className="num relative -mt-5 px-14 text-center text-sm font-semibold">
           {/* From 80%, so the warning comes before the limit, not after. */}
-          <span className={cn(pct >= 80 && "rounded-full bg-[#101014] px-3 py-1 text-[#ffbd59]")}>
+          <span
+            className={cn(
+              pct >= 80 && "inline-block rounded-[14px] bg-[#101014] px-3 py-1 text-[#ff8fd0]",
+            )}
+          >
             {over ? `Over by ${inr(-left)}` : `${inr(left)} left to spend`}
           </span>
         </p>
@@ -215,7 +232,7 @@ function Home() {
               to="/create"
               search={{ mode: "type" }}
               aria-label="Type a bill"
-              className="flex h-11 w-12 shrink-0 items-center justify-center rounded-full bg-[rgb(128_128_128/0.22)]"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[rgb(128_128_128/0.22)]"
             >
               <Keyboard className="h-5 w-5" />
             </Link>
@@ -234,11 +251,25 @@ function Home() {
         </Link>
       </div>
 
-      <section data-tour="owed" className="grid scroll-mb-28 grid-cols-2 gap-2.5">
-        <Link to="/friends" className="pop pop-lime press relative min-h-[96px] p-4">
+      <Waiting uid={user.uid} />
+
+      <section data-tour="owed" className="flex scroll-mb-28 flex-wrap gap-2.5">
+        <Link
+          to="/friends"
+          className="pop pop-lime press relative min-h-[96px] flex-1 basis-[calc(50%-0.3125rem)] p-4"
+        >
           <span className="block text-xs">You'll get back</span>
-          <span className="num relative z-10 block text-[28px] font-bold leading-tight">
-            {inr(owedToMe)}
+          <span className="relative z-10 flex flex-wrap items-end">
+            {/* A long amount steps down, so it stops short of the coin. */}
+            <span
+              className={cn(
+                "num font-bold leading-tight",
+                inr(owedToMe).length > 6 ? "text-[24px]" : "text-[28px]",
+              )}
+            >
+              {inr(owedToMe)}
+            </span>
+            <span aria-hidden className="h-8 w-7" />
           </span>
           <img
             src={coinArt}
@@ -248,9 +279,12 @@ function Home() {
             className="pointer-events-none absolute -bottom-3 -right-3 h-16 w-16 drop-shadow-[0_10px_8px_rgba(16,16,20,0.3)] [transform:rotate(-26deg)_scaleX(1.15)_rotate(26deg)_rotate(4deg)]"
           />
         </Link>
-        <Link to="/friends" className="pop pop-orange press relative min-h-[96px] p-4">
+        <Link
+          to="/friends"
+          className="pop pop-orange press relative min-h-[96px] flex-1 basis-[calc(50%-0.3125rem)] p-4"
+        >
           <img
-            src={bellArt}
+            src={bagArt}
             alt=""
             aria-hidden
             className="pointer-events-none absolute -right-3 -top-3 h-16 w-16"
@@ -268,7 +302,10 @@ function Home() {
         <SectionTitle
           action={
             bills.length > 0 && (
-              <Link to="/bills" className="text-sm font-medium text-primary">
+              <Link
+                to="/bills"
+                className="-my-3.5 -mr-1 flex min-h-12 min-w-12 items-center justify-end pr-1 text-sm font-medium text-primary"
+              >
                 See all
               </Link>
             )
@@ -293,15 +330,17 @@ function Home() {
                   >
                     <img src={receiptArt} alt="" aria-hidden className="h-10 w-10" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{b.restaurant}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
+                      <span className="line-clamp-2 break-words font-semibold">{b.restaurant}</span>
+                      <span className="block text-xs text-muted-foreground">
                         {net < 0 ? "You owe" : "They owe you"} · {ago(b.createdAt)}
                       </span>
                     </span>
                     <span
                       className={cn(
                         "num shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold",
-                        net < 0 ? "bg-[#ffbd59] text-[#101014]" : "bg-[#d3f564] text-[#101014]",
+                        net < 0
+                          ? "bg-[var(--c-orange)] text-[#101014]"
+                          : "bg-[var(--c-lime)] text-[#101014]",
                       )}
                     >
                       {net < 0 ? `Pay ${inr(-net)}` : `+${inr(net)}`}
@@ -313,7 +352,7 @@ function Home() {
           </ul>
         ) : open.length > 0 ? (
           <BillList bills={open.slice(0, 4)} uid={user.uid} />
-        ) : (
+        ) : problem ? null : (
           <EmptyState icon="peace" title="No open bills" body="Start one with the button above." />
         )}
       </section>
@@ -326,8 +365,8 @@ function Home() {
               const row = (
                 <>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{a.title}</span>
-                    <span className="block truncate text-sm text-muted-foreground">
+                    <span className="line-clamp-2 break-words font-medium">{a.title}</span>
+                    <span className="block text-sm text-muted-foreground">
                       {a.detail} · {ago(a.at)}
                     </span>
                   </span>

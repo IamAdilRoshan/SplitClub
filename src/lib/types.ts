@@ -48,6 +48,10 @@ export type Bill = {
   tip: number;
   /** Delivery, packaging and platform fees, split equally between everyone. */
   equalFees?: number;
+  /** Rupees taken off the whole bill, shared in proportion to what each person owes. */
+  discount?: number;
+  /** When the person who added a trip expense last changed it. */
+  editedAt?: number;
   items: Item[];
   members: Record<string, Member>;
   memberIds: string[];
@@ -62,6 +66,8 @@ export type Bill = {
 export type TripMember = {
   name: string;
   joinedAt: number;
+  /** The friend who put them on the trip, when they didn't join by themselves. */
+  addedBy?: string;
   upi?: string;
   /** Trip money they confirm they received: who sent it → rupees, in total. */
   got?: Record<string, number>;

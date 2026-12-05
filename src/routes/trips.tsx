@@ -23,7 +23,7 @@ export const Route = createFileRoute("/trips")({
 
 function Trips() {
   const { user } = useAuth();
-  const { trips, seen } = useData();
+  const { trips, seen, ready, problem } = useData();
   const [making, setMaking] = useState(false);
   const close = useCallback(() => setMaking(false), []);
   if (!user) return null;
@@ -50,7 +50,7 @@ function Trips() {
           <Hash className="h-5 w-5" /> Join
         </Link>
       </div>
-      {trips.length === 0 && (
+      {ready && !problem && trips.length === 0 && (
         <EmptyState
           icon="planning"
           title="No trips yet"

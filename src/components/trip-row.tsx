@@ -21,16 +21,16 @@ export function TripRow({ view, uid, dot }: { view: TripView; uid: string; dot?:
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className="truncate font-semibold">{view.trip.name}</span>
+          <span className="line-clamp-2 break-words font-semibold">{view.trip.name}</span>
           {dot && (
             <span
               role="img"
               aria-label="something new"
-              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#ff7ac8]"
+              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--c-pink)]"
             />
           )}
         </span>
-        <span className="block truncate text-xs text-muted-foreground">
+        <span className="block text-xs text-muted-foreground">
           {people} {people === 1 ? "person" : "people"} · {count}{" "}
           {count === 1 ? "expense" : "expenses"}
         </span>
@@ -39,7 +39,7 @@ export function TripRow({ view, uid, dot }: { view: TripView; uid: string; dot?:
         <span
           className={cn(
             "num shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold text-[#101014]",
-            net < 0 ? "bg-[#ffbd59]" : "bg-[#d3f564]",
+            net < 0 ? "bg-[var(--c-orange)]" : "bg-[var(--c-lime)]",
           )}
         >
           {net < 0 ? `Owe ${inr(-net)}` : `+${inr(net)}`}

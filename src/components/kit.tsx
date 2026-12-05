@@ -4,6 +4,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { ChevronLeft, Loader2, X } from "lucide-react";
 import { avatarSrc } from "@/lib/avatar";
 import { useSharedFace } from "@/lib/faces";
+import { initialsLook } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 import { openSheets } from "@/hooks/use-android-back";
 
@@ -19,8 +20,10 @@ type Variant = "primary" | "secondary" | "ghost" | "danger";
 /** Button look, shared by <Button> and links that act as buttons. */
 export function buttonClass(variant: Variant = "primary", size: "md" | "sm" = "md", block = false) {
   return cn(
-    "press inline-flex items-center justify-center gap-2 rounded-full font-medium disabled:opacity-50 disabled:pointer-events-none",
-    size === "md" ? "h-11 px-5 text-[15px]" : "h-9 px-4 text-sm",
+    "press tap relative inline-flex items-center justify-center gap-2 rounded-full font-medium disabled:opacity-50 disabled:pointer-events-none",
+    size === "md"
+      ? "min-h-12 px-5 py-1.5 text-center text-[15px]"
+      : "min-h-9 px-4 py-1 text-center text-sm",
     variant === "primary" && "bg-button text-primary-foreground font-semibold hover:bg-button/90",
     variant === "secondary" && "border border-border bg-card text-foreground hover:bg-secondary",
     variant === "ghost" && "text-muted-foreground hover:bg-secondary hover:text-foreground",
@@ -78,7 +81,7 @@ export function PageHeader({
 }) {
   const router = useRouter();
   return (
-    <header className="flex items-center gap-2 pb-4 pt-2">
+    <header className="flex flex-wrap items-center gap-2 pb-4 pt-2">
       {back && (
         <Link
           to={back}
@@ -89,18 +92,18 @@ export function PageHeader({
             router.history.back();
           }}
           aria-label="Back"
-          className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-secondary"
+          className="-ml-3 flex h-12 w-12 items-center justify-center rounded-full text-foreground hover:bg-secondary"
         >
           <ChevronLeft className="h-5 w-5" />
         </Link>
       )}
-      <h1 className="flex-1 truncate text-2xl font-bold">{title}</h1>
+      <h1 className="line-clamp-2 min-w-[min(100%,4.8em)] flex-[1_1_0%] break-words text-2xl font-bold leading-tight">
+        {title}
+      </h1>
       {action}
     </header>
   );
 }
-
-const AVATAR_TINTS = ["#c6a6ff", "#d3f564", "#ffbd59", "#8fa3ff", "#ff7ac8", "#5fe0cf"];
 
 export function Avatar({
   name,
@@ -116,10 +119,7 @@ export function Avatar({
 }) {
   const face = useSharedFace(uid);
   const src = photo || face?.photo || (face?.look ? avatarSrc(face.look) : undefined);
-  // The first letter or number of each word: a leading "@" or emoji is not an initial.
-  const words = name.split(/\s+/).flatMap((w) => w.match(/[\p{L}\p{N}]/u) ?? []);
-  const initials = words.slice(0, 2).join("").toUpperCase() || "?";
-  const tint = AVATAR_TINTS[(initials.charCodeAt(0) || 0) % AVATAR_TINTS.length];
+  const { initials, tint } = initialsLook(name);
   if (src) {
     return (
       <img
@@ -191,7 +191,7 @@ export function Sheet({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-mr-2 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary"
+            className="-mr-3 flex h-12 w-12 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary"
           >
             <X className="h-5 w-5" />
           </button>
@@ -220,7 +220,7 @@ export function EmptyState({
         // A mascot pose.
         <img src={`/seal/${icon}.webp`} alt="" className="mb-3 h-28 w-auto" />
       ) : (
-        <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-secondary text-muted-foreground">
           {icon}
         </div>
       )}
@@ -250,7 +250,7 @@ export function Segmented<T extends string>({
           aria-selected={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-10 min-w-10 rounded-full px-3.5 text-sm transition-colors duration-200 max-[359px]:px-2.5",
+            "tap relative h-10 min-w-12 rounded-full px-3.5 text-sm transition-colors duration-200 max-[359px]:px-2.5",
             o.value === value
               ? "bg-card font-medium text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]"
               : "text-muted-foreground",
@@ -277,9 +277,7 @@ export function Balance({ amount, className }: { amount: number; className?: str
   if (rounded === 0)
     return <span className={cn("num text-muted-foreground", className)}>Settled</span>;
   return (
-    <span
-      className={cn("num font-medium", rounded > 0 ? "text-gain" : "text-destructive", className)}
-    >
+    <span className={cn("num font-medium", rounded > 0 ? "text-gain" : "text-owe", className)}>
       {rounded > 0 ? "+" : "−"}₹{Math.abs(rounded).toLocaleString("en-IN")}
     </span>
   );

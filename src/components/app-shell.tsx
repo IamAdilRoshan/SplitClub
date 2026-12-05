@@ -13,7 +13,7 @@ import {
   Wallet,
 } from "lucide-react";
 import cameraArt from "@/assets/3d/camera.webp";
-import bellArt from "@/assets/3d/bell.webp";
+import doneArt from "@/assets/3d/done.webp";
 import receiptArt from "@/assets/3d/receipt.webp";
 import { canScan } from "@/lib/scan";
 import { toast } from "sonner";
@@ -33,6 +33,7 @@ import { tripNews } from "@/lib/insights";
 import { AccountSetup } from "./account-setup";
 import { BottomFade } from "./bottom-fade";
 import { ExpenseSheet } from "./expense-sheet";
+import { LoadProblem } from "./load-problem";
 import { hasSeenWelcome, Welcome } from "./welcome";
 import { Button, Sheet, Spinner } from "./kit";
 
@@ -57,12 +58,12 @@ function TabLink({
   dot,
 }: (typeof TABS)[number] & { active: boolean; dot?: boolean }) {
   return (
-    <li>
+    <li className="min-w-0">
       <Link
         to={to}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex min-h-[68px] flex-col items-center justify-center gap-0.5 text-[10px] text-[var(--nav-ink)]",
+          "flex min-h-[68px] flex-col items-center justify-center gap-0.5 text-xs text-[var(--nav-ink)]",
           active && "font-semibold",
         )}
       >
@@ -74,7 +75,7 @@ function TabLink({
             <span
               role="img"
               aria-label="something new"
-              className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#ff7ac8]"
+              className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-[var(--c-pink)]"
             />
           )}
           <Icon
@@ -82,7 +83,13 @@ function TabLink({
             strokeWidth={active ? 2.25 : 1.75}
           />
         </span>
-        <span className={cn("transition-transform", FLOW, active && "translate-y-[7px]")}>
+        <span
+          className={cn(
+            "max-w-full truncate transition-transform",
+            FLOW,
+            active && "translate-y-[7px]",
+          )}
+        >
           {label}
         </span>
       </Link>
@@ -143,6 +150,7 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
           aria-hidden
           className="pointer-events-none absolute -left-24 -top-36 -z-10 h-96 w-96 rounded-full bg-[radial-gradient(closest-side,rgb(150_190_172/0.07),transparent)]"
         />
+        <LoadProblem />
         {children}
       </main>
       {nav && (
@@ -178,7 +186,7 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
                     type="button"
                     aria-label="Scan or add"
                     onClick={() => setPlusOpen(true)}
-                    className="press flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[#d3f564] text-[#101014]"
+                    className="press flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--nav-ink)] text-[var(--nav)]"
                   >
                     {/* It opens a menu of several things, so a plus, not a scanner. */}
                     <Plus className="h-6 w-6" strokeWidth={2.5} />
@@ -217,7 +225,8 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
 
 /** The middle button: the big jobs as colour blocks near the thumb, the small ones under them. */
 function AddMenu({ close, addExpense }: { close: () => void; addExpense: () => void }) {
-  const tile = "pop press relative flex min-h-[92px] flex-col justify-center px-5 py-4";
+  const shape = "press relative flex min-h-[92px] flex-col justify-center px-5 py-4";
+  const tile = `pop ${shape}`;
   const small =
     "press flex flex-col items-center gap-1.5 rounded-[20px] bg-secondary py-3 text-[13px]";
   const big = (title: string, hint: string, art: string) => (
@@ -240,18 +249,29 @@ function AddMenu({ close, addExpense }: { close: () => void; addExpense: () => v
             to="/create"
             search={{ scan: "1" }}
             onClick={close}
-            className={cn(tile, "pop-lime")}
+            className={cn(tile, "pop-blue")}
           >
             {big("Scan the bill", "Take a photo", cameraArt)}
           </Link>
         </>
       )}
-      <Link to="/create" search={{ mode: "type" }} onClick={close} className={cn(tile, "pop-blue")}>
+      <Link
+        to="/create"
+        search={{ mode: "type" }}
+        onClick={close}
+        className={cn(tile, canScan() ? "pop-lav" : "pop-blue")}
+      >
         {big(canScan() ? "Type a bill" : "New bill", "Add the items", receiptArt)}
       </Link>
       {/* Paying a shop has its own button beside the profile picture, so Join gets the room. */}
-      <Link to="/join" onClick={close} className={cn(tile, "pop-orange")}>
-        {big("Join a bill", canScan() ? "Scan a code or type it" : "Type the code", bellArt)}
+      <Link
+        to="/join"
+        onClick={close}
+        // With a scanner both colours are taken, so this one is a plain card.
+        // Not a `pop` block then: that would re-point the card colours.
+        className={canScan() ? cn(shape, "rounded-[24px] bg-secondary") : cn(tile, "pop-lav")}
+      >
+        {big("Join a bill", canScan() ? "Scan a code or type it" : "Type the code", doneArt)}
       </Link>
       <div className={cn("grid gap-2.5", canScan() ? "grid-cols-3" : "grid-cols-2")}>
         <Link to="/quick" onClick={close} className={small}>
@@ -279,7 +299,7 @@ function FirstRun() {
 export function Brand() {
   return (
     <div className="flex items-center gap-2">
-      <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[#c6a6ff]">
+      <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[var(--c-lav)]">
         <img src="/seal/hi.webp" alt="" className="h-8 w-8 object-contain" />
       </span>
       <span className="text-[17px] font-semibold">SplitClub</span>
@@ -336,9 +356,9 @@ export function SignIn({ title = "Split the bill, not the friendship." }: { titl
         <h1 className="text-[30px] font-bold leading-tight [text-wrap:balance]">{title}</h1>
         <p className="mt-2 text-sm">Add a bill, share the code, get paid on UPI.</p>
         <div className="mt-4 flex justify-center gap-1.5 text-xs font-semibold">
-          <span className="rounded-full bg-[#d3f564] px-3 py-1">Split</span>
-          <span className="rounded-full bg-[#ffbd59] px-3 py-1">Pay</span>
-          <span className="rounded-full bg-[#8fa3ff] px-3 py-1">Settle</span>
+          <span className="rounded-full bg-[var(--c-lime)] px-3 py-1">Split</span>
+          <span className="rounded-full bg-[var(--c-orange)] px-3 py-1">Pay</span>
+          <span className="rounded-full bg-[var(--c-blue)] px-3 py-1">Settle</span>
         </div>
       </section>
 

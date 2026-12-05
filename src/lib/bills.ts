@@ -5,13 +5,24 @@ import {
   deleteField,
   doc,
   getDoc,
+  getDocFromCache,
   onSnapshot,
   query,
   runTransaction,
+  setDoc,
   updateDoc,
   where,
 } from "firebase/firestore";
 import { firebase } from "./firebase";
+import {
+  arrived,
+  dropQueued,
+  onOutbox,
+  patchQueued,
+  putQueued,
+  readOutbox,
+  type Queued,
+} from "./outbox";
 import { breakdown, isSound, makeRoomCode, newId, payerOf, portionsLeft } from "./split";
 import type { Bill, BillStatus, Item } from "./types";
 
@@ -25,13 +36,35 @@ export type NewBill = {
   serviceCharge: number;
   tip: number;
   equalFees: number;
+  discount?: number;
   /** File it under a trip I'm on. */
   trip?: string | undefined;
   /** Ids are made up here unless one is given (to refer to the item right after). */
   items: (Omit<Item, "id"> & { id?: string | undefined })[];
 };
 
-/** Create a bill under a fresh, unused room code. Returns the code. */
+function newBill(code: string, hostId: string, input: NewBill): Bill {
+  return {
+    code,
+    restaurant: input.restaurant,
+    upi: input.upi,
+    hostId,
+    hostName: input.hostName,
+    createdAt: Date.now(),
+    status: "open",
+    taxAmount: input.taxAmount,
+    serviceCharge: input.serviceCharge,
+    tip: input.tip,
+    equalFees: input.equalFees,
+    ...(input.discount ? { discount: input.discount } : {}),
+    items: input.items.map((i) => ({ ...i, id: i.id ?? newId() })),
+    members: { [hostId]: { name: input.hostName, joinedAt: Date.now(), claims: {} } },
+    memberIds: [hostId],
+    ...(input.trip ? { trip: input.trip } : {}),
+  };
+}
+
+/** Create a bill under a fresh, unused room code. Returns the code. Needs signal. */
 export async function createBill(hostId: string, input: NewBill): Promise<string> {
   const { db } = firebase();
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -39,27 +72,24 @@ export async function createBill(hostId: string, input: NewBill): Promise<string
     const ref = billRef(code);
     const created = await runTransaction(db, async (tx) => {
       if ((await tx.get(ref)).exists()) return false;
-      const bill: Bill = {
-        code,
-        restaurant: input.restaurant,
-        upi: input.upi,
-        hostId,
-        hostName: input.hostName,
-        createdAt: Date.now(),
-        status: "open",
-        taxAmount: input.taxAmount,
-        serviceCharge: input.serviceCharge,
-        tip: input.tip,
-        equalFees: input.equalFees,
-        items: input.items.map((i) => ({ ...i, id: i.id ?? newId() })),
-        members: { [hostId]: { name: input.hostName, joinedAt: Date.now(), claims: {} } },
-        memberIds: [hostId],
-        ...(input.trip ? { trip: input.trip } : {}),
-      };
-      tx.set(ref, bill);
+      tx.set(ref, newBill(code, hostId, input));
       return true;
     });
     if (created) return code;
+  }
+  throw new Error("Couldn't create a bill code. Please try again.");
+}
+
+/** A code no bill saved on this phone has. Works with no signal. */
+async function unusedHereCode(): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = makeRoomCode();
+    // Throws when the phone has never seen it, which is what we want.
+    const seen = await getDocFromCache(billRef(code)).then(
+      (s) => s.exists(),
+      () => false,
+    );
+    if (!seen) return code;
   }
   throw new Error("Couldn't create a bill code. Please try again.");
 }
@@ -76,7 +106,14 @@ export function watchBill(
 ): () => void {
   return onSnapshot(
     billRef(code),
-    (snap) => cb(snap.exists() && isSound(snap.data() as Bill) ? (snap.data() as Bill) : null),
+    // Without this, the server confirming "no such bill" never arrives after a saved "none".
+    { includeMetadataChanges: true },
+    (snap) => {
+      // Not on this phone and no server to ask: that isn't the same as no such bill.
+      if (!snap.exists() && snap.metadata.fromCache)
+        return onError(new Error("Can't reach SplitClub. Check your connection and try again."));
+      cb(snap.exists() && isSound(snap.data() as Bill) ? (snap.data() as Bill) : null);
+    },
     onError,
   );
 }
@@ -84,18 +121,22 @@ export function watchBill(
 /** Live list of every bill the user hosts or joined. */
 export function watchMyBills(
   uid: string,
-  cb: (bills: Bill[]) => void,
+  /** `unconfirmed`: nothing saved on this phone and the server hasn't answered yet. */
+  cb: (bills: Bill[], unconfirmed: boolean) => void,
   onError: (e: Error) => void,
 ): () => void {
   const q = query(collection(firebase().db, "bills"), where("memberIds", "array-contains", uid));
   return onSnapshot(
     q,
+    // So the server's "yes, really none" arrives after an empty local copy did.
+    { includeMetadataChanges: true },
     (snap) =>
       cb(
         snap.docs
           .map((d) => d.data() as Bill)
           .filter(isSound)
           .sort((a, b) => b.createdAt - a.createdAt),
+        snap.empty && snap.metadata.fromCache,
       ),
     onError,
   );
@@ -194,6 +235,9 @@ export async function createQuickSplit(
 /**
  * A typed trip expense: I paid it, and the people I choose share it equally. It's a one-item
  * bill with their ticks already on, so anyone wrongly added can simply untick it.
+ *
+ * Works with no signal: it's saved on the phone at once and sent when it can be. `sent` settles
+ * when the server answers. If another phone already has the code, the rules refuse the write.
  */
 export async function createTripExpense(
   hostId: string,
@@ -207,30 +251,132 @@ export async function createTripExpense(
     mine: boolean;
     others: { uid: string; name: string }[];
   },
-): Promise<string> {
+): Promise<{ code: string; sent: Promise<void> }> {
   const itemId = newId();
-  const code = await createBill(hostId, {
-    trip: input.trip,
-    restaurant: input.note,
-    upi: input.upi,
-    hostName: input.hostName,
-    taxAmount: 0,
-    serviceCharge: 0,
-    tip: 0,
-    equalFees: 0,
-    items: [{ id: itemId, name: input.note, price: input.amount, portions: 1 }],
-  });
+  const code = await unusedHereCode();
+  const ref = billRef(code);
+  // The rules only let a bill be created with its host alone, so the sharers are a second write.
+  const made = setDoc(
+    ref,
+    newBill(code, hostId, {
+      trip: input.trip,
+      restaurant: input.note,
+      upi: input.upi,
+      hostName: input.hostName,
+      taxAmount: 0,
+      serviceCharge: 0,
+      tip: 0,
+      equalFees: 0,
+      items: [{ id: itemId, name: input.note, price: input.amount, portions: 1 }],
+    }),
+  );
   const update: Record<string, unknown> = {};
   if (input.mine) update[`members.${hostId}.claims.${itemId}`] = 1;
   for (const f of input.others)
     update[`members.${f.uid}`] = { name: f.name, joinedAt: Date.now(), claims: { [itemId]: 1 } };
   if (input.others.length) update["memberIds"] = arrayUnion(...input.others.map((f) => f.uid));
   // Without its sharers it would charge the wrong people, so don't leave half of it behind.
-  await updateDoc(billRef(code), update).catch(async (e: unknown) => {
-    await deleteDoc(billRef(code)).catch(() => {});
+  const filled = updateDoc(ref, update).catch(async (e: unknown) => {
+    await deleteDoc(ref).catch(() => {});
     throw e;
   });
-  return code;
+  putQueued(hostId, {
+    code,
+    trip: input.trip,
+    note: input.note,
+    amount: input.amount,
+    sharers: [...(input.mine ? [hostId] : []), ...input.others.map((f) => f.uid)],
+    at: Date.now(),
+  });
+  const sent = Promise.all([made, filled]).then(
+    () => dropQueued(hostId, code),
+    (e: unknown) => {
+      patchQueued(hostId, code, { failed: true });
+      throw e;
+    },
+  );
+  return { code, sent };
+}
+
+/**
+ * Watches every expense still noted as unsent, including ones from before the app was closed, and
+ * settles each once the server has answered, whenever that is.
+ */
+export function watchOutbox(uid: string): () => void {
+  const watching = new Map<string, () => void>();
+  const answer = (q: Queued, bill: Bill | null) => {
+    const result = arrived(bill, uid, q.trip);
+    if (result === "sent") return dropQueued(uid, q.code);
+    if (result === "half") void deleteBill(q.code).catch(() => {});
+    patchQueued(uid, q.code, { failed: true });
+  };
+  const sync = () => {
+    const open = readOutbox(uid).filter((q) => !q.failed);
+    for (const [code, stop] of watching) {
+      if (open.some((q) => q.code === code)) continue;
+      stop();
+      watching.delete(code);
+    }
+    for (const q of open) {
+      if (watching.has(q.code)) continue;
+      watching.set(
+        q.code,
+        onSnapshot(
+          billRef(q.code),
+          { includeMetadataChanges: true },
+          (snap) => {
+            // Only the server's word counts, with nothing of mine still on its way.
+            if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+            answer(q, snap.exists() ? (snap.data() as Bill) : null);
+          },
+          () => {}, // signed out: stays noted for next time
+        ),
+      );
+    }
+  };
+  const off = onOutbox(sync);
+  sync();
+  return () => {
+    off();
+    watching.forEach((stop) => stop());
+  };
+}
+
+/**
+ * Change a typed trip expense I added. The item keeps its id so ticks stay attached; only the
+ * ticks of people I added or took out are touched.
+ */
+export async function updateTripExpense(
+  bill: Bill,
+  input: {
+    note: string;
+    amount: number;
+    discount: number;
+    sharers: { uid: string; name: string }[];
+  },
+): Promise<void> {
+  const item = bill.items[0]!;
+  const now = Date.now();
+  const update: Record<string, unknown> = {
+    restaurant: input.note,
+    items: [{ ...item, name: input.note, price: input.amount }],
+    discount: input.discount > 0 ? input.discount : deleteField(),
+    editedAt: now,
+  };
+  const on = new Set(input.sharers.map((s) => s.uid));
+  for (const id of bill.memberIds)
+    if (!on.has(id) && bill.members[id]?.claims?.[item.id])
+      update[`members.${id}.claims.${item.id}`] = deleteField();
+  const joining: string[] = [];
+  for (const s of input.sharers) {
+    if (bill.members[s.uid]) update[`members.${s.uid}.claims.${item.id}`] = 1;
+    else {
+      update[`members.${s.uid}`] = { name: s.name, joinedAt: now, claims: { [item.id]: 1 } };
+      joining.push(s.uid);
+    }
+  }
+  if (joining.length) update["memberIds"] = arrayUnion(...joining);
+  await updateDoc(billRef(bill.code), update);
 }
 
 /** Live list of every bill filed under a trip. */

@@ -56,7 +56,7 @@ function Join() {
           <button
             type="button"
             onClick={scan}
-            className="pop pop-lime press flex min-h-28 flex-col items-center justify-center gap-2"
+            className="pop pop-lav press flex min-h-28 flex-col items-center justify-center gap-2"
           >
             <ScanLine className="h-7 w-7" />
             <span className="font-bold">Scan QR</span>

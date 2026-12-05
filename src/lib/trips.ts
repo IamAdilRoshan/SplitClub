@@ -67,11 +67,15 @@ export function watchTrip(
   );
 }
 
-export function watchMyTrips(uid: string, cb: (trips: Trip[]) => void): () => void {
+export function watchMyTrips(
+  uid: string,
+  cb: (trips: Trip[]) => void,
+  onError: () => void,
+): () => void {
   return onSnapshot(
     query(collection(firebase().db, "trips"), where("memberIds", "array-contains", uid)),
     (snap) => cb(snap.docs.map((d) => d.data() as Trip).sort((a, b) => b.createdAt - a.createdAt)),
-    () => cb([]), // offline, or the trip rules aren't live yet: show none
+    onError,
   );
 }
 
@@ -90,6 +94,18 @@ export async function joinTrip(
       [`members.${uid}`]: entry(me.name, me.upi),
       memberIds: arrayUnion(uid),
     });
+  });
+}
+
+/** Put a friend on the trip. The rules allow it only if they have me in their friends too. */
+export async function addTripFriend(
+  code: string,
+  uid: string,
+  friend: { uid: string; name: string },
+): Promise<void> {
+  await updateDoc(tripRef(code), {
+    [`members.${friend.uid}`]: { ...entry(friend.name, ""), addedBy: uid },
+    memberIds: arrayUnion(friend.uid),
   });
 }
 
@@ -121,5 +137,21 @@ export async function confirmTripReceived(
     if ((trip?.members[to]?.got?.[from] ?? 0) !== before)
       throw new Error("That payment changed. Check the list again.");
     tx.update(tripRef(code), { [`members.${to}.got.${from}`]: before + amount });
+  });
+}
+
+export type Received = { from: string; to: string; before: number; amount: number };
+
+/**
+ * Take back one "Got it": the total goes back to what it was before that tap, so money confirmed
+ * earlier stays. Refused if the record has changed since.
+ */
+export async function undoTripReceived(code: string, r: Received): Promise<void> {
+  const { db } = firebase();
+  await runTransaction(db, async (tx) => {
+    const trip = (await tx.get(tripRef(code))).data() as Trip | undefined;
+    if ((trip?.members[r.to]?.got?.[r.from] ?? 0) !== r.before + r.amount)
+      throw new Error("That payment changed. Check the list again.");
+    tx.update(tripRef(code), { [`members.${r.to}.got.${r.from}`]: r.before || deleteField() });
   });
 }

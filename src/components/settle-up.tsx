@@ -70,7 +70,7 @@ export function WhoPaid({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: strin
             : `${name(payers[0] ?? bill.hostId)} paid`}
         </p>
       </div>
-      <Button size="sm" variant="secondary" className="h-11 shrink-0" onClick={start}>
+      <Button size="sm" variant="secondary" className="h-12 shrink-0" onClick={start}>
         Change
       </Button>
 
@@ -111,7 +111,7 @@ export function WhoPaid({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: strin
               </label>
             ))}
             <div className="flex items-center justify-between gap-3 pt-1">
-              <Button size="sm" variant="secondary" className="h-11" onClick={equally}>
+              <Button size="sm" variant="secondary" className="h-12" onClick={equally}>
                 Split equally
               </Button>
               <p className="num text-sm" aria-live="polite">
@@ -243,7 +243,7 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-11"
+                className="h-12"
                 onClick={() =>
                   run(
                     t.ticked

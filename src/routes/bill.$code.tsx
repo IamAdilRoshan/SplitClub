@@ -48,7 +48,14 @@ function BillPage() {
   useEffect(() => {
     if (!user) return;
     setBill(undefined);
-    return watchBill(code, setBill, (e) => setError(authErrorMessage(e)));
+    return watchBill(
+      code,
+      (b) => {
+        setError(null);
+        setBill(b);
+      },
+      (e) => setError(authErrorMessage(e)),
+    );
   }, [user, code]);
 
   // One code box takes both: a code that isn't a bill may be a trip.
@@ -80,7 +87,7 @@ function BillPage() {
     body = (
       <Message title="SplitClub isn't set up yet" body="The app isn't connected to its database." />
     );
-  else if (error) body = <Message title="Couldn't open this bill" body={error} />;
+  else if (error) body = <Message title="Couldn't open this bill" body={error} retry />;
   else if (!user || bill === undefined) body = <Spinner />;
   else if (bill === null)
     body = (
@@ -88,6 +95,8 @@ function BillPage() {
         title={`No bill with code ${code}`}
         body="Check the code with your host. The bill may also have been deleted."
         icon
+        // Guests can't read trips, so they get a way to sign in for one.
+        trip={isMember ? undefined : code}
       />
     );
   else if (!bill.memberIds.includes(user.uid)) body = <JoinPrompt bill={bill} />;
@@ -99,7 +108,7 @@ function BillPage() {
         {isMember ? (
           <Link
             to="/bills"
-            className="-ml-2 flex items-center gap-1 rounded-full px-2 py-1.5 text-sm text-muted-foreground hover:bg-secondary"
+            className="-ml-2 flex min-h-12 items-center gap-1 rounded-full px-2 text-sm text-muted-foreground hover:bg-secondary"
           >
             <ChevronLeft className="h-4 w-4" /> Bills
           </Link>
@@ -218,7 +227,19 @@ function JoinPrompt({ bill }: { bill: Bill }) {
   );
 }
 
-function Message({ title, body, icon = false }: { title: string; body: string; icon?: boolean }) {
+function Message({
+  title,
+  body,
+  icon = false,
+  retry = false,
+  trip,
+}: {
+  title: string;
+  body: string;
+  icon?: boolean;
+  retry?: boolean;
+  trip?: string | undefined;
+}) {
   return (
     <div className="flex flex-col items-center pt-16 text-center">
       {icon && (
@@ -228,7 +249,21 @@ function Message({ title, body, icon = false }: { title: string; body: string; i
       )}
       <h1 className="text-lg font-semibold">{title}</h1>
       <p className="mt-1 max-w-xs text-sm text-muted-foreground">{body}</p>
-      <Link to="/join" className={`${buttonClass("secondary")} mt-6`}>
+      {retry && (
+        <Button className="mt-6" onClick={() => window.location.reload()}>
+          Retry
+        </Button>
+      )}
+      {trip && (
+        <Link
+          to="/trips/$code"
+          params={{ code: trip }}
+          className={`${buttonClass("primary")} mt-6`}
+        >
+          Trip code? Sign in
+        </Link>
+      )}
+      <Link to="/join" className={`${buttonClass("secondary")} mt-3`}>
         Try another code
       </Link>
     </div>

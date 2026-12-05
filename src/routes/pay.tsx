@@ -316,7 +316,7 @@ function ScanPay() {
 
       {step === "paid" && (
         <section className="space-y-4">
-          <div className="pop pop-lime relative mt-3 p-5">
+          <div className="pop pop-lav relative mt-3 p-5">
             <img
               src={doneArt}
               alt=""
@@ -354,14 +354,14 @@ function ScanPay() {
             <Choice
               icon={HandCoins}
               title="I lent it"
-              tone="pop-orange"
+              tone="pop-lime"
               hint="They owe you all of it back"
               onClick={() => setStep("lend")}
             />
             <Choice
               icon={Wallet}
               title="Just me"
-              tone="pop-pink"
+              tone="pop-lav"
               hint="Save it as your own expense"
               onClick={() => void justMine()}
             />

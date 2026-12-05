@@ -24,7 +24,7 @@ export const Route = createFileRoute("/bills")({
 /** Two folders, one number each, then the latest bills so one tap opens them. */
 function Bills() {
   const { user, profile } = useAuth();
-  const { bills: all, ready, trips } = useData();
+  const { bills: all, ready, trips, problem } = useData();
   if (!user) return null;
 
   // A trip's bills are settled in the trip, so they live there.
@@ -52,7 +52,7 @@ function Bills() {
           <div className="card h-32 animate-pulse" />
           <div className="card h-32 animate-pulse" />
         </div>
-      ) : bills.length === 0 ? (
+      ) : bills.length === 0 && problem ? null : bills.length === 0 ? (
         <EmptyState
           icon="planning"
           title="No bills yet"

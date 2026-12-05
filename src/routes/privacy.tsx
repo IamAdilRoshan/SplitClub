@@ -9,7 +9,7 @@ export const Route = createFileRoute("/privacy")({
 
 // Keep all of this true: change it, and the date, whenever what the app stores or who can read
 // it changes (see firestore.rules).
-const UPDATED = "3 December 2026";
+const UPDATED = "5 December 2026";
 
 const GLANCE = [
   { tone: "pop-lav", title: "We keep", text: "Your account, bills, expenses and what you set up." },
@@ -64,7 +64,7 @@ const MORE = [
     title: "Where it lives",
     lines: [
       "Data is stored with Google Firebase.",
-      "A copy is kept on your device so the app works with weak signal.",
+      "A copy is kept on your device so the app works with weak signal. Signing out removes it, unless something is still waiting to be sent.",
     ],
   },
   {
@@ -84,7 +84,7 @@ function Mark({ yes }: { yes: boolean }) {
   return (
     <span className="flex justify-center">
       {yes ? (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#d3f564] text-[#101014]">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--c-lime)] text-[#101014]">
           <Check className="h-3.5 w-3.5" strokeWidth={3} aria-label="Yes" />
         </span>
       ) : (
@@ -106,14 +106,14 @@ function Privacy() {
           className="float pointer-events-none absolute -right-3 -top-9 w-36 max-[359px]:-top-12 max-[359px]:w-24"
         />
         <h2 className="text-2xl font-bold leading-tight">Your data, in plain words</h2>
-        <p className="mt-2 text-xs">Last updated {UPDATED}</p>
+        <p className="mt-2 text-xs">For people aged 18 and over. Last updated {UPDATED}</p>
       </section>
 
       <div className="grid grid-cols-3 gap-2">
         {GLANCE.map((g) => (
           <div key={g.title} className={`pop ${g.tone} p-3`}>
             <p className="text-sm font-bold">{g.title}</p>
-            <p className="mt-1 text-[11px] leading-snug">{g.text}</p>
+            <p className="mt-1 text-xs leading-snug">{g.text}</p>
           </div>
         ))}
       </div>
@@ -153,8 +153,8 @@ function Privacy() {
           </table>
         </div>
         <p className="mt-2 px-1 text-xs text-muted-foreground">
-          Others means signed-in people, guests included, who have the bill's code or link, or who
-          look up your username.
+          Others means signed-in people who have the bill's code or link (guests included), or who
+          have an account and look up your username.
         </p>
       </section>
 
@@ -180,14 +180,14 @@ function Privacy() {
         ))}
       </section>
 
-      <section className="pop pop-orange p-4 text-sm">
+      <section className="pop pop-pink p-4 text-sm">
         <p className="font-bold">Your controls</p>
         <p className="mt-1">
           Change your details, remove your photo or avatar, or delete your account.
         </p>
         <Link
           to="/profile"
-          className="press mt-3 flex min-h-11 items-center justify-center rounded-full bg-button font-semibold text-primary-foreground"
+          className="press mt-3 flex min-h-12 items-center justify-center rounded-full bg-button font-semibold text-primary-foreground"
         >
           Open my profile
         </Link>

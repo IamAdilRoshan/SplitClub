@@ -76,21 +76,21 @@ function ProfilePage() {
       <Group title="Account">
         <Row
           icon={User}
-          tone="#c6a6ff"
+          tone="var(--c-lav)"
           label="Name"
           value={profile?.displayName}
           onClick={() => setEditing(true)}
         />
         <Row
           icon={Wallet}
-          tone="#d3f564"
+          tone="var(--c-lime)"
           label="UPI ID"
           value={profile?.upi || "Add"}
           onClick={() => setEditing(true)}
         />
         <Row
           icon={IndianRupee}
-          tone="#ffbd59"
+          tone="var(--c-orange)"
           label="Monthly budget"
           value={inr(budget)}
           onClick={() => setEditing(true)}
@@ -98,13 +98,13 @@ function ProfilePage() {
         {profile?.username && (
           <Row
             icon={AtSign}
-            tone="#8fa3ff"
+            tone="var(--c-blue)"
             label="Username"
             value={`@${profile.username}`}
             onClick={() => setRenaming(true)}
           />
         )}
-        {user.email && <Row icon={Mail} tone="#ff7ac8" label="Email" value={user.email} />}
+        {user.email && <Row icon={Mail} tone="var(--c-pink)" label="Email" value={user.email} />}
       </Group>
 
       <Group title="Look">
@@ -128,17 +128,17 @@ function ProfilePage() {
       <Group title="App">
         <Row
           icon={Send}
-          tone="#d3f564"
+          tone="var(--c-lime)"
           label="Invite friends"
           onClick={() => void inviteFriends()}
         />
-        <Row icon={Hash} tone="#8fa3ff" label="Join a bill" to="/join" />
-        <Row icon={Download} tone="#ffbd59" label="Export spending" to="/stats" />
-        <Row icon={FileUp} tone="#ff7ac8" label="Import a bank statement" to="/import" />
+        <Row icon={Hash} tone="var(--c-blue)" label="Join a bill" to="/join" />
+        <Row icon={Download} tone="var(--c-orange)" label="Export spending" to="/stats" />
+        <Row icon={FileUp} tone="var(--c-pink)" label="Import a bank statement" to="/import" />
       </Group>
 
       <Group title="Privacy and about">
-        <Row icon={Shield} tone="#c6a6ff" label="Privacy policy" to="/privacy" />
+        <Row icon={Shield} tone="var(--c-lav)" label="Privacy policy" to="/privacy" />
         <Row
           icon={Info}
           tone="#5fe0cf"
@@ -159,7 +159,7 @@ function ProfilePage() {
       <button
         type="button"
         onClick={() => setRemoving(true)}
-        className="mx-auto flex min-h-11 items-center gap-1.5 text-sm font-semibold text-destructive"
+        className="mx-auto flex min-h-12 items-center gap-1.5 text-sm font-semibold text-destructive"
       >
         <Trash2 className="h-4 w-4" /> Delete account
       </button>
@@ -207,7 +207,7 @@ function LockSetting() {
   return (
     <Group title="Security">
       <div className="flex min-h-14 flex-wrap items-center justify-end gap-3 px-3 py-2">
-        <Tile icon={Fingerprint} tone="#8fa3ff" />
+        <Tile icon={Fingerprint} tone="var(--c-blue)" />
         <span className="flex-1 font-medium">
           App lock
           <span className="block text-xs font-normal text-muted-foreground">
@@ -301,7 +301,7 @@ function Faces() {
           front={<Side slide={slides[0]!} initial={initial} />}
           back={<Side slide={slides[1]!} initial={initial} />}
         />
-        <Button size="sm" className="h-11" loading={saving} onClick={slides[at]!.onAction}>
+        <Button size="sm" className="h-12" loading={saving} onClick={slides[at]!.onAction}>
           {at === 0 ? <Camera className="h-4 w-4" /> : <Smile className="h-4 w-4" />}{" "}
           {slides[at]!.action}
         </Button>
@@ -315,7 +315,7 @@ function Faces() {
             aria-selected={at === i}
             onClick={() => at !== i && setTurns(turns + 1)}
             className={cn(
-              "min-h-9 rounded-full px-4 text-xs font-semibold",
+              "tap relative min-h-9 rounded-full px-4 text-xs font-semibold",
               at === i && "bg-[#101014] text-white",
             )}
           >
@@ -330,7 +330,7 @@ function Faces() {
           <p className="text-xs">Only you can see this photo so far.</p>
           <Button
             size="sm"
-            className="mt-1.5 h-11"
+            className="mt-1.5 h-12"
             loading={saving}
             onClick={() => void run(() => publishFace(user!.uid, { photo }))}
           >
@@ -349,7 +349,7 @@ function Faces() {
               await updateProfile({ avatar: "" });
             })
           }
-          className="mt-1 inline-flex min-h-11 items-center gap-1 text-xs font-semibold underline"
+          className="mt-1 inline-flex min-h-12 items-center gap-1 text-xs font-semibold underline"
         >
           <Trash2 className="h-3.5 w-3.5" /> Remove photo
         </button>
@@ -426,7 +426,7 @@ function DeleteAccount({ word }: { word: string }) {
 
   return (
     <form onSubmit={remove} className="space-y-3">
-      <div className="pop pop-orange p-4 text-sm">
+      <div className="pop pop-pink p-4 text-sm">
         <p className="font-bold">Removed for good</p>
         <p>
           Your profile, username, UPI ID, expenses, photo, avatar, friends, and bills only you are

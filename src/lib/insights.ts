@@ -48,7 +48,13 @@ export function tripSettle({ trip, bills }: TripView) {
   for (const [to, m] of Object.entries(trip.members))
     for (const [from, n] of Object.entries(m.got ?? {})) {
       // Written by members themselves, so anything odd is ignored.
-      if (from === to || !(from in net) || !(Number.isFinite(n) && n > 0)) continue;
+      if (
+        from === to ||
+        !Object.prototype.hasOwnProperty.call(net, from) ||
+        !Object.prototype.hasOwnProperty.call(net, to)
+      )
+        continue;
+      if (!(Number.isFinite(n) && n > 0)) continue;
       net[from]! += n;
       net[to]! -= n;
     }
@@ -93,12 +99,24 @@ export function tripName({ trip, bills }: TripView, id: string): string {
 /** A typed trip expense is a one-item bill; a scanned or itemised one has more to pick. */
 export const isTypedExpense = (bill: Bill) => Boolean(bill.trip) && bill.items.length === 1;
 
+/** A plain amount shared by the ticked people: what the Edit expense sheet can change safely. */
+export function canEditExpense(bill: Bill): boolean {
+  const item = bill.items[0];
+  return (
+    isTypedExpense(bill) &&
+    !item!.wholeTable &&
+    !item!.hostOnly &&
+    item!.portions <= 1 &&
+    !(bill.taxAmount || bill.serviceCharge || bill.tip || bill.equalFees)
+  );
+}
+
 export type TripNews = {
   id: string;
   at: number;
   trip: string;
   tripName: string;
-  kind: "confirm" | "pick" | "added" | "waiting";
+  kind: "confirm" | "pick" | "added" | "changed" | "waiting" | "joined";
   title: string;
   detail: string;
   /** The bill it's about; money confirmations are about the trip. */
@@ -124,11 +142,33 @@ export function tripNews(trips: TripView[], uid: string): TripNews[] {
           detail: `${inr(t.said)} · check, then tap Got it`,
           open: true,
         });
+    const mine = trip.members[uid];
+    if (mine?.addedBy && mine.addedBy !== uid)
+      out.push({
+        ...base,
+        id: `j-${trip.code}`,
+        at: mine.joinedAt,
+        kind: "joined",
+        title: `${tripName(view, mine.addedBy)} added you to the trip`,
+        detail: "Tap to see it",
+        open: false,
+      });
     for (const bill of bills) {
       const me = bill.members[uid];
       const id = bill.code;
       if (bill.hostId !== uid && me && isTypedExpense(bill)) {
-        if (claimOf(bill, bill.items[0]!, uid))
+        if (bill.editedAt && bill.editedAt > me.joinedAt)
+          out.push({
+            ...base,
+            id: `${id}-edit`,
+            bill,
+            at: bill.editedAt,
+            kind: "changed",
+            title: `${bill.hostName} changed an expense`,
+            detail: `${bill.restaurant} · your share ${inr(myShare(bill, uid))}`,
+            open: false,
+          });
+        else if (claimOf(bill, bill.items[0]!, uid))
           out.push({
             ...base,
             id,

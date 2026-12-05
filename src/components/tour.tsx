@@ -111,7 +111,7 @@ export function Tour() {
     >
       <span
         aria-hidden
-        className="absolute rounded-[28px] shadow-[0_0_0_200vmax_rgb(8_8_12/0.78)] ring-[3px] ring-[#d3f564] transition-all duration-500 ease-[cubic-bezier(0.65,0,0.2,1)]"
+        className="absolute rounded-[28px] shadow-[0_0_0_200vmax_rgb(8_8_12/0.78)] ring-[3px] ring-[var(--c-lime)] transition-all duration-500 ease-[cubic-bezier(0.65,0,0.2,1)]"
         style={
           box
             ? {
@@ -133,7 +133,7 @@ export function Tour() {
               : "bottom-[max(1rem,env(safe-area-inset-bottom))]",
         )}
       >
-        <div className="relative rounded-[28px] bg-[#c6a6ff] px-5 pb-4 pt-5 text-[#101014]">
+        <div className="relative rounded-[28px] bg-[var(--c-lav)] px-5 pb-4 pt-5 text-[#101014]">
           <img
             key={step.art}
             src={`/seal/${art}.webp`}
@@ -158,7 +158,7 @@ export function Tour() {
               ))}
             </span>
             {!last && (
-              <button type="button" onClick={done} className="min-h-11 px-2 text-sm font-semibold">
+              <button type="button" onClick={done} className="min-h-12 px-2 text-sm font-semibold">
                 Skip
               </button>
             )}
@@ -166,7 +166,7 @@ export function Tour() {
               type="button"
               autoFocus
               onClick={() => (last ? done() : setI(i + 1))}
-              className="press min-h-11 rounded-full bg-[#101014] px-6 text-sm font-semibold text-white"
+              className="press min-h-12 rounded-full bg-[#101014] px-6 text-sm font-semibold text-white"
             >
               {last ? "Let's go" : "Next"}
             </button>

@@ -96,6 +96,7 @@ type BillDraft = {
   service: string;
   tip: string;
   fees: string;
+  discount: string;
   perItemGst: boolean;
   name: string;
   price: string;
@@ -144,6 +145,7 @@ function CreateBill() {
       setGst(r.tax > 0 ? String(r.tax) : "");
       setService(r.service > 0 ? String(r.service) : "");
       setFees(r.fees > 0 ? String(r.fees) : "");
+      setDiscount(r.discount > 0 ? String(r.discount) : "");
       setRead(r);
       showForm();
     } catch (e) {
@@ -167,6 +169,7 @@ function CreateBill() {
   const [service, setService] = useState(saved?.service ?? "");
   const [tip, setTip] = useState(saved?.tip ?? "");
   const [fees, setFees] = useState(saved?.fees ?? "");
+  const [discount, setDiscount] = useState(saved?.discount ?? "");
   const [saving, setSaving] = useState(false);
   // Shows a GST % box on each item, for bills that print different rates per item.
   const [perItemGst, setPerItemGst] = useState(saved?.perItemGst ?? false);
@@ -176,18 +179,41 @@ function CreateBill() {
   const [price, setPrice] = useState(saved?.price ?? "");
   const [mode, setMode] = useState<Mode>("shared");
   const started = Boolean(
-    items.length || name || price || gst || service || tip || fees || (restaurant && !search.place),
+    items.length ||
+    name ||
+    price ||
+    gst ||
+    service ||
+    tip ||
+    fees ||
+    discount ||
+    (restaurant && !search.place),
   );
   useDraft<BillDraft>(
     draftKey,
     started
-      ? { from, restaurant, hostName, upi, items, gst, service, tip, fees, perItemGst, name, price }
+      ? {
+          from,
+          restaurant,
+          hostName,
+          upi,
+          items,
+          gst,
+          service,
+          tip,
+          fees,
+          discount,
+          perItemGst,
+          name,
+          price,
+        }
       : null,
   );
   const startOver = () => {
     setRestaurant(search.place ?? "");
     setItems([]);
-    for (const clear of [setName, setPrice, setGst, setService, setTip, setFees]) clear("");
+    for (const clear of [setName, setPrice, setGst, setService, setTip, setFees, setDiscount])
+      clear("");
     setPerItemGst(false);
     setRead(null);
   };
@@ -241,7 +267,10 @@ function CreateBill() {
   const tipAmt = amountOrPercent(tip, food);
   // Delivery, packaging, platform fees: rupees only, split equally in the bill.
   const feesAmt = Math.round((parseFloat(fees) || 0) * 100) / 100;
-  const exact = food + gstAmt + serviceAmt + tipAmt + feesAmt;
+  const gross = food + gstAmt + serviceAmt + tipAmt + feesAmt;
+  // Rupees, or a percentage of the food.
+  const offAmt = Math.min(amountOrPercent(discount, food), gross);
+  const exact = gross - offAmt;
   // The bill room rounds to whole rupees (like the restaurant's round-off), so show the same.
   const total = Math.round(exact);
   const setItemRate = (id: string, raw: string) => {
@@ -312,6 +341,7 @@ function CreateBill() {
         serviceCharge: serviceAmt,
         tip: tipAmt,
         equalFees: feesAmt,
+        discount: offAmt,
         trip,
         items: items.map(({ id: _id, ...rest }) => rest),
       });
@@ -396,7 +426,7 @@ function CreateBill() {
         back="/"
         action={
           started && (
-            <Button size="sm" variant="ghost" className="h-11" onClick={startOver}>
+            <Button size="sm" variant="ghost" className="h-12" onClick={startOver}>
               Start over
             </Button>
           )
@@ -411,8 +441,6 @@ function CreateBill() {
           {read.total &&
             Math.abs(total - read.total) >= 1 &&
             ` The bill's total is ${inr(read.total)}, this comes to ${inr(total)}.`}
-          {read.discount > 0 &&
-            ` The bill has a ${inr(read.discount)} discount, not included here.`}
         </Stamp>
       )}
       {paid > 0 && (
@@ -443,6 +471,13 @@ function CreateBill() {
                 amt: feesAmt,
                 placeholder: "₹",
               },
+              {
+                id: "off",
+                label: "Discount",
+                value: discount,
+                set: setDiscount,
+                amt: offAmt,
+              },
             ].map((f) => (
               <div key={f.id} className="flex items-center gap-3">
                 <label className="min-w-0 flex-1 text-sm font-medium" htmlFor={f.id}>
@@ -451,7 +486,8 @@ function CreateBill() {
                   <span className="num block text-xs font-normal" aria-live="polite">
                     {f.id === "gst"
                       ? gstNote
-                      : f.amt > 0 && `= ${inr(f.amt, { decimals: f.amt % 1 !== 0 })}`}
+                      : f.amt > 0 &&
+                        `${f.id === "off" ? "−" : "="} ${inr(f.amt, { decimals: f.amt % 1 !== 0 })}`}
                   </span>
                 </label>
                 <input
@@ -470,7 +506,7 @@ function CreateBill() {
               </div>
             ))}
             {offSlab && (
-              <p className="rounded-[14px] bg-[#ffbd59] px-3 py-2 text-sm">
+              <p className="rounded-[14px] bg-[var(--c-pink)] px-3 py-2 text-sm text-[#101014]">
                 That works out to {fmtPct(impliedRate!)} GST. Bills usually use 5%, 12% or 18%, so
                 check the GST amount, or whether some items have a different rate.
               </p>
@@ -483,7 +519,7 @@ function CreateBill() {
                   if (perItemGst) setItems((prev) => prev.map(({ taxRate: _r, ...rest }) => rest));
                   setPerItemGst((v) => !v);
                 }}
-                className="min-h-11 text-left text-sm font-semibold underline underline-offset-4"
+                className="min-h-12 text-left text-sm font-semibold underline underline-offset-4"
               >
                 {perItemGst ? "Use one GST rate" : "Different GST per item?"}
               </button>
@@ -491,7 +527,7 @@ function CreateBill() {
                 type="button"
                 aria-expanded={help}
                 onClick={() => setHelp((v) => !v)}
-                className="min-h-11 text-sm font-semibold underline underline-offset-4"
+                className="min-h-12 text-sm font-semibold underline underline-offset-4"
               >
                 How GST works
               </button>
@@ -551,7 +587,7 @@ function CreateBill() {
           <input
             id="restaurant"
             aria-label="Place"
-            className="big-amount mt-2 !text-2xl !leading-10"
+            className="big-amount mt-2 min-h-12 !text-2xl !leading-10"
             placeholder="Place name"
             maxLength={80}
             value={restaurant}
@@ -580,7 +616,7 @@ function CreateBill() {
                         type="button"
                         onClick={() => flip(item.id)}
                         aria-label={`${item.name}: ${item.wholeTable ? "everyone pays" : "shared"}. Tap to change`}
-                        className="press flex min-h-11 items-center"
+                        className="press flex min-h-12 items-center"
                       >
                         <span
                           className={cn(
@@ -629,7 +665,7 @@ function CreateBill() {
                       type="button"
                       aria-label={`Remove ${item.name}`}
                       onClick={() => setItems((prev) => prev.filter((i) => i.id !== item.id))}
-                      className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+                      className="-mr-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-full"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -674,7 +710,6 @@ function CreateBill() {
             : "Bill total"
         }
         value={inr(total)}
-        tone="pop-lime"
       >
         <Button onClick={launch} loading={saving} disabled={items.length === 0}>
           Create bill
@@ -684,11 +719,11 @@ function CreateBill() {
   );
 }
 
-/** A note rubber-stamped above the receipt: lime when the numbers agree, orange when not. */
+/** A note rubber-stamped above the receipt: blue when the numbers agree, pink when not. */
 function Stamp({ good, children }: { good: boolean; children: ReactNode }) {
   const Icon = good ? Check : TriangleAlert;
   return (
-    <p className={cn("pop mt-3 flex gap-3 p-3 text-sm", good ? "pop-lime" : "pop-orange")}>
+    <p className={cn("pop mt-3 flex gap-3 p-3 text-sm", good ? "pop-blue" : "pop-pink")}>
       <Icon className="mt-0.5 h-5 w-5 shrink-0" />
       <span>{children}</span>
     </p>
@@ -733,7 +768,7 @@ function SplitPicker({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }
             aria-pressed={mode === m.value}
             onClick={() => onMode(m.value)}
             className={cn(
-              "press min-h-11 rounded-full border text-sm font-semibold",
+              "press min-h-12 rounded-full border text-sm font-semibold",
               mode === m.value ? "border-[#101014] bg-[#101014] text-white" : "border-input",
             )}
           >

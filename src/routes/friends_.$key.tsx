@@ -146,7 +146,7 @@ function Picture({ name, uid }: { name: string; uid: string }) {
           <img src={avatarSrc(face.look)} alt="Avatar" className="h-full w-full object-cover" />
         }
       />
-      <p className="mt-2 text-[11px] opacity-70">Swipe the picture</p>
+      <p className="mt-2 text-xs">Swipe the picture</p>
     </>
   );
 }
@@ -204,7 +204,7 @@ function Nickname({ friend, uid }: { friend: FriendBalance; uid: string }) {
             setValue(has ? friend.name : "");
             setEditing(true);
           }}
-          className="press flex h-11 w-10 shrink-0 items-center justify-center rounded-full"
+          className="press flex h-12 w-12 shrink-0 items-center justify-center rounded-full"
         >
           <Pencil className="h-4 w-4" />
         </button>
@@ -236,7 +236,7 @@ function FriendBills({ bills }: { bills: FriendBalance["bills"] }) {
               </span>
             </span>
             {b.amount < 0 ? (
-              <span className="num rounded-full bg-[#ffbd59] px-4 py-2 text-sm font-semibold text-[#101014]">
+              <span className="num rounded-full bg-[var(--c-orange)] px-4 py-2 text-sm font-semibold text-[#101014]">
                 Pay {inr(-b.amount)}
               </span>
             ) : (

@@ -73,7 +73,9 @@ export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
       <header className="pt-2">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate text-[26px] font-bold">{bill.restaurant}</h1>
+            <h1 className="line-clamp-2 break-words text-[26px] font-bold leading-tight">
+              {bill.restaurant}
+            </h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
               {isHost ? "Your bill" : `${bill.hostName}'s bill`} · Code{" "}
               <span className="font-mono text-foreground">{bill.code}</span>
@@ -355,7 +357,7 @@ function HostPanel({ bill, b, inTrip }: { bill: Bill; b: Breakdown; inTrip: bool
               <p className="text-xs">Bill total</p>
               <p className="num text-[34px] font-bold leading-tight">{inr(b.grandTotal)}</p>
             </div>
-            <Button size="sm" className="h-11" onClick={share}>
+            <Button size="sm" className="h-12" onClick={share}>
               <Share2 className="h-4 w-4" /> Share
             </Button>
           </div>
@@ -529,7 +531,7 @@ function ItemRow({
               aria-label={`One less ${item.name}`}
               disabled={!editable || busy || mine === 0}
               onClick={() => update(mine - 1)}
-              className="press flex h-11 w-11 items-center justify-center rounded-full border border-input disabled:opacity-40"
+              className="press flex h-12 w-12 items-center justify-center rounded-full border border-input disabled:opacity-40"
             >
               <Minus className="h-4 w-4" />
             </button>
@@ -541,7 +543,7 @@ function ItemRow({
               aria-label={`One more ${item.name}`}
               disabled={!editable || busy || mine >= left}
               onClick={() => update(mine + 1)}
-              className="press flex h-11 w-11 items-center justify-center rounded-full border border-input disabled:opacity-40"
+              className="press flex h-12 w-12 items-center justify-center rounded-full border border-input disabled:opacity-40"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -555,7 +557,7 @@ function ItemRow({
             disabled={!editable || busy}
             onClick={() => update(mine > 0 ? 0 : 1)}
             className={cn(
-              "press flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 transition-colors disabled:opacity-40",
+              "press flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 transition-colors disabled:opacity-40",
               mine > 0 ? "border-primary bg-primary text-primary-foreground" : "border-input",
             )}
           >
@@ -580,13 +582,17 @@ function Totals({ bill, b, isHost }: { bill: Bill; b: Breakdown; isHost: boolean
     { label: "Service charge", value: bill.serviceCharge },
     { label: "Tip", value: bill.tip },
     { label: "Delivery & fees · split equally", value: b.feesTotal },
-  ].filter((r) => r.value > 0);
+    { label: "Discount", value: -b.discountTotal },
+  ].filter((r) => r.value !== 0);
   return (
     <section className="card p-4 text-sm">
       {rows.map((r) => (
         <div key={r.label} className="flex justify-between py-1">
           <span className="text-muted-foreground">{r.label}</span>
-          <span className="num">{inr(r.value, { decimals: r.value % 1 !== 0 })}</span>
+          <span className="num">
+            {r.value < 0 && "−"}
+            {inr(Math.abs(r.value), { decimals: r.value % 1 !== 0 })}
+          </span>
         </div>
       ))}
       <div className="mt-2 flex justify-between border-t border-border pt-3 text-[15px] font-semibold">
@@ -595,7 +601,7 @@ function Totals({ bill, b, isHost }: { bill: Bill; b: Breakdown; isHost: boolean
       </div>
       {isHost && b.unclaimed > 0 && (
         <p className="mt-3 rounded-[10px] bg-secondary px-3 py-2 text-muted-foreground">
-          {inr(b.unclaimed)} not chosen yet.{" "}
+          {inr(b.unclaimed)} of items not chosen yet.{" "}
           {b.settle ? "Payments wait until it is." : "It counts as yours for now."}
         </p>
       )}
@@ -672,7 +678,9 @@ function People({
                   aria-pressed={p.paid}
                   className={cn(
                     "press flex min-h-12 shrink-0 items-center gap-1 rounded-full border px-3.5 text-sm font-medium transition-colors",
-                    p.paid ? "border-[#d3f564] bg-[#d3f564] text-[#101014]" : "border-input",
+                    p.paid
+                      ? "border-[var(--c-lime)] bg-[var(--c-lime)] text-[#101014]"
+                      : "border-input",
                   )}
                 >
                   {p.paid && <Check className="h-4 w-4" />}
@@ -682,7 +690,7 @@ function People({
                 <span
                   className={cn(
                     "shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-[#101014]",
-                    p.paid ? "bg-[#d3f564]" : "bg-[#ffbd59]",
+                    p.paid ? "bg-[var(--c-lime)]" : "bg-[var(--c-orange)]",
                   )}
                 >
                   {p.paid ? "Paid" : "Not yet"}
@@ -706,7 +714,7 @@ function Balance({ net }: { net: number }) {
     <span
       className={cn(
         "num shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-[#101014]",
-        net < 0 ? "bg-[#ffbd59]" : "bg-[#d3f564]",
+        net < 0 ? "bg-[var(--c-orange)]" : "bg-[var(--c-lime)]",
       )}
     >
       {net < 0 ? `Owes ${inr(-net)}` : net > 0 ? `Gets ${inr(net)}` : "Settled"}
@@ -722,12 +730,14 @@ function shareParts(p: PersonShare): string {
   const food = Math.round(p.food);
   const gst = Math.round(p.tax);
   const fees = Math.round(p.fees);
-  const rest = p.total - food - gst - fees;
+  const off = Math.round(p.off);
+  const rest = p.total + off - food - gst - fees;
   return [
     `${inr(food)} food`,
     gst > 0 && `${inr(gst)} GST`,
     fees > 0 && `${inr(fees)} fees`,
     rest > 0 && `${inr(rest)} service & tip`,
+    off > 0 && `−${inr(off)} discount`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -929,7 +939,7 @@ function PayBar({
             <button
               type="button"
               onClick={tellHost}
-              className="press ml-1 min-h-11 rounded-full border border-input px-4 font-semibold text-primary"
+              className="press ml-1 min-h-12 rounded-full border border-input px-4 font-semibold text-primary"
             >
               {said ? "Undo" : "I've paid"}
             </button>
@@ -961,7 +971,7 @@ function ShareRing({ part }: { part: number }) {
           />
         )}
       </svg>
-      <span className="num absolute inset-0 flex items-center justify-center text-[11px] font-semibold">
+      <span className="num absolute inset-0 flex items-center justify-center text-xs font-semibold">
         {pct}%
       </span>
     </span>

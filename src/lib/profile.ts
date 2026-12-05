@@ -137,12 +137,17 @@ export async function setNickname(uid: string, friendKey: string, nickname: stri
 const expensesCol = (uid: string) => collection(firebase().db, "users", uid, "expenses");
 
 /** Personal spend (chai, auto…) since `since`, newest first. */
-export function watchExpenses(uid: string, since: number, cb: (e: Expense[]) => void): () => void {
+export function watchExpenses(
+  uid: string,
+  since: number,
+  cb: (e: Expense[]) => void,
+  onError: () => void,
+): () => void {
   const q = query(expensesCol(uid), where("createdAt", ">=", since), orderBy("createdAt", "desc"));
   return onSnapshot(
     q,
     (snap) => cb(snap.docs.map((d) => ({ ...(d.data() as Omit<Expense, "id">), id: d.id }))),
-    () => cb([]),
+    onError,
   );
 }
 
