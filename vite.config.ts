@@ -1,23 +1,38 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 
 export default defineConfig({
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
-    // SPA=true builds a static, client-only app (Firebase Hosting, Android app).
-    // Lovable's own build leaves it off and keeps server rendering.
-    spa: { enabled: process.env["SPA"] === "true" },
+  plugins: [
+    tailwindcss(),
+    tanstackStart({
+      // src/server.ts is our error-page wrapper around the bundled server entry.
+      server: { entry: "server" },
+      // A static, client-only app: Firebase Hosting and the Android app both serve files.
+      spa: { enabled: true },
+    }),
+    viteReact(),
+  ],
+  css: { transformer: "lightningcss" },
+  // firebase.json and scripts/build-app.mjs read .output/public.
+  environments: {
+    client: { build: { outDir: ".output/public" } },
+    ssr: { build: { outDir: ".output/server" } },
   },
-  vite: {
-    resolve: {
-      tsconfigPaths: true,
-    },
+  resolve: {
+    tsconfigPaths: true,
+    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    dedupe: ["react", "react-dom", "@tanstack/react-query", "@tanstack/query-core"],
+  },
+  optimizeDeps: {
+    include: [
+      "react",
+      "react-dom",
+      "react-dom/client",
+      "react/jsx-runtime",
+      "react/jsx-dev-runtime",
+    ],
   },
 });

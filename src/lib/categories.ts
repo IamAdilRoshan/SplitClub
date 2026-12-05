@@ -1,7 +1,7 @@
 /**
  * Sort spending into a few categories from its name alone, so "DMart", "Reliance Smart"
  * and "groceries" all land in Groceries. Bill shares are always Food.
- * shortcut: keyword lists, not AI; misses unusual names (they fall into Other). Upgrade to a
+ * shortcut: plain keyword lists; misses unusual names (they fall into Other). Upgrade to a
  * model or a per-expense override when the native app records merchant names from UPI.
  */
 export type CategoryId =

@@ -1,4 +1,4 @@
-"""Builds the Android launcher icons from design/seal-hd/seal-hi.png.
+"""Builds the Android launcher icons and website icons from design/seal-hd/seal-hi.png.
 
 Run from anywhere: python scripts/make-icons.py  (needs Pillow)
 """
@@ -62,4 +62,18 @@ for density, scale in {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi
         assert Image.open(folder / f"{name}.png").size == (px, px)
 
 full.resize((1024, 1024), Image.LANCZOS).save(ROOT / "design/app-icon-1024.png")
+
+# Browser tab: the whole mascot on nothing, minus the sparkle, which is only a speck this small.
+seal = Image.open(ROOT / "design/seal-hd/seal-hi.png").convert("RGBA")
+seal.paste((0, 0, 0, 0), (600, 0, 760, 156))
+seal = seal.crop(seal.getbbox())
+side = max(seal.size)
+tab = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+tab.paste(seal, ((side - seal.width) // 2, (side - seal.height) // 2))
+PUBLIC = ROOT / "public"
+tab.resize((192, 192), Image.LANCZOS).save(PUBLIC / "favicon.png")
+tab.resize((256, 256), Image.LANCZOS).save(PUBLIC / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48), (256, 256)])
+assert Image.open(PUBLIC / "favicon.png").getpixel((0, 0))[3] == 0
+# iPhone Home Screen paints clear pixels black, so it gets the app icon with its background.
+full.convert("RGB").resize((180, 180), Image.LANCZOS).save(PUBLIC / "apple-touch-icon.png")
 print("icons written")
