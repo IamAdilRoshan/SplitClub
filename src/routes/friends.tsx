@@ -9,7 +9,13 @@ import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { friendBalances, totals } from "@/lib/insights";
 import { inviteFriends } from "@/lib/invite";
-import { acceptRequest, dropRequest, sendRequest, type FriendRequest } from "@/lib/friends";
+import {
+  acceptRequest,
+  dropRequest,
+  sendRequest,
+  type FriendRequest,
+  requestFrom,
+} from "@/lib/friends";
 import { findUsername, HANDLE_RE } from "@/lib/profile";
 import { inr } from "@/lib/split";
 import { cn } from "@/lib/utils";
@@ -132,6 +138,7 @@ function Friends() {
         <AddFriend
           uid={user.uid}
           myName={profile?.displayName ?? "A friend"}
+          myHandle={profile?.username}
           incoming={incoming}
           outgoing={outgoing}
           existing={new Set(Object.keys(profile?.friends ?? {}))}
@@ -166,7 +173,7 @@ function Requests({
           </span>
           <p className="min-w-0 flex-1">
             <span className="block truncate font-semibold">{r.fromName}</span>
-            <span className="block text-xs">wants to be friends</span>
+            <span className="block text-xs">{requestFrom(r)} · wants to be friends</span>
           </p>
           <div className="grid w-full grid-cols-2 gap-2">
             <Button
@@ -209,6 +216,7 @@ function Requests({
 function AddFriend({
   uid,
   myName,
+  myHandle,
   incoming,
   outgoing,
   existing,
@@ -216,6 +224,7 @@ function AddFriend({
 }: {
   uid: string;
   myName: string;
+  myHandle: string | undefined;
   incoming: FriendRequest[];
   outgoing: FriendRequest[];
   existing: Set<string>;
@@ -238,7 +247,7 @@ function AddFriend({
         return void toast.error(`You've already asked ${found.name}.`);
       const theirs = incoming.find((r) => r.from === found.uid);
       if (theirs) await acceptRequest(theirs, myName);
-      else await sendRequest(uid, myName, found.uid, found.name);
+      else await sendRequest(uid, myName, found.uid, found.name, myHandle);
       // Friends added the old way are one-sided: the request is how they add you back.
       toast.success(
         theirs

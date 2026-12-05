@@ -8,7 +8,7 @@ import { MemberShell } from "@/components/app-shell";
 import { Avatar, Button, PageHeader } from "@/components/kit";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
-import { createLoan } from "@/lib/bills";
+import { createLoan, addedByName } from "@/lib/bills";
 import { loadDraft, saveDraft } from "@/lib/draft";
 import { payKey, type PendingPay } from "@/lib/upi";
 import { friendBalances } from "@/lib/insights";
@@ -393,7 +393,7 @@ function Lend({ amount, payee, onSaved }: { amount: number; payee: string; onSav
     if (!user || !profile || !name) return;
     setSaving(true);
     try {
-      await createLoan(user.uid, {
+      const { byName } = await createLoan(user.uid, {
         note: `Lent to ${name}`.slice(0, 60),
         upi: profile.upi || "",
         hostName: profile.displayName || "Me",
@@ -404,6 +404,7 @@ function Lend({ amount, payee, onSaved }: { amount: number; payee: string; onSav
       });
       onSaved();
       toast.success(`${name} owes you ${inr(amount)}`);
+      if (byName.length) toast(addedByName(byName));
       void navigate({ to: "/friends" });
     } catch (e) {
       toast.error(authErrorMessage(e));

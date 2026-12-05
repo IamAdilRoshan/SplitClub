@@ -39,25 +39,72 @@ export function billNet(bill: Bill): Record<string, number> {
   return net;
 }
 
+/** A "Got it" that needs a second look: `counted` false means it's left out of the totals. */
+export type OddReceipt = { to: string; amount: number; counted: boolean };
+
+/**
+ * Takes trip "Got it" records off the balances. Anyone can join a trip and write their own, so one
+ * from somebody who never put money in for anyone would just move a debt onto them: left out.
+ * Receiving more than they put in is counted (an expense may have been changed since) but flagged.
+ */
+function countReceived(trip: TripView["trip"], bills: Bill[], net: Record<string, number>) {
+  const put: Record<string, number> = {};
+  const add = (id: string, n: number) => {
+    if (n > 0) put[id] = (put[id] ?? 0) + n;
+  };
+  for (const bill of bills) {
+    const b = breakdown(bill);
+    const paidIn = b.settle?.paidIn ?? { [payerOf(bill)]: b.grandTotal };
+    for (const [id, n] of Object.entries(paidIn))
+      add(
+        id,
+        Math.min(
+          n,
+          b.people.reduce((s, p) => s + (p.uid === id ? 0 : p.total), 0),
+        ),
+      );
+    if (b.settle) for (const d of b.settle.done) add(d.from, d.amount);
+    else for (const p of b.people) if (!p.isPayer && p.paid) add(p.uid, p.total);
+  }
+  // Written by members themselves, so anything odd is ignored.
+  let waiting = Object.entries(trip.members).flatMap(([to, m]) =>
+    Object.entries(m.got ?? {})
+      .filter(
+        ([from, n]) =>
+          from !== to &&
+          Object.prototype.hasOwnProperty.call(net, from) &&
+          Object.prototype.hasOwnProperty.call(net, to) &&
+          Number.isFinite(n) &&
+          n > 0,
+      )
+      .map(([from, amount]) => ({ from, to, amount })),
+  );
+  const received: Record<string, number> = {};
+  // Sending trip money is putting money in too, so a refund of it counts: go round until settled.
+  for (let more = true; more;) {
+    const ready = waiting.filter((r) => put[r.to]);
+    waiting = waiting.filter((r) => !put[r.to]);
+    for (const r of ready) {
+      net[r.from]! += r.amount;
+      net[r.to]! -= r.amount;
+      add(r.from, r.amount);
+      received[r.to] = (received[r.to] ?? 0) + r.amount;
+    }
+    more = ready.length > 0;
+  }
+  const odd: OddReceipt[] = waiting.map((r) => ({ to: r.to, amount: r.amount, counted: false }));
+  for (const [to, amount] of Object.entries(received))
+    if (amount > put[to]! + 1) odd.push({ to, amount, counted: true });
+  return odd;
+}
+
 /** The whole trip as one ledger: every bill's balances, less trip money received, then matched. */
 export function tripSettle({ trip, bills }: TripView) {
   const net: Record<string, number> = {};
   for (const id of trip.memberIds) net[id] = 0;
   for (const bill of bills)
     for (const [id, n] of Object.entries(billNet(bill))) net[id] = (net[id] ?? 0) + n;
-  for (const [to, m] of Object.entries(trip.members))
-    for (const [from, n] of Object.entries(m.got ?? {})) {
-      // Written by members themselves, so anything odd is ignored.
-      if (
-        from === to ||
-        !Object.prototype.hasOwnProperty.call(net, from) ||
-        !Object.prototype.hasOwnProperty.call(net, to)
-      )
-        continue;
-      if (!(Number.isFinite(n) && n > 0)) continue;
-      net[from]! += n;
-      net[to]! -= n;
-    }
+  const odd = countReceived(trip, bills, net);
   for (const id in net) net[id] = Math.round(net[id]!);
   const transfers = matchUp(net).map((t) => {
     // "I've paid" is a running total, so it clears itself once the receiver's total catches up.
@@ -68,6 +115,7 @@ export function tripSettle({ trip, bills }: TripView) {
   return {
     net,
     transfers,
+    odd,
     /** Bills with items nobody has ticked: until then the payer carries them. */
     unpicked: bills.filter((b) => breakdown(b).unclaimed >= 0.5),
     /** Bills whose "who paid" amounts don't match the total, left out until fixed. */

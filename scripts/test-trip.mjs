@@ -167,4 +167,23 @@ assert.equal(tripCodeFrom(`${site}/trips/abc234`, site), "ABC234");
 assert.equal(tripCodeFrom(`${site}/bill/abc234`, site), null);
 assert.equal(tripCodeFrom("https://evil.example/trips/abc234", site), null);
 
+// "Got it" from someone who never paid for anyone would just move a debt onto them: left out.
+v = view([expense("B", 100, ["A"])], { C: { got: { A: 100 } } });
+assert.deepEqual(plan(v), ["A>B 100"]);
+assert.deepEqual(tripSettle(v).odd, [{ to: "C", amount: 100, counted: false }]);
+// Nor can two of them vouch for each other.
+v = view([expense("B", 100, ["A"])], { C: { got: { A: 100 } }, A: { got: { C: 1 } } });
+assert.deepEqual(plan(v), ["A>B 100"]);
+// Buying only your own thing isn't paying for anyone.
+v = view([expense("B", 100, ["A"]), expense("C", 500, ["C"])], { C: { got: { A: 100 } } });
+assert.deepEqual(plan(v), ["A>B 100"]);
+// A token expense gets it counted, but it's pointed out.
+v = view([expense("B", 100, ["A"]), expense("C", 1, ["B"])], { C: { got: { A: 100 } } });
+assert.deepEqual(tripSettle(v).odd, [{ to: "C", amount: 100, counted: true }]);
+// Money sent back after an expense shrank still counts, with nothing to point out.
+v = view([expense("B", 100, ["A"])], { B: { got: { A: 150 } }, A: { got: { B: 50 } } });
+assert.deepEqual(plan(v), []);
+assert.deepEqual(tripSettle(v).odd, []);
+assert.deepEqual(tripSettle(view(chain, { C: { got: { A: 100 } } })).odd, []);
+
 console.log("trip tests passed");

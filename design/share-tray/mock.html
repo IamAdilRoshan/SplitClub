@@ -1,0 +1,142 @@
+<!doctype html>
+<!-- Idea mockups only, not app code. ?s=a|b&t=dark|light. Names and amounts are examples. -->
+<meta charset="utf-8" />
+<title>SplitClub: share, waiting tray, fixes</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root { --bg:#0b0b0d; --fg:#fff; --card:#17171b; --sec:#232329; --mut:#a3a3ad; --line:rgb(255 255 255/.16); --btn:#fff; --btnink:#101014; --page:#2a2a31; --lift:none }
+  .light { --bg:#efedf6; --fg:#15131c; --card:#fff; --sec:#e3e0ee; --mut:#55516a; --line:rgb(30 22 60/.16); --btn:#15131c; --btnink:#fff; --page:#cfcbdc; --lift:0 10px 24px -14px rgb(46 32 94/.38) }
+  * { box-sizing:border-box; margin:0; padding:0 }
+  body { background:var(--page); color:var(--fg); font:14px/1.35 Poppins,sans-serif; display:flex; gap:22px; padding:22px; width:max-content }
+  figure { width:360px }
+  figcaption { font-weight:600; font-size:15px; margin-bottom:8px; height:44px }
+  figcaption span { display:block; font-weight:400; font-size:12px; color:var(--mut) }
+  .phone { width:360px; height:780px; background:var(--bg); border-radius:34px; padding:18px 16px; overflow:hidden; position:relative }
+  .row { display:flex; align-items:center; gap:10px }
+  .grow { flex:1; min-width:0 }
+  .mut { color:var(--mut); font-size:12px }
+  h1 { font-size:20px; letter-spacing:-.03em; line-height:1.2 }
+  h2 { font-size:13px; color:var(--mut); font-weight:500; margin:16px 4px 8px }
+  .av { width:44px; height:44px; border-radius:50%; background:#c6a6ff; color:#101014; display:grid; place-items:center; font-weight:600; flex:none }
+  .av.s { width:30px; height:30px; font-size:11px; border:2px solid var(--bg) }
+  .pop { border-radius:24px; color:#101014; position:relative; padding:14px 16px; box-shadow:var(--lift) }
+  .lav { background:#c6a6ff } .lime { background:#d3f564 } .orange { background:#ffbd59 } .blue { background:#9cc9ff } .pink { background:#ffa8d0 }
+  .big { font-size:26px; font-weight:700; letter-spacing:-.02em; line-height:1.15; font-variant-numeric:tabular-nums }
+  .small { font-size:11px }
+  img.art { position:absolute; pointer-events:none }
+  .ring { width:150px; height:150px; margin:0 auto; position:relative; text-align:center }
+  .ring svg { width:100%; height:100%; transform:rotate(135deg) }
+  .ring div { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center }
+  .under { text-align:center; margin-top:-20px; position:relative; font-weight:600; font-size:13px }
+  .btn { display:flex; align-items:center; justify-content:center; gap:8px; height:58px; border-radius:99px; font-weight:600; font-size:15px }
+  .solid { background:var(--btn); color:var(--btnink) }
+  .quiet { background:var(--card); border:1px solid var(--line); box-shadow:var(--lift) }
+  .card { background:var(--card); border-radius:22px; padding:12px; box-shadow:var(--lift) }
+  .pill { border-radius:99px; padding:7px 12px; font-weight:600; font-size:12px; white-space:nowrap }
+  .dk { background:#101014; color:#fff }
+  .gap { margin-top:12px }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+  svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none }
+  .nav { position:absolute; left:14px; right:14px; bottom:14px; height:66px; background:#fff; color:#15131c; border-radius:99px; display:flex; align-items:center; justify-content:space-around; font-size:10px; text-align:center; box-shadow:0 8px 30px rgb(0 0 0/.35) }
+  .nav b { width:48px; height:48px; border-radius:50%; background:#d3f564; display:grid; place-items:center; font-size:26px; font-weight:500 }
+  .fade { position:absolute; left:0; right:0; bottom:0; height:120px; background:linear-gradient(transparent,var(--bg) 75%) }
+  .dock { position:absolute; left:16px; right:16px; bottom:18px }
+  .field { background:var(--sec); border-radius:16px; padding:11px 14px; margin-top:8px }
+  .chip { display:inline-flex; flex-direction:column; align-items:center; gap:4px; font-size:11px; width:58px }
+  .chip .av { position:relative }
+  .chip .av::after { content:"✓"; position:absolute; right:-3px; bottom:-3px; width:18px; height:18px; border-radius:50%; background:#d3f564; color:#101014; font-size:11px; display:grid; place-items:center }
+  .chip.off { opacity:.4 } .chip.off .av::after { display:none }
+  .seg { display:flex; background:var(--sec); border-radius:99px; padding:4px; margin-top:8px }
+  .seg span { flex:1; text-align:center; padding:8px; border-radius:99px; font-size:12px; font-weight:600 }
+  .seg .on { background:var(--btn); color:var(--btnink) }
+</style>
+<style>
+  .bell{width:44px;height:44px;border-radius:50%;background:var(--card);display:grid;place-items:center;position:relative;flex:none}
+  .bell em{position:absolute;right:-2px;top:-2px;min-width:19px;height:19px;border-radius:99px;background:#ff7ac8;color:#101014;font:600 11px/19px Poppins;text-align:center}
+  .bar{position:absolute;left:12px;right:12px;bottom:12px;height:68px;background:#fff;color:#15131c;border-radius:99px;display:flex;align-items:center;padding:0 8px;box-shadow:0 8px 30px rgb(0 0 0/.35)}
+  .bar span{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px}
+  .bar b{width:50px;height:50px;border-radius:50%;background:#d3f564;display:grid;place-items:center;flex:none}
+  .line{display:flex;align-items:center;gap:10px;padding:11px 0}
+  .line + .line{border-top:1px solid var(--line)}
+  .ic{width:38px;height:38px;border-radius:50%;background:var(--sec);display:grid;place-items:center;flex:none}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:30px 30px 0 0;padding:16px 18px 20px;border-top:1px solid var(--line)}
+  .grab{width:40px;height:4px;border-radius:9px;background:var(--line);margin:0 auto 12px}
+  .tgt{width:72px;text-align:center;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .tgt i{width:56px;height:56px;border-radius:50%;background:var(--sec);display:grid;place-items:center;font-style:normal}
+  .num{font-variant-numeric:tabular-nums}
+  .link{text-align:center;font-weight:600;font-size:13px;padding:12px 0 0}
+  .li{display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)}
+</style><body></body>
+<script>
+const A="../../src/assets/3d/";
+const I=(d,c="")=>`<svg class="i" ${c} viewBox="0 0 24 24">${d}</svg>`;
+const bag=I('<path d="M4 8h16v12H4zM9 8V5h6v3M9 8v12M15 8v12"/>');
+const bellI=I('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>');
+const wifi=I('<path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5-2.7M19 13a10 10 0 0 0-2-1.5M12 20h.01"/>');
+const img=I('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m4 17 5-5 4 4 3-3 4 4"/>');
+const food=I('<path d="M6 8h12l-1 12H7zM9 8a3 3 0 0 1 6 0"/>');
+const type=I('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>');
+const scan=I('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/>');
+const hash=I('<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>');
+const plus=I('<path d="M12 5v14M5 12h14"/>');
+const home=I('<path d="M4 11 12 4l8 7M6 10v9h12v-9"/>'), bills=I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>'), ppl=I('<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 6a3 3 0 0 1 0 6M18 15c2 1 3 3 3 5"/>');
+const bar=`<div class="fade"></div><div class="bar"><span>${home}Home</span><span>${bills}Bills</span><b>${plus}</b><span>${bag}Trips</span><span>${ppl}People</span></div>`;
+const chips=(l)=>`<div style="display:flex;justify-content:space-between;margin-top:10px">`+l.map(([n,on])=>`<span class="chip ${on?"":"off"}"><span class="av">${n[0]}</span>${n}</span>`).join("")+`</div>`;
+
+const share=`<div style="text-align:center;margin-top:46px"><div class="mut">Your payment app</div><img src="${A}done.webp" width="110" style="margin-top:14px"><div class="big num" style="font-size:40px;margin-top:8px">₹240</div><div>Paid to Uber</div><div class="mut">5 Dec, 11:20 am</div></div>
+<div class="sheet"><div class="grab"></div><b>Share screenshot</b><div style="display:flex;justify-content:space-between;margin-top:16px">
+<span class="tgt"><i style="background:#d3f564;color:#101014">${bag}</i>Kochi trip</span><span class="tgt"><i style="background:#c6a6ff;padding:4px"><img src="../../public/seal/hi.webp" width="48"></i>SplitClub</span><span class="tgt"><i></i><span class="mut">Other app</span></span><span class="tgt"><i></i><span class="mut">Other app</span></span></div>
+<div class="mut" style="margin-top:16px">Tap your trip: straight into that room. Tap SplitClub: choose where.</div></div>`;
+
+const check=`<div class="row"><div class="grow"><h1>New expense</h1><div class="mut">Read from your screenshot. Check it.</div></div><span class="ic">${img}</span></div>
+<div class="pop lime gap"><div class="small">Amount · tap to change</div><div class="big num" style="font-size:38px">₹240</div><img class="art" src="${A}coin.webp" style="width:62px;right:-8px;top:-10px"></div>
+<div class="field"><div class="mut">What was it?</div><b>Uber</b></div>
+<h2>Goes to</h2><div class="seg" style="margin-top:0"><span class="on">Kochi trip</span><span>Friends</span><span>Just me</span></div>
+<h2>Who shares it?</h2>${chips([["You",1],["Arjun",1],["Anu",1],["Nihal",1],["Fathi",0]])}
+<div class="pop lav gap" style="text-align:center;padding:10px"><span class="big num" style="font-size:20px">₹60 each</span> <span class="small">· 4 people</span></div>
+<div class="dock"><div class="btn solid">Add to Kochi trip</div><div class="link">Keep in Waiting</div></div>`;
+
+const tray=`<div class="row" style="gap:8px"><div class="grow"><h1>Hello, Adil</h1><div class="mut">Saturday, 5 December</div></div><div class="bell">${bellI}<em>2</em></div><div class="av">A</div></div>
+<section class="pop lav gap" style="padding:12px 16px"><img class="art" src="${A}wallet.webp" style="width:70px;right:-14px;top:-18px;transform:rotate(-20deg)"><div class="small">Spent this month</div><div class="big num">₹2,705</div><div class="small">₹4,295 left of ₹7,000</div></section>
+<div class="row gap" style="gap:8px"><div class="btn solid grow">${scan}Scan bill</div><div class="btn quiet" style="width:104px">${hash}Join</div></div>
+<h2>Waiting · 3</h2><div class="card" style="padding:2px 14px">
+<div class="line"><span class="ic">${img}</span><div class="grow"><b class="num">₹240 · Uber</b><div class="mut">From screenshot, not added</div></div><span class="pill lime" style="color:#101014">Add</span></div>
+<div class="line"><span class="ic">${wifi}</span><div class="grow"><b class="num">₹180 · Auto</b><div class="mut">Sends when signal is back</div></div><span class="pill quiet">Queued</span></div>
+<div class="line"><span class="ic">${food}</span><div class="grow"><b class="num">₹612 · Swiggy</b><div class="mut">4 items to check</div></div><span class="pill blue" style="color:#101014">Review</span></div></div>
+<div class="two gap"><div class="pop lime"><div class="small">You'll get back</div><div class="big num">₹1,100</div></div><div class="pop orange"><div class="small">You owe</div><div class="big num">₹140</div></div></div>${bar}`;
+
+const exp=(t,s,v,y,q)=>`<div class="card row" style="margin-bottom:8px;${q?'border:1.5px dashed var(--mut)':''}"><div class="grow"><b>${t}</b><div class="mut">${s}</div></div><div style="text-align:right"><b class="num">${v}</b><div class="mut">${y}</div></div></div>`;
+const off=`<h1>Kochi trip</h1><div class="mut">5 people · code KCH482</div>
+<div class="pop pink gap row"><span>${wifi}</span><div class="grow" style="font-size:12px"><b style="font-size:14px">No signal</b><br>Keep adding. It sends by itself.</div></div>
+<div class="two gap"><div class="pop orange"><div class="small">You owe</div><div class="big num">₹140</div></div><div class="pop lime"><div class="small">You'll get back</div><div class="big num">₹1,100</div><div class="small">₹120 of this not sent</div></div></div>
+<h2>Today</h2>${exp("Auto to Marine Drive","Queued · you paid · 3 people","₹180","yours ₹60",true)}${exp("Metro","You paid · everyone","₹250","yours ₹50")}${exp("Bus back","Nihal paid · everyone","₹100","yours ₹20")}
+<div class="fade"></div><div class="dock two"><div class="btn solid">${plus}Expense</div><div class="btn quiet">${type}Type a bill</div></div>`;
+
+const li=(n,v)=>`<div class="li"><span>${n}</span><b class="num">${v}</b></div>`;
+const order=`<h1>Swiggy order</h1><div class="mut">Read from your screenshot. Fix anything wrong.</div>
+<div class="gap">${li("Chicken biryani","₹260")}${li("Paneer roll","₹150")}${li("Lime soda × 2","₹120")}${li("Brownie","₹110")}${li("Delivery and fees, split equally","₹52")}${li("Discount","−₹80")}</div>
+<div class="pop blue gap"><div class="small">Total paid</div><div class="big num" style="font-size:34px">₹612</div><div class="small">Matches your screenshot</div><img class="art" src="${A}receipt.webp" style="width:66px;right:-4px;top:-12px"></div>
+<h2>Goes to</h2><div class="seg" style="margin-top:0"><span class="on">Kochi trip</span><span>Friends</span></div>
+<div class="dock"><div class="btn solid">Add, friends tick their items</div><div class="link">Keep in Waiting</div></div>`;
+
+const edit=`<h1>Edit expense</h1><div class="mut">Kochi trip · added by you</div>
+<div class="field"><div class="mut">What was it?</div><b>Houseboat</b></div>
+<div class="field"><div class="mut">Amount</div><div class="big num">₹3,000</div></div>
+<div class="field row"><div class="grow"><div class="mut">Discount</div><b class="num">₹200</b></div><div style="text-align:right"><div class="mut">Splits</div><b class="num">₹2,800</b></div></div>
+<h2>Who shares it?</h2>${chips([["You",1],["Arjun",1],["Anu",1],["Nihal",1],["Fathi",0]])}
+<div class="pop lav gap" style="text-align:center;padding:10px"><span class="big num" style="font-size:20px">₹700 each</span> <span class="small">· 4 people</span></div>
+<div class="dock"><div class="btn solid">Save and tell them</div><div class="link" style="color:#ff8a80">Remove expense</div></div>`;
+
+const gone=(t,s,v)=>`<div class="line"><div class="grow"><b>${t}</b> <span class="num">· ${v}</span><div class="mut">${s}</div></div>${s.includes("you")?'<span class="pill quiet">Restore</span>':""}</div>`;
+const undo=`<h1>Kochi trip</h1><div class="mut">Settle up</div>
+<div class="card gap row"><span class="av s" style="width:38px;height:38px">F</span><div class="grow"><b class="num">Fathima paid you ₹40</b><div class="mut">Marked just now</div></div><span class="pill quiet">Undo</span></div>
+<h2>Recently removed · kept 30 days</h2><div class="card" style="padding:2px 14px">${gone("Ferry tickets","Removed by you, 2 min ago","₹250")}${gone("Snacks","Arjun removed it yesterday","₹120")}</div>
+<div class="mut" style="padding:12px 4px">Only whoever added an expense can remove or restore it.</div>
+<div style="text-align:center;margin-top:40px"><img src="../../public/seal/peace.webp" height="130"></div>`;
+
+const q=new URLSearchParams(location.search);
+if(q.get("t")==="light")document.documentElement.className="light";
+const sets={a:[["1. Share from payment app","Your trip sits in the share sheet",share],["2. Check, then add","Nothing posts without this tap",check],["3. Home: Waiting tray","Hidden when empty",tray],["4. No signal","Dashed means not sent yet",off]],
+ b:[["5. Order screenshot","Same share door, with items",order],["6. Fix an expense","Edit and discount",edit],["7. Safety net","Undo and restore",undo]]};
+document.body.innerHTML=sets[q.get("s")||"a"].map(([t,s,h])=>`<figure><figcaption>${t}<span>${s}</span></figcaption><div class="phone">${h}</div></figure>`).join("");
+</script>

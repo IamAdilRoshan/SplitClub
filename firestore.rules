@@ -56,7 +56,11 @@ service cloud.firestore {
       allow read, delete: if signedIn()
         && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
       allow create: if member()
-        && request.resource.data.keys().hasOnly(['from', 'to', 'fromName', 'toName', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['from', 'to', 'fromName', 'toName', 'createdAt', 'fromHandle'])
+        // A name can be anything, so the username shown beside it must really be the sender's.
+        && (!('fromHandle' in request.resource.data)
+          || request.resource.data.fromHandle
+               == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', ''))
         && request.resource.data.get('toName', '') is string
         && request.resource.data.get('toName', '').size() <= 40
         && request.resource.data.from == request.auth.uid
@@ -290,6 +294,34 @@ service cloud.firestore {
           && b.get('payments', {}) is map;
       }
 
+      // The host putting people on the bill: someone without a phone, someone on its trip, or
+      // someone who has the host in their own friend list. Nobody else can be dropped onto it.
+      function addsAllowed() {
+        let added = request.resource.data.memberIds.removeAll(resource.data.memberIds);
+        return added.join(',').matches('(offline_[^,]*,?)*')
+          || ('trip' in resource.data
+            && added.hasOnly(get(/databases/$(database)/documents/trips/$(resource.data.trip)).data.memberIds))
+          // Rules can't loop, so friends outside a trip go on at most eight at a time.
+          || (added.size() <= 8
+            && mayAdd(added, 0) && mayAdd(added, 1) && mayAdd(added, 2) && mayAdd(added, 3)
+            && mayAdd(added, 4) && mayAdd(added, 5) && mayAdd(added, 6) && mayAdd(added, 7));
+      }
+
+      function mayAdd(added, i) {
+        return added.size() <= i
+          || added[i].matches('offline_.*')
+          || request.auth.uid in get(/databases/$(database)/documents/users/$(added[i])).data.get('friends', {});
+      }
+
+      // "Got it" lowers what the writer is owed and clears the sender. Only whoever paid the bill
+      // may say it, so nobody can move a debt onto a throwaway account. The host speaks for others.
+      function mayMarkReceived(before, after, uid) {
+        let change = after.members[uid].get('got', {}).diff(before.members[uid].get('got', {}));
+        return (change.addedKeys().size() == 0 && change.changedKeys().size() == 0)
+          || before.get('paidBy', '') == uid
+          || uid in before.get('payments', {});
+      }
+
       // A guest joining or editing only their own entry.
       function guestUpdate() {
         let uid = request.auth.uid;
@@ -325,7 +357,8 @@ service cloud.firestore {
           && after.members.diff(before.members).affectedKeys().hasOnly([uid])
           && after.members[uid].diff(before.members[uid]).affectedKeys()
                .hasOnly(['saidPaid', 'sent', 'got', 'upi'])
-          && validEntry(after.members[uid], before.memberIds);
+          && validEntry(after.members[uid], before.memberIds)
+          && mayMarkReceived(before, after, uid);
       }
 
       allow get: if signedIn();
@@ -356,7 +389,8 @@ service cloud.firestore {
           && request.resource.data.get('trip', '') == resource.data.get('trip', '')
           && request.resource.data.status in ['open', 'locked', 'closed']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(billFields())
-          && validBill(request.resource.data))
+          && validBill(request.resource.data)
+          && addsAllowed())
         || (signedIn() && (guestUpdate() || ownMoneyUpdate()));
 
       allow delete: if isHost();

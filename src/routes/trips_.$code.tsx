@@ -767,7 +767,7 @@ function Settle({ view, uid }: { view: TripView; uid: string }) {
   const { bills, trips } = useData();
   const [busy, setBusy] = useState(false);
   const { trip } = view;
-  const { transfers, unpicked, broken } = tripSettle(view);
+  const { transfers, unpicked, broken, odd } = tripSettle(view);
   const friends = friendBalances(bills, uid, profile?.nicknames, profile?.friends, trips);
   const name = (id: string) => (id === uid ? "You" : tripName(view, id));
   const run = async (job: Promise<void>) => {
@@ -801,6 +801,17 @@ function Settle({ view, uid }: { view: TripView; uid: string }) {
   return (
     <div className="space-y-3">
       <Unfinished unpicked={unpicked} broken={broken} />
+      {odd.map((r) => (
+        <p
+          key={`${r.to}-${r.amount}-${r.counted}`}
+          className="pop pop-pink !rounded-[22px] p-3 text-sm"
+        >
+          {tripName(view, r.to)} marked {inr(r.amount)} as received
+          {r.counted
+            ? ", more than they've put in for others. Check it with them."
+            : " but hasn't paid for anyone on this trip, so it isn't counted."}
+        </p>
+      ))}
       {undoable && (
         <div className="flex items-center gap-3 rounded-[22px] bg-secondary p-3">
           <Avatar name={tripName(view, undoable.from)} uid={undoable.from} size={36} />

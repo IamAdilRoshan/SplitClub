@@ -8,7 +8,7 @@ import coinArt from "@/assets/3d/coin.webp";
 import { Avatar, Button, PageHeader, SectionTitle } from "@/components/kit";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
-import { createQuickSplit } from "@/lib/bills";
+import { createQuickSplit, addedByName } from "@/lib/bills";
 import { useDraft, useSavedDraft } from "@/hooks/use-draft";
 import { saveDraft } from "@/lib/draft";
 import { payKey } from "@/lib/upi";
@@ -117,7 +117,7 @@ function QuickSplit() {
       return void toast.error("Enter a valid UPI ID, like name@okhdfcbank.");
     setSaving(true);
     try {
-      const code = await createQuickSplit(user.uid, {
+      const { code, byName } = await createQuickSplit(user.uid, {
         note: note.trim().slice(0, 60) || "Quick split",
         upi: upi.trim(),
         hostName: profile.displayName || "Me",
@@ -132,6 +132,7 @@ function QuickSplit() {
           ? `You owe ${payer.name} ${inr(Math.round(each))}`
           : `Split ${inr(total)} with ${picked.length}`,
       );
+      if (byName.length) toast(addedByName(byName));
       void navigate({ to: "/bill/$code", params: { code } });
     } catch (e) {
       toast.error(authErrorMessage(e));

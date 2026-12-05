@@ -19,10 +19,16 @@ export type FriendRequest = {
   from: string;
   to: string;
   fromName: string;
+  /** Their username, checked by the rules. Missing from older app versions. */
+  fromHandle?: string;
   createdAt: number;
   status?: "accepted";
   toName?: string;
 };
+
+/** Who's really asking: a name can be anything, a username can't be borrowed. */
+export const requestFrom = (r: FriendRequest) =>
+  r.fromHandle ? `@${r.fromHandle}` : "No username shown";
 
 const requestRef = (from: string, to: string) =>
   doc(firebase().db, "friendRequests", `${from}_${to}`);
@@ -83,8 +89,10 @@ export async function sendRequest(
   fromName: string,
   to: string,
   toName: string,
+  fromHandle?: string,
 ): Promise<void> {
   await setDoc(requestRef(from, to), {
+    ...(fromHandle ? { fromHandle } : {}),
     from,
     to,
     fromName: fromName.slice(0, 40),

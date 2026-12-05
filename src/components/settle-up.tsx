@@ -141,8 +141,12 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
   if (!s) return null;
   const isHost = bill.hostId === uid;
   const name = nameIn(bill, uid);
-  // Only whoever receives the money may say it arrived; the host speaks for people without a phone.
-  const mayConfirm = (to: string) => to === uid || (isHost && Boolean(bill.members[to]?.offline));
+  // Whoever paid the bill says when money reaches them. The host speaks for everyone else:
+  // people without a phone, and anyone owed money back who didn't pay at the counter.
+  const paid = (id: string) => id in s.paidIn;
+  const mayConfirm = (to: string) =>
+    (to === uid && (isHost || paid(to))) ||
+    (isHost && (Boolean(bill.members[to]?.offline) || !paid(to)));
   const total = Object.values(s.paidIn).reduce((n, v) => n + v, 0);
   // People waiting for money whose UPI ID I can fill in: me, or someone without a phone.
   const needUpi = [...new Set(s.transfers.map((t) => t.to))].filter(
@@ -195,6 +199,9 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
                 <span className="num text-lg font-bold">{inr(t.amount)}</span>
               </div>
               {said && !iSend && <p className="text-xs">{name(t.from)} says it's sent.</p>}
+              {t.to === uid && !canConfirm && (
+                <p className="text-xs">Ask {bill.hostName} to mark it once it arrives.</p>
+              )}
               {(iSend || canConfirm) && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {iSend && upi && (

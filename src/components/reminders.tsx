@@ -4,7 +4,7 @@ import { Bell, Luggage, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
-import { dismissReminder } from "@/lib/friends";
+import { dismissReminder, requestFrom } from "@/lib/friends";
 import { setClaim } from "@/lib/bills";
 import { friendBalances, tripNews, type TripNews } from "@/lib/insights";
 import { inr } from "@/lib/split";
@@ -90,7 +90,9 @@ export function Notifications() {
                     <span className="block truncate font-semibold">
                       {r.fromName} wants to be friends
                     </span>
-                    <span className="block text-sm text-muted-foreground">Tap to answer</span>
+                    <span className="block text-sm text-muted-foreground">
+                      {requestFrom(r)} · tap to answer
+                    </span>
                   </span>
                 </Link>
               </li>

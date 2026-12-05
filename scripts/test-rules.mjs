@@ -183,6 +183,18 @@ await expect("host adds offline friend", true, () =>
 await expect("host can't hand the bill to someone else", false, () =>
   updateDoc(r(host), { hostId: stranger.uid }),
 );
+await expect("host can't drop a stranger's account onto a bill", false, () =>
+  updateDoc(r(host), {
+    [`members.${stranger.uid}`]: { name: "Friend", joinedAt: 4, claims: {} },
+    memberIds: arrayUnion(stranger.uid),
+  }),
+);
+await setDoc(doc(stranger.db, "users", stranger.uid), {
+  displayName: "S",
+  upi: "",
+  monthlyBudget: 1,
+  friends: { [host.uid]: { name: "Host" } },
+});
 await expect("host adds a friend's account and closes (quick split)", true, () =>
   updateDoc(r(host), {
     [`members.${stranger.uid}`]: { name: "Friend", joinedAt: 4, claims: {} },
@@ -207,8 +219,17 @@ await expect("guest can't slip a claim in with it", false, () =>
 await expect("guest adds where to pay them on a locked bill", true, () =>
   updateDoc(r(guest), { [`members.${guest.uid}.upi`]: "guest@upi" }),
 );
-await expect("guest confirms money received on a locked bill", true, () =>
+await expect("someone who didn't pay can't take a debt on with 'Got it'", false, () =>
   updateDoc(r(guest), { [`members.${guest.uid}.got.${host.uid}`]: 50 }),
+);
+await expect("the host marks money received for them", true, () =>
+  updateDoc(r(host), { [`members.${guest.uid}.got.${host.uid}`]: 50 }),
+);
+await expect("they can't then raise it", false, () =>
+  updateDoc(r(guest), { [`members.${guest.uid}.got.${host.uid}`]: 500 }),
+);
+await expect("they can take it back", true, () =>
+  updateDoc(r(guest), { [`members.${guest.uid}.got.${host.uid}`]: deleteField() }),
 );
 await expect("guest says they sent money", true, () =>
   updateDoc(r(guest), { [`members.${guest.uid}.sent.${host.uid}`]: 50 }),
@@ -231,6 +252,13 @@ await expect("guest can't make themselves the payer", false, () =>
 await expect("host says who paid", true, () =>
   updateDoc(r(host), { payments: { [host.uid]: 100, [guest.uid]: 100 } }),
 );
+await expect("someone who paid says money arrived", true, () =>
+  updateDoc(r(guest), { [`members.${guest.uid}.got.${host.uid}`]: 50 }),
+);
+await expect("and so does a single payer who isn't the host", true, async () => {
+  await updateDoc(r(host), { payments: deleteField(), paidBy: guest.uid });
+  await updateDoc(r(guest), { [`members.${guest.uid}.got.${host.uid}`]: 60 });
+});
 await expect("guest can't claim on a locked bill", false, () =>
   updateDoc(r(guest), { [`members.${guest.uid}.claims.i1`]: 1 }),
 );
@@ -600,8 +628,9 @@ const queue = async (p, code) => {
   await disableNetwork(p.db);
   const made = setDoc(ref, { ...tbill(p), code });
   const filled = updateDoc(ref, {
-    "members.queued_friend": { name: "B", joinedAt: 2, claims: { i1: 1 } },
-    memberIds: arrayUnion("queued_friend"),
+    // A real account from the trip, as the app queues it.
+    [`members.${tb.uid}`]: { name: "B", joinedAt: 2, claims: { i1: 1 } },
+    memberIds: arrayUnion(tb.uid),
   });
   const both = Promise.all([made, filled]);
   both.catch(() => {});
@@ -721,6 +750,90 @@ await expect("nobody can nag a person who isn't their friend", false, () =>
     createdAt: 1,
   }),
 );
+const more = async (label, ok, bid, data, extra = {}) => {
+  await setDoc(doc(evil.db, "bills", bid), own(evil, bid, extra));
+  await expect(label, ok, () => updateDoc(doc(evil.db, "bills", bid), data));
+};
+const addAll = (ids) => ({
+  ...Object.fromEntries(ids.map((id) => [`members.${id}`, { name: "N", joinedAt: 1, claims: {} }])),
+  memberIds: arrayUnion(...ids),
+});
+const offline = Array.from({ length: 15 }, (_, i) => `offline_${i}`);
+await more("any number of people without a phone", true, `OF${stamp}`, addAll(offline));
+await more("not someone who isn't a friend", false, `NF${stamp}`, addAll([victim.uid]));
+await more(
+  "not a stranger hidden among names",
+  false,
+  `HD${stamp}`,
+  addAll(["offline_a", victim.uid]),
+);
+await more(
+  "not a stranger posing as a name",
+  false,
+  `PS${stamp}`,
+  addAll([`x,offline_${victim.uid}`]),
+);
+const pals = [];
+for (let i = 0; i < 9; i++) {
+  const p = await member(`pal${i}`);
+  await setDoc(doc(p.db, "users", p.uid), {
+    displayName: "P",
+    upi: "",
+    monthlyBudget: 1,
+    friends: { [evil.uid]: { name: "E" } },
+  });
+  pals.push(p.uid);
+}
+await more(
+  "eight friends and a name at once",
+  true,
+  `P8${stamp}`,
+  addAll([...pals.slice(0, 7), "offline_z", pals[7]].slice(0, 8)),
+);
+await more("nine accounts need two writes", false, `P9${stamp}`, addAll(pals));
+await more(
+  "a stranger in the eighth place is still caught",
+  false,
+  `P7${stamp}`,
+  addAll([...pals.slice(0, 7), victim.uid]),
+);
+
+const etrip = `ET${stamp}`;
+await setDoc(doc(evil.db, "trips", etrip), {
+  code: etrip,
+  name: "E",
+  hostId: evil.uid,
+  createdAt: 1,
+  members: { [evil.uid]: { name: "E", joinedAt: 1 } },
+  memberIds: [evil.uid],
+});
+await more("not someone outside the trip", false, `TO${stamp}`, addAll([victim.uid]), {
+  trip: etrip,
+});
+await updateDoc(doc(victim.db, "trips", etrip), {
+  [`members.${victim.uid}`]: { name: "V", joinedAt: 2 },
+  memberIds: arrayUnion(victim.uid),
+});
+await more("someone who joined the trip", true, `TI${stamp}`, addAll([victim.uid]), {
+  trip: etrip,
+});
+
+const asks = (extra) =>
+  setDoc(doc(victim.db, "friendRequests", `${victim.uid}_${evil.uid}`), {
+    from: victim.uid,
+    to: evil.uid,
+    fromName: "Mom",
+    toName: "E",
+    createdAt: 1,
+    ...extra,
+  });
+await expect("a request can't borrow a username", false, () =>
+  asks({ fromHandle: "someone_else" }),
+);
+await expect("an older app's request with no username", true, () => asks({}));
+await deleteDoc(doc(victim.db, "friendRequests", `${victim.uid}_${evil.uid}`));
+await expect("a request with my own username", true, () => asks({ fromHandle: handle }));
+
 await expect("no made-up collections", false, () =>
   setDoc(doc(evil.db, "anything", "x"), { a: 1 }),
 );

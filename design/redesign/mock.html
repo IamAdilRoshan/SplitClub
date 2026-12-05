@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SplitClub redesign mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Static mockup for choosing a direction. Not part of the app. Open with #home, #light or #bill. -->
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Poppins,system-ui,sans-serif;background:#ddd0ff;display:flex;gap:28px;padding:28px;letter-spacing:-.02em}
+  body:target{}
+  .phone{--bg:#0b0b0d;--ink:#fff;--line:#33333a;--navbg:#fff;--navink:#111;width:360px;height:760px;flex:none;background:var(--bg);color:var(--ink);border-radius:40px;overflow:hidden;position:relative;padding:20px 16px}
+  .light{--bg:#fff;--ink:#0e0e10;--line:#d9d9df;--navbg:#0b0b0d;--navink:#fff}
+  .row{display:flex;align-items:center;gap:10px}
+  .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:13px;color:#111;background:#c9a8ff;flex:none}
+  .stack .av{width:30px;height:30px;font-size:11px;border:2px solid #111;margin-right:-9px}
+  h1{font-size:19px;line-height:1.15}
+  small{font-size:11px;opacity:.7;display:block}
+  .push{margin-left:auto}
+  .block{border-radius:24px;color:#101014;position:relative}
+  .lav{background:#c6a6ff}.org{background:#ffbd59}.blu{background:#8fa3ff}.pink{background:#ff72c6}.lime{background:#d3f564}
+  .hero{height:238px;margin-top:14px;padding:14px 16px}
+  .ring{position:absolute;left:50%;top:20px;width:214px;height:214px;transform:translateX(-50%)}
+  .mid{position:absolute;left:0;right:0;top:80px;text-align:center}
+  .mid b{font-size:38px;line-height:1;display:block;letter-spacing:-.04em}
+  .coin{position:absolute;width:62px;height:62px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff6c2,#ffc933 45%,#d98a00);box-shadow:inset -5px -7px 0 rgba(150,90,0,.35),0 12px 18px rgba(0,0,0,.28);display:grid;place-items:center;font-weight:700;font-size:28px;color:#9a5b00;transform:rotate(-14deg)}
+  .days{display:flex;gap:6px;margin-top:12px}
+  .day{flex:1;height:58px;border:1.5px solid var(--line);border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px}
+  .day b{font-size:13px}
+  .on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .bento{display:grid;grid-template-columns:1.1fr 1fr;gap:10px;margin-top:12px}
+  .tile{padding:14px}
+  .tile b{font-size:28px;display:block;line-height:1.2}
+  .tall{grid-row:span 2;height:168px}
+  .btn{background:#101014;color:#fff;border-radius:99px;font-size:12px;font-weight:600;padding:9px 14px;display:inline-block}
+  .quick{display:flex;justify-content:space-around;align-items:center;padding:10px;font-size:10px;text-align:center}
+  .quick i{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#fff;font-style:normal;font-size:18px;margin:0 auto 2px}
+  h2{font-size:16px;margin:12px 0 6px}
+  .nav{position:absolute;left:14px;right:14px;bottom:14px;height:68px;border-radius:99px;background:var(--navbg);color:var(--navink);display:flex;align-items:center;justify-content:space-around;font-size:10px;text-align:center}
+  .nav svg{display:block;margin:0 auto 2px}
+  .nav .sel{opacity:1;font-weight:600}.nav>div{opacity:.65}
+  .nav .scan{opacity:1;width:60px;height:60px;border-radius:50%;background:#d3f564;color:#101014;display:grid;place-items:center;margin-top:-30px;border:5px solid var(--bg)}
+  .item{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:20px;border:1.5px solid var(--line);margin-bottom:8px}
+  .item.mine{background:#c6a6ff;color:#101014;border-color:#c6a6ff}
+  .tick{width:30px;height:30px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;font-weight:700;flex:none}
+  .mine .tick{background:#101014;color:#fff;border-color:#101014}
+  .step{display:flex;align-items:center;gap:8px;background:#101014;color:#fff;border-radius:99px;padding:5px 10px;font-weight:600}
+  .pay{position:absolute;left:12px;right:12px;bottom:12px;padding:14px;display:flex;align-items:center;gap:12px}
+  .pay .btn{margin-left:auto;font-size:15px;padding:14px 24px}
+</style>
+
+<div class="phone" id="home"></div>
+<div class="phone light" id="light"></div>
+<div class="phone" id="bill">
+  <div class="row"><div class="av" style="background:#fff">‹</div><div><h1>Chicking, Edappal</h1><small>Hosted by Vishnu · 4 people</small></div></div>
+  <div class="block org" style="padding:16px;margin-top:14px;height:112px"><small>Bill total</small><b style="font-size:34px">₹813</b><div class="stack row" style="gap:0"><div class="av">V</div><div class="av" style="background:#8fa3ff">A</div><div class="av" style="background:#ff72c6">F</div><div class="av" style="background:#d3f564">R</div></div><div class="coin" style="right:22px;top:24px">₹</div></div>
+  <h2>Tap what you had</h2>
+  <div class="item mine"><div class="tick">✓</div><div><b>Biggest Deal (10 Pcs)</b><small>You and 3 others</small></div><b class="push">₹599</b></div>
+  <div class="item mine"><div class="step">− 2 +</div><div><b>Bun</b><small>You had 2 of 5 · 3 left</small></div><b class="push">₹100</b></div>
+  <div class="item"><div class="tick"></div><div><b>Garlic Paste</b><small>0 of 3 taken</small></div><b class="push">₹75</b></div>
+  <div class="item"><div class="tick">+</div><div><b>I had none of the rest</b><small>Tells the host you are done</small></div></div>
+  <div class="block lav pay">
+    <svg width="66" height="66" viewBox="0 0 66 66"><circle cx="33" cy="33" r="27" fill="none" stroke="#10101422" stroke-width="9"/><circle cx="33" cy="33" r="27" fill="none" stroke="#101014" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="24 100" transform="rotate(-90 33 33)"/><text x="33" y="38" text-anchor="middle" font-size="14" font-weight="700">24%</text></svg>
+    <div><small>Your share</small><b style="font-size:26px">₹199</b></div><span class="btn">Pay</span>
+  </div>
+</div>
+
+<div class="phone" id="scan" style="display:flex;flex-direction:column;justify-content:flex-end;gap:10px">
+  <h1>The middle button</h1><small style="margin-bottom:8px">One tap, then pick. All within thumb reach.</small>
+  <div class="block lime tile" style="height:120px"><b style="font-size:22px">Scan the bill</b>Photo of the printed bill<div class="coin" style="right:20px;top:28px">₹</div></div>
+  <div class="block org tile" style="height:100px"><b style="font-size:22px">Pay a shop QR</b>Scan and pay on UPI</div>
+  <div class="block blu tile" style="height:100px"><b style="font-size:22px">Type a bill</b>Enter the items yourself</div>
+</div>
+
+<script>
+const icon = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const home = `
+<div class="row"><div class="av">A</div><div><h1>Hello, Adil</h1><small>Thursday, 3 December</small></div></div>
+<div class="block lav hero">
+  <small>This month</small>
+  <svg class="ring" viewBox="0 0 214 214"><circle cx="107" cy="107" r="90" fill="none" stroke="#ffffff80" stroke-width="20" stroke-linecap="round" pathLength="100" stroke-dasharray="75 100" transform="rotate(135 107 107)"/><circle cx="107" cy="107" r="90" fill="none" stroke="#101014" stroke-width="20" stroke-linecap="round" pathLength="100" stroke-dasharray="21.4 100" transform="rotate(135 107 107)"/></svg>
+  <div class="mid"><small>Left to spend</small><b>₹5,000</b><small>₹2,000 of ₹7,000 spent</small></div>
+  <div class="coin" style="right:14px;top:14px">₹</div>
+  <span class="btn" style="position:absolute;left:50%;transform:translateX(-50%);bottom:12px;white-space:nowrap">₹172 a day</span>
+</div>
+<div class="days">${[['Fri','₹240'],['Sat','₹610'],['Sun','–'],['Mon','₹95'],['Tue','₹820'],['Wed','₹1.1k'],['Thu','₹80']].map(([d,n],i)=>`<div class="day ${i==6?'on':''}">${i==6?'Today':d}<b style="font-size:11px">${n}</b></div>`).join('')}</div>
+<div class="bento">
+  <div class="block org tile tall"><small>You'll get back</small><b>₹220</b><div class="stack row" style="gap:0;margin:8px 0 14px"><div class="av">V</div><div class="av" style="background:#8fa3ff">R</div><div class="av" style="background:#ff72c6">S</div><div class="av" style="background:#fff">+1</div></div><span class="btn">Remind ›</span></div>
+  <div class="block blu tile" style="height:90px"><small>You owe</small><b>₹168</b></div>
+  <div class="block pink quick"><div><i>+</i>Spent</div><div><i>⇄</i>Split</div><div><i>#</i>Join</div></div>
+</div>
+<h2>Needs you</h2>
+<div class="item" style="padding:10px 14px"><div class="av" style="background:#d3f564">🧾</div><div><b>Samosa run</b><small>Vishnu paid · yesterday</small></div><span class="btn push" style="background:var(--ink);color:var(--bg)">Pay ₹30</span></div>
+<div class="nav">
+  <div class="sel">${icon('M3 11l9-8 9 8v10h-6v-6H9v6H3z')}Home</div>
+  <div>${icon('M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6')}Bills</div>
+  <div class="scan">${icon('M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16')}</div>
+  <div>${icon('M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 010 7M22 21c0-3-1-5-4-6')}People</div>
+  <div>${icon('M4 20V10M10 20V4M16 20v-8M22 20H2')}Money</div>
+</div>`;
+document.getElementById('home').innerHTML = home;
+document.getElementById('light').innerHTML = home;
+</script>

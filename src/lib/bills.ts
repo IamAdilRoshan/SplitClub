@@ -202,7 +202,7 @@ export async function createQuickSplit(
     /** Index into `friends` of who paid; omitted means you did. */
     paidBy?: number | undefined;
   },
-): Promise<string> {
+): Promise<{ code: string; byName: string[] }> {
   const code = await createBill(hostId, {
     restaurant: input.note,
     upi: input.upi,
@@ -214,22 +214,76 @@ export async function createQuickSplit(
     items: [{ name: input.note, price: input.amount, portions: 1, wholeTable: true }],
   });
   // Rules only let a bill be created with the host alone, so the friends go in a second write.
-  const update: Record<string, unknown> = { status: "closed" };
-  const ids: string[] = [];
-  input.friends.forEach((f, i) => {
-    if (f.uid === hostId) return;
-    const id = f.uid ?? `offline_${newId()}`;
-    ids.push(id);
-    if (i === input.paidBy) update["paidBy"] = id;
-    update[`members.${id}`] = {
-      name: f.name,
-      joinedAt: Date.now(),
-      claims: {},
-      ...(f.uid ? {} : { offline: true }),
-    };
-  });
-  await updateDoc(billRef(code), { ...update, memberIds: arrayUnion(...ids) });
-  return code;
+  const byName = await addPeople(
+    code,
+    input.friends.flatMap((f, i) =>
+      f.uid === hostId ? [] : [{ uid: f.uid, name: f.name, claims: {}, payer: i === input.paidBy }],
+    ),
+  );
+  return { code, byName };
+}
+
+type Joiner = {
+  uid: string | undefined;
+  name: string;
+  claims: Record<string, number>;
+  payer?: boolean;
+};
+
+/**
+ * Puts people on a bill I just made and closes it. The rules only take an account that has me in
+ * its friend list, so anyone else goes on by name, like someone without a phone. Returns those.
+ */
+async function addPeople(code: string, people: Joiner[]): Promise<string[]> {
+  const ids = people.map((p) => p.uid ?? `offline_${newId()}`);
+  const done = new Set<number>();
+  const write = (which: number[], last: boolean) => {
+    const update: Record<string, unknown> = {};
+    for (const i of which) {
+      const p = people[i]!;
+      update[`members.${ids[i]}`] = {
+        name: p.name,
+        joinedAt: Date.now(),
+        claims: p.claims,
+        ...(ids[i] === p.uid ? {} : { offline: true }),
+      };
+    }
+    if (which.length) update["memberIds"] = arrayUnion(...which.map((i) => ids[i]!));
+    if (last) {
+      update["status"] = "closed";
+      const payer = people.findIndex((p) => p.payer);
+      if (payer >= 0) update["paidBy"] = ids[payer];
+    }
+    return updateDoc(billRef(code), update);
+  };
+  const refused = (e: unknown) => {
+    if ((e as { code?: string }).code !== "permission-denied") throw e;
+  };
+  const all = people.map((_, i) => i);
+  try {
+    await write(all, true);
+    return [];
+  } catch (e) {
+    refused(e);
+  }
+  // Someone in the list was turned down, or there are too many at once: one account at a time.
+  const byName: string[] = [];
+  for (const i of all) {
+    if (!people[i]!.uid) continue;
+    try {
+      await write([i], false);
+      done.add(i);
+    } catch (e) {
+      refused(e);
+      ids[i] = `offline_${newId()}`;
+      byName.push(people[i]!.name);
+    }
+  }
+  await write(
+    all.filter((i) => !done.has(i)),
+    true,
+  );
+  return byName;
 }
 
 /**
@@ -411,7 +465,7 @@ export async function createLoan(
     amount: number;
     friend: { uid?: string | undefined; name: string };
   },
-): Promise<string> {
+): Promise<{ code: string; byName: string[] }> {
   const itemId = newId();
   const code = await createBill(hostId, {
     restaurant: input.note,
@@ -424,18 +478,10 @@ export async function createLoan(
     items: [{ id: itemId, name: input.note, price: input.amount, portions: 1 }],
   });
   const f = input.friend;
-  const id = f.uid && f.uid !== hostId ? f.uid : `offline_${newId()}`;
-  await updateDoc(billRef(code), {
-    status: "closed",
-    [`members.${id}`]: {
-      name: f.name,
-      joinedAt: Date.now(),
-      claims: { [itemId]: 1 },
-      ...(f.uid ? {} : { offline: true }),
-    },
-    memberIds: arrayUnion(id),
-  });
-  return code;
+  const byName = await addPeople(code, [
+    { uid: f.uid === hostId ? undefined : f.uid, name: f.name, claims: { [itemId]: 1 } },
+  ]);
+  return { code, byName };
 }
 
 // ---- Host-only actions (enforced by firestore.rules) ----
@@ -548,3 +594,6 @@ export async function addOfflineMember(code: string, name: string): Promise<void
 export async function deleteBill(code: string): Promise<void> {
   await deleteDoc(billRef(code));
 }
+
+export const addedByName = (names: string[]) =>
+  `${names.join(", ")} added by name only. Send them a friend request so it shows in their app.`;
