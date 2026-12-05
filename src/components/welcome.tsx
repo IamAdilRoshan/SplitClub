@@ -93,7 +93,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
 
   return (
     <main
-      className="fixed inset-0 flex touch-pan-y flex-col overflow-hidden text-[#101014] transition-colors duration-700"
+      className="fixed inset-0 z-[46] flex touch-pan-y flex-col overflow-hidden text-[#101014] transition-colors duration-700"
       style={{ backgroundColor: SLIDES[i]!.colour }}
       onPointerDown={(e) => (from.current = e.clientX)}
       onPointerUp={(e) => {

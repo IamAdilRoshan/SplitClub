@@ -1,5 +1,13 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { watchMyBills } from "@/lib/bills";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { watchMyBills, watchTripBills } from "@/lib/bills";
 import {
   finishRequest,
   watchReminders,
@@ -8,7 +16,8 @@ import {
   type Reminder,
 } from "@/lib/friends";
 import { watchExpenses } from "@/lib/profile";
-import type { Bill, Expense } from "@/lib/types";
+import { watchMyTrips } from "@/lib/trips";
+import type { Bill, Expense, Trip, TripView } from "@/lib/types";
 import { useAuth } from "./AuthContext";
 
 type Data = {
@@ -20,6 +29,11 @@ type Data = {
   incoming: FriendRequest[];
   outgoing: FriendRequest[];
   reminders: Reminder[];
+  /** My trip rooms, each with every bill in it. Only trips whose bills have arrived. */
+  trips: TripView[];
+  /** When I last looked at the bell, and a way to say I just have. */
+  seen: number;
+  markSeen: () => void;
 };
 
 const DataContext = createContext<Data>({
@@ -30,6 +44,9 @@ const DataContext = createContext<Data>({
   incoming: [],
   outgoing: [],
   reminders: [],
+  trips: [],
+  seen: 0,
+  markSeen: () => {},
 });
 
 /** Live bills + last 12 months of personal expenses for the signed-in member. */
@@ -93,8 +110,74 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return watchReminders(user.uid, setReminders);
   }, [user, isMember]);
 
+  const [myTrips, setMyTrips] = useState<Trip[]>([]);
+  useEffect(() => {
+    if (!user || !isMember) {
+      setMyTrips([]);
+      return;
+    }
+    return watchMyTrips(user.uid, setMyTrips);
+  }, [user, isMember]);
+  const codes = myTrips.map((t) => t.code).join();
+  const [tripBills, setTripBills] = useState<Record<string, Bill[]>>({});
+  useEffect(() => {
+    if (!codes) {
+      setTripBills({});
+      return;
+    }
+    const stop = codes.split(",").map((code) =>
+      watchTripBills(
+        code,
+        (list) => setTripBills((all) => ({ ...all, [code]: list })),
+        // Can't read them: drop the trip, so its bills still count one by one.
+        () => setTripBills(({ [code]: _gone, ...rest }) => rest),
+      ),
+    );
+    return () => stop.forEach((s) => s());
+  }, [codes]);
+  const trips = useMemo(
+    () =>
+      myTrips.flatMap((trip) => {
+        const list = tripBills[trip.code];
+        return list ? [{ trip, bills: list }] : [];
+      }),
+    [myTrips, tripBills],
+  );
+
+  const seenKey = `splitclub:bell:${user?.uid}`;
+  const [seen, setSeen] = useState(0);
+  useEffect(() => {
+    try {
+      setSeen(Number(localStorage.getItem(seenKey)) || 0);
+    } catch {
+      // Storage blocked: everything reads as new.
+    }
+  }, [seenKey]);
+  const markSeen = useCallback(() => {
+    const now = Date.now();
+    setSeen(now);
+    try {
+      localStorage.setItem(seenKey, String(now));
+    } catch {
+      // Storage blocked: remembered until the app closes.
+    }
+  }, [seenKey]);
+
   return (
-    <DataContext.Provider value={{ bills, expenses, ready, error, incoming, outgoing, reminders }}>
+    <DataContext.Provider
+      value={{
+        bills,
+        expenses,
+        ready,
+        error,
+        incoming,
+        outgoing,
+        reminders,
+        trips,
+        seen,
+        markSeen,
+      }}
+    >
       {children}
     </DataContext.Provider>
   );

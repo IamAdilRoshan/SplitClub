@@ -156,6 +156,41 @@
   }
 }
 
+/*
+ * The phone's clock and battery get their own solid strip, so a scrolled page never runs under
+ * them. Zero height wherever there is no inset. Sheets and the tour (z 50+) still cover it.
+ */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 45;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--background);
+  pointer-events: none;
+}
+
+/* Three small hops, then still. `translate` leaves the picture's own rotation alone. */
+@keyframes hop {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+  }
+  72% {
+    translate: 0 -9px;
+  }
+  84% {
+    translate: 0 0;
+  }
+  92% {
+    translate: 0 -4px;
+  }
+}
+.hop {
+  animation: hop 1.8s ease-in-out 1s 3;
+}
+
 /* Numbers line up in lists and totals. */
 @utility num {
   font-variant-numeric: tabular-nums;

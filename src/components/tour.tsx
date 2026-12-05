@@ -18,13 +18,13 @@ const STEPS = [
     art: "planning",
     target: '[data-tour="budget"]',
     title: "Your month",
-    body: "What you have spent this month, and what is left of your budget.",
+    body: "What you have spent and what is left. Tap it for the details.",
   },
   {
     art: "goal-live",
-    target: 'button[aria-label="Scan or add"]',
+    target: '[data-tour="start"]',
     title: "Start a bill here",
-    body: `${canScan() ? "Scan it or type it" : "Type in the items"}, then share the code with your friends.`,
+    body: `${canScan() ? "Scan it or type it" : "Type in the items"}, or join a friend's with its code.`,
   },
   {
     art: "love",
@@ -34,9 +34,9 @@ const STEPS = [
   },
   {
     art: "mine",
-    target: '[data-tour="quick"]',
+    target: 'button[aria-label="Scan or add"]',
     title: "The small things",
-    body: "Note what you spent, split a total quickly, or join with a code.",
+    body: "Note what you spent or split a total quickly.",
   },
 ];
 

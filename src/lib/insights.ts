@@ -1,5 +1,5 @@
-import { breakdown, inr, monthLabel, payerOf, startOfMonth } from "./split";
-import type { Bill, Expense } from "./types";
+import { breakdown, claimOf, inr, matchUp, monthLabel, payerOf, startOfMonth } from "./split";
+import type { Bill, Expense, TripView } from "./types";
 
 /** What I actually consumed on a bill (my share), in rupees. */
 export function myShare(bill: Bill, uid: string): number {
@@ -24,8 +24,160 @@ export type FriendBalance = {
   realName: string;
   /** + they owe me, − I owe them. */
   net: number;
-  bills: { code: string; restaurant: string; amount: number; createdAt: number }[];
+  /** `trip` marks a whole trip's money as one line; `code` is then the trip's. */
+  bills: { code: string; restaurant: string; amount: number; createdAt: number; trip?: boolean }[];
 };
+
+/** What one bill leaves each person: + still to receive, − still to send. Sums to zero. */
+export function billNet(bill: Bill): Record<string, number> {
+  const b = breakdown(bill);
+  // Typed payments that don't add up to the bill can't be netted until they're fixed.
+  if (b.settle) return b.settle.problem === "amounts" ? {} : b.settle.net;
+  const payer = payerOf(bill);
+  const net: Record<string, number> = { [payer]: b.toCollect - b.collected };
+  for (const p of b.people) if (!p.isPayer) net[p.uid] = p.paid ? 0 : -p.total;
+  return net;
+}
+
+/** The whole trip as one ledger: every bill's balances, less trip money received, then matched. */
+export function tripSettle({ trip, bills }: TripView) {
+  const net: Record<string, number> = {};
+  for (const id of trip.memberIds) net[id] = 0;
+  for (const bill of bills)
+    for (const [id, n] of Object.entries(billNet(bill))) net[id] = (net[id] ?? 0) + n;
+  for (const [to, m] of Object.entries(trip.members))
+    for (const [from, n] of Object.entries(m.got ?? {})) {
+      // Written by members themselves, so anything odd is ignored.
+      if (from === to || !(from in net) || !(Number.isFinite(n) && n > 0)) continue;
+      net[from]! += n;
+      net[to]! -= n;
+    }
+  for (const id in net) net[id] = Math.round(net[id]!);
+  const transfers = matchUp(net).map((t) => {
+    // "I've paid" is a running total, so it clears itself once the receiver's total catches up.
+    const said =
+      (trip.members[t.from]?.sent?.[t.to] ?? 0) - (trip.members[t.to]?.got?.[t.from] ?? 0);
+    return { ...t, said: Number.isFinite(said) && said > 0 ? said : 0 };
+  });
+  return {
+    net,
+    transfers,
+    /** Bills with items nobody has ticked: until then the payer carries them. */
+    unpicked: bills.filter((b) => breakdown(b).unclaimed >= 0.5),
+    /** Bills whose "who paid" amounts don't match the total, left out until fixed. */
+    broken: bills.filter((b) => breakdown(b).settle?.problem === "amounts"),
+  };
+}
+
+/**
+ * The bills I paid on a trip, newest first, and whether each is cleared. Trip money isn't paid
+ * bill by bill, so what I'm still owed is taken to belong to the newest ones.
+ */
+export function myTripBills(view: TripView, uid: string) {
+  let owed = Math.max(0, tripSettle(view).net[uid] ?? 0);
+  return view.bills
+    .filter((b) => (billNet(b)[uid] ?? 0) > 0)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((bill) => {
+      const cleared = owed <= 0;
+      owed -= Math.max(0, billNet(bill)[uid] ?? 0);
+      return { bill, cleared };
+    });
+}
+
+/** Someone's name on a trip: the room's, else whatever a bill calls them. */
+export function tripName({ trip, bills }: TripView, id: string): string {
+  return trip.members[id]?.name ?? bills.find((b) => b.members[id])?.members[id]!.name ?? "Guest";
+}
+
+/** A typed trip expense is a one-item bill; a scanned or itemised one has more to pick. */
+export const isTypedExpense = (bill: Bill) => Boolean(bill.trip) && bill.items.length === 1;
+
+export type TripNews = {
+  id: string;
+  at: number;
+  trip: string;
+  tripName: string;
+  kind: "confirm" | "pick" | "added" | "waiting";
+  title: string;
+  detail: string;
+  /** The bill it's about; money confirmations are about the trip. */
+  bill?: Bill;
+  /** Still asking something of me, so it counts on the bell however old it is. */
+  open: boolean;
+};
+
+/** What my trips want me to know, newest first. Worked out from the bills; nothing is sent. */
+export function tripNews(trips: TripView[], uid: string): TripNews[] {
+  const out: TripNews[] = [];
+  for (const view of trips) {
+    const { trip, bills } = view;
+    const base = { trip: trip.code, tripName: trip.name };
+    for (const t of tripSettle(view).transfers)
+      if (t.to === uid && t.said > 0)
+        out.push({
+          ...base,
+          id: `c-${trip.code}-${t.from}`,
+          at: Date.now(),
+          kind: "confirm",
+          title: `${tripName(view, t.from)} says they paid you`,
+          detail: `${inr(t.said)} · check, then tap Got it`,
+          open: true,
+        });
+    for (const bill of bills) {
+      const me = bill.members[uid];
+      const id = bill.code;
+      if (bill.hostId !== uid && me && isTypedExpense(bill)) {
+        if (claimOf(bill, bill.items[0]!, uid))
+          out.push({
+            ...base,
+            id,
+            bill,
+            at: me.joinedAt,
+            kind: "added",
+            title: `${bill.hostName} added you`,
+            detail: `${bill.restaurant} · your share ${inr(myShare(bill, uid))}`,
+            open: false,
+          });
+      } else if (
+        !me &&
+        !isTypedExpense(bill) &&
+        bill.status === "open" &&
+        bill.createdAt >= (trip.members[uid]?.joinedAt ?? Infinity)
+      ) {
+        out.push({
+          ...base,
+          id,
+          bill,
+          at: bill.createdAt,
+          kind: "pick",
+          title: `${bill.hostName} added a bill`,
+          detail: `${bill.restaurant} · pick what you had`,
+          // Not everyone ate: it counts until seen, then ages out.
+          open: false,
+        });
+      } else if (bill.hostId === uid && breakdown(bill).unclaimed >= 0.5) {
+        out.push({
+          ...base,
+          id,
+          bill,
+          at: bill.createdAt,
+          kind: "waiting",
+          title: "Not everything is picked",
+          detail: `${bill.restaurant} · ${inr(Math.round(breakdown(bill).unclaimed))} still on you`,
+          open: false,
+        });
+      }
+    }
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+
+/** Bills that aren't netted inside a trip I'm on. */
+export function looseBills(bills: Bill[], trips: TripView[]): Bill[] {
+  const codes = new Set(trips.map((t) => t.trip.code));
+  return bills.filter((b) => !b.trip || !codes.has(b.trip));
+}
 
 /** Stable id for a person on a bill: their account, or their name if the host added them. */
 export function friendKey(bill: Bill, memberId: string, name: string): string {
@@ -46,6 +198,7 @@ export function friendBalances(
   uid: string,
   nicknames: Record<string, string> = {},
   added: Record<string, { name: string }> = {},
+  trips: TripView[] = [],
 ): FriendBalance[] {
   const map = new Map<string, FriendBalance>();
   const entry = (key: string, name: string, at: number) => {
@@ -59,7 +212,36 @@ export function friendBalances(
     return f;
   };
 
-  for (const bill of bills) {
+  // A trip is one ledger: only its fewest-payments plan says who owes whom.
+  for (const view of trips) {
+    if (view.bills.length === 0) continue;
+    const { transfers } = tripSettle(view);
+    const at = Math.max(...view.bills.map((b) => b.createdAt));
+    const everyone = new Set([...view.trip.memberIds, ...view.bills.flatMap((b) => b.memberIds)]);
+    everyone.delete(uid);
+    for (const id of everyone) {
+      const name = tripName(view, id);
+      const on = view.trip.members[id] ? undefined : view.bills.find((b) => b.members[id]);
+      const f = entry(on ? friendKey(on, id, name) : id, name, at);
+      const amount = transfers.reduce(
+        (n, t) =>
+          n +
+          (t.from === id && t.to === uid ? t.amount : 0) -
+          (t.from === uid && t.to === id ? t.amount : 0),
+        0,
+      );
+      f.net += amount;
+      f.bills.push({
+        code: view.trip.code,
+        restaurant: view.trip.name,
+        amount,
+        createdAt: at,
+        trip: true,
+      });
+    }
+  }
+
+  for (const bill of looseBills(bills, trips)) {
     const b = breakdown(bill);
     const payer = payerOf(bill);
     if (b.settle) {

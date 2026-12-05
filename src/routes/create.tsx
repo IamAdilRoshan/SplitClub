@@ -32,6 +32,7 @@ export const Route = createFileRoute("/create")({
     paid?: string | undefined;
     mode?: string | undefined;
     scan?: string | undefined;
+    trip?: string | undefined;
   } => ({
     // From Home's "Scan the bill": open the camera straight away.
     scan: text(s["scan"]),
@@ -39,6 +40,8 @@ export const Route = createFileRoute("/create")({
     paid: text(s["paid"]),
     // "type": the form. Kept in the URL so Back returns to the Scan / Type choice.
     mode: text(s["mode"]),
+    // The trip room it was started from.
+    trip: text(s["trip"]),
   }),
   head: () => ({ meta: [{ title: "New bill — SplitClub" }] }),
   component: () => (
@@ -102,7 +105,9 @@ function CreateBill() {
   const navigate = useNavigate();
   const { user, profile, updateProfile } = useAuth();
   const search = Route.useSearch();
-  const draftKey = `create:${user?.uid}`;
+  const trip = search.trip;
+  // A trip's half-typed bill stays with that trip.
+  const draftKey = trip ? `create:${user?.uid}:${trip}` : `create:${user?.uid}`;
   const kept = useSavedDraft<BillDraft>(draftKey);
   // A fresh hand-over from Scan & pay wins over an older draft.
   const handed = search.place ? `${search.place}|${search.paid}` : "";
@@ -112,7 +117,7 @@ function CreateBill() {
   const paid = parseFloat(search.paid ?? "") || 0;
   // In the app, New bill starts by asking: scan the shop's QR and pay, or type the bill out.
   const typing = search.mode === "type" || !canScan() || Boolean(search.place || saved);
-  const showForm = () => void navigate({ to: "/create", search: { mode: "type" } });
+  const showForm = () => void navigate({ to: "/create", search: { mode: "type", trip } });
   const [scanning, setScanning] = useState(false);
   // The photo being read, shown under the sweeping line.
   const [photo, setPhoto] = useState<string | null>(null);
@@ -153,7 +158,7 @@ function CreateBill() {
     if (!search.scan || !canScan() || autoScanned.current) return;
     autoScanned.current = true;
     // Drop ?scan first, so Back doesn't reopen the camera.
-    void navigate({ to: "/create", search: {}, replace: true }).then(scanPhoto);
+    void navigate({ to: "/create", search: { trip }, replace: true }).then(scanPhoto);
   });
   const [hostName, setHostName] = useState(saved?.hostName ?? "");
   const [upi, setUpi] = useState(saved?.upi ?? "");
@@ -307,6 +312,7 @@ function CreateBill() {
         serviceCharge: serviceAmt,
         tip: tipAmt,
         equalFees: feesAmt,
+        trip,
         items: items.map(({ id: _id, ...rest }) => rest),
       });
       // Remember name/UPI for next time.

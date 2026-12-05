@@ -126,6 +126,7 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/context/AuthContext";
 import { DataProvider } from "@/context/DataContext";
@@ -142,6 +143,13 @@ function RootComponent() {
   useUpdateNotice();
   useAppLinks();
 
+  // Clock and battery icons follow the app's theme, which may differ from the phone's.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const style = theme === "light" ? SystemBarsStyle.Light : SystemBarsStyle.Dark;
+    void SystemBars.setStyle({ style }).catch(() => {});
+  }, [theme]);
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
@@ -149,7 +157,11 @@ function RootComponent() {
         <DataProvider>
           <Outlet />
         </DataProvider>
-        <Toaster position="top-center" theme={theme} />
+        <Toaster
+          position="top-center"
+          theme={theme}
+          mobileOffset={{ top: "calc(env(safe-area-inset-top, 0px) + 16px)" }}
+        />
         <AppLock />
       </AuthProvider>
     </QueryClientProvider>

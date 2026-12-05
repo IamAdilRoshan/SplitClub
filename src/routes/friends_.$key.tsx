@@ -29,9 +29,9 @@ function FriendPage() {
   const { key } = Route.useParams();
   const navigate = useNavigate();
   const { user, profile } = useAuth();
-  const { bills, ready } = useData();
+  const { bills, ready, trips } = useData();
   if (!user) return null;
-  const friend = friendBalances(bills, user.uid, profile?.nicknames, profile?.friends).find(
+  const friend = friendBalances(bills, user.uid, profile?.nicknames, profile?.friends, trips).find(
     (f) => f.key === key,
   );
   if (!friend)
@@ -52,7 +52,7 @@ function FriendPage() {
   const done = friend.bills.filter((b) => Math.round(b.amount) === 0);
   const together = new Set(friend.bills.map((b) => b.code));
   const splitTotal = bills
-    .filter((b) => together.has(b.code))
+    .filter((b) => together.has(b.code) || (b.trip && together.has(b.trip)))
     .reduce((s, b) => s + breakdown(b).grandTotal, 0);
   const main =
     "press flex h-12 w-full items-center justify-center rounded-full bg-button font-semibold text-primary-foreground";
@@ -74,7 +74,7 @@ function FriendPage() {
 
       {net > 0 && <Remind friend={friend} />}
       {/* The only unpaid bill is mine to pay: go straight there. Otherwise each row has its own. */}
-      {unpaid.length === 1 && toPay.length === 1 && (
+      {unpaid.length === 1 && toPay.length === 1 && !unpaid[0]!.trip && (
         <Link to="/bill/$code" params={{ code: toPay[0]!.code }} className={main}>
           Pay {inr(-toPay[0]!.amount)}
         </Link>
@@ -222,7 +222,7 @@ function FriendBills({ bills }: { bills: FriendBalance["bills"] }) {
         .map((b) => (
           <Link
             key={b.code}
-            to="/bill/$code"
+            to={b.trip ? "/trips/$code" : "/bill/$code"}
             params={{ code: b.code }}
             className="press flex items-center gap-3 rounded-[22px] bg-card px-4 py-3"
           >

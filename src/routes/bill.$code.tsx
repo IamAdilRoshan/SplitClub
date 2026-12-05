@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, SearchX } from "lucide-react";
 import { toast } from "sonner";
 import receiptArt from "@/assets/3d/receipt.webp";
@@ -8,6 +8,8 @@ import { BillRoom } from "@/components/bill-room";
 import { Button, buttonClass, Spinner } from "@/components/kit";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { joinBill, watchBill } from "@/lib/bills";
+import { useData } from "@/context/DataContext";
+import { joinTrip, tripExists } from "@/lib/trips";
 import { breakdown, inr } from "@/lib/split";
 import type { Bill } from "@/lib/types";
 
@@ -31,7 +33,9 @@ export const Route = createFileRoute("/bill/$code")({
 
 function BillPage() {
   const code = Route.useParams().code.trim().toUpperCase();
-  const { user, isMember, loading, configured, ensureUser } = useAuth();
+  const { user, profile, isMember, loading, configured, ensureUser } = useAuth();
+  const { trips } = useData();
+  const navigate = useNavigate();
   const [bill, setBill] = useState<Bill | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,6 +50,30 @@ function BillPage() {
     setBill(undefined);
     return watchBill(code, setBill, (e) => setError(authErrorMessage(e)));
   }, [user, code]);
+
+  // One code box takes both: a code that isn't a bill may be a trip.
+  useEffect(() => {
+    if (bill !== null) return;
+    void tripExists(code).then(
+      (yes) => {
+        if (yes) void navigate({ to: "/trips/$code", params: { code }, replace: true });
+      },
+      () => {},
+    );
+  }, [bill, code, navigate]);
+
+  // Taking part in a trip's bill puts you on the trip, so everyone adds up the same way.
+  const joinable =
+    user && isMember && profile?.displayName && bill?.trip && bill.memberIds.includes(user.uid)
+      ? bill.trip
+      : null;
+  const onTrip = trips.find((v) => v.trip.code === bill?.trip)?.trip;
+  useEffect(() => {
+    if (!joinable || onTrip) return;
+    void joinTrip(joinable, user!.uid, { name: profile!.displayName, upi: profile!.upi }).catch(
+      () => {},
+    );
+  }, [joinable, onTrip, user, profile]);
 
   let body: React.ReactNode;
   if (!configured)
@@ -79,6 +107,16 @@ function BillPage() {
           <Brand />
         )}
       </nav>
+      {onTrip && (
+        <Link
+          to="/trips/$code"
+          params={{ code: onTrip.code }}
+          className="pop pop-blue press mb-3 block p-3 text-sm font-semibold"
+        >
+          Part of {onTrip.name}
+          <span className="block font-normal">Settle once, in the trip.</span>
+        </Link>
+      )}
       {body}
     </main>
   );
@@ -93,7 +131,10 @@ function JoinPrompt({ bill }: { bill: Bill }) {
     bill.memberIds.some((id) => bill.members[id]?.name.toLowerCase() === value.toLowerCase());
   // Someone with an account already has a name: join with it, no form.
   const own = isMember ? (profile?.displayName ?? "").trim().slice(0, 40) : "";
-  const auto = Boolean(user && own && bill.status === "open" && !taken(own) && !failed);
+  // Looking at a trip bill mustn't charge anyone, so those ask first.
+  const auto = Boolean(
+    user && own && bill.status === "open" && !bill.trip && !taken(own) && !failed,
+  );
   const tried = useRef(false);
 
   useEffect(() => {

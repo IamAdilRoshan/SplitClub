@@ -3,7 +3,7 @@ import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { useRouter } from "@tanstack/react-router";
 import { OLD_URL, PUBLIC_URL } from "@/lib/firebase";
-import { billCodeFrom } from "@/lib/links";
+import { billCodeFrom, tripCodeFrom } from "@/lib/links";
 
 let launched = false;
 
@@ -15,6 +15,8 @@ export function useAppLinks() {
     const open = (url: string) => {
       const code = billCodeFrom(url, PUBLIC_URL, OLD_URL);
       if (code) void router.navigate({ to: "/bill/$code", params: { code } });
+      const trip = tripCodeFrom(url, PUBLIC_URL, OLD_URL);
+      if (trip) void router.navigate({ to: "/trips/$code", params: { code: trip } });
     };
     const handle = App.addListener("appUrlOpen", ({ url }) => open(url));
     // A link that started the app from closed. Once per start, so Back doesn't bounce to it.

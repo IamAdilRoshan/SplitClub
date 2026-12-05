@@ -20,9 +20,11 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as QuickRouteImport } from './routes/quick'
 import { Route as StatsRouteImport } from './routes/stats'
+import { Route as TripsRouteImport } from './routes/trips'
 import { Route as BillCodeRouteImport } from './routes/bill.$code'
 import { Route as BillsFolderRouteImport } from './routes/bills_.$folder'
 import { Route as FriendsKeyRouteImport } from './routes/friends_.$key'
+import { Route as TripsCodeRouteImport } from './routes/trips_.$code'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -79,6 +81,11 @@ const StatsRoute = StatsRouteImport.update({
   path: '/stats',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TripsRoute = TripsRouteImport.update({
+  id: '/trips',
+  path: '/trips',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BillCodeRoute = BillCodeRouteImport.update({
   id: '/bill/$code',
   path: '/bill/$code',
@@ -94,6 +101,11 @@ const FriendsKeyRoute = FriendsKeyRouteImport.update({
   path: '/friends/$key',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TripsCodeRoute = TripsCodeRouteImport.update({
+  id: '/trips_/$code',
+  path: '/trips/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -107,9 +119,11 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/quick': typeof QuickRoute
   '/stats': typeof StatsRoute
+  '/trips': typeof TripsRoute
   '/bill/$code': typeof BillCodeRoute
   '/bills/$folder': typeof BillsFolderRoute
   '/friends/$key': typeof FriendsKeyRoute
+  '/trips/$code': typeof TripsCodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -123,9 +137,11 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/quick': typeof QuickRoute
   '/stats': typeof StatsRoute
+  '/trips': typeof TripsRoute
   '/bill/$code': typeof BillCodeRoute
   '/bills/$folder': typeof BillsFolderRoute
   '/friends/$key': typeof FriendsKeyRoute
+  '/trips/$code': typeof TripsCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -140,9 +156,11 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/quick': typeof QuickRoute
   '/stats': typeof StatsRoute
+  '/trips': typeof TripsRoute
   '/bill/$code': typeof BillCodeRoute
   '/bills_/$folder': typeof BillsFolderRoute
   '/friends_/$key': typeof FriendsKeyRoute
+  '/trips_/$code': typeof TripsCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -158,9 +176,11 @@ export interface FileRouteTypes {
     | '/profile'
     | '/quick'
     | '/stats'
+    | '/trips'
     | '/bill/$code'
     | '/bills/$folder'
     | '/friends/$key'
+    | '/trips/$code'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -174,9 +194,11 @@ export interface FileRouteTypes {
     | '/profile'
     | '/quick'
     | '/stats'
+    | '/trips'
     | '/bill/$code'
     | '/bills/$folder'
     | '/friends/$key'
+    | '/trips/$code'
   id:
     | '__root__'
     | '/'
@@ -190,9 +212,11 @@ export interface FileRouteTypes {
     | '/profile'
     | '/quick'
     | '/stats'
+    | '/trips'
     | '/bill/$code'
     | '/bills_/$folder'
     | '/friends_/$key'
+    | '/trips_/$code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -207,9 +231,11 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   QuickRoute: typeof QuickRoute
   StatsRoute: typeof StatsRoute
+  TripsRoute: typeof TripsRoute
   BillCodeRoute: typeof BillCodeRoute
   BillsFolderRoute: typeof BillsFolderRoute
   FriendsKeyRoute: typeof FriendsKeyRoute
+  TripsCodeRoute: typeof TripsCodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -291,6 +317,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StatsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/trips': {
+      id: '/trips'
+      path: '/trips'
+      fullPath: '/trips'
+      preLoaderRoute: typeof TripsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/bill/$code': {
       id: '/bill/$code'
       path: '/bill/$code'
@@ -312,6 +345,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FriendsKeyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/trips_/$code': {
+      id: '/trips_/$code'
+      path: '/trips/$code'
+      fullPath: '/trips/$code'
+      preLoaderRoute: typeof TripsCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -327,9 +367,11 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   QuickRoute: QuickRoute,
   StatsRoute: StatsRoute,
+  TripsRoute: TripsRoute,
   BillCodeRoute: BillCodeRoute,
   BillsFolderRoute: BillsFolderRoute,
   FriendsKeyRoute: FriendsKeyRoute,
+  TripsCodeRoute: TripsCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

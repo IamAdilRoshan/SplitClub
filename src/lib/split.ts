@@ -352,18 +352,6 @@ export function shareOf(bill: Bill, uid: string): PersonShare | undefined {
   return breakdown(bill).people.find((p) => p.uid === uid);
 }
 
-export function upiLink(upi: string, amount: number, note: string, payeeName: string): string {
-  const params = new URLSearchParams({
-    pa: upi,
-    // Payee name: some UPI apps warn or refuse when it's missing.
-    pn: payeeName.slice(0, 40),
-    am: amount.toFixed(2),
-    cu: "INR",
-    tn: note.slice(0, 50),
-  });
-  return `upi://pay?${params.toString()}`;
-}
-
 /** Friendly relative month label, e.g. "Nov". */
 export const monthLabel = (d: Date) => d.toLocaleDateString("en-IN", { month: "short" });
 

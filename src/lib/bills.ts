@@ -25,6 +25,8 @@ export type NewBill = {
   serviceCharge: number;
   tip: number;
   equalFees: number;
+  /** File it under a trip I'm on. */
+  trip?: string | undefined;
   /** Ids are made up here unless one is given (to refer to the item right after). */
   items: (Omit<Item, "id"> & { id?: string | undefined })[];
 };
@@ -52,6 +54,7 @@ export async function createBill(hostId: string, input: NewBill): Promise<string
         items: input.items.map((i) => ({ ...i, id: i.id ?? newId() })),
         members: { [hostId]: { name: input.hostName, joinedAt: Date.now(), claims: {} } },
         memberIds: [hostId],
+        ...(input.trip ? { trip: input.trip } : {}),
       };
       tx.set(ref, bill);
       return true;
@@ -186,6 +189,67 @@ export async function createQuickSplit(
   });
   await updateDoc(billRef(code), { ...update, memberIds: arrayUnion(...ids) });
   return code;
+}
+
+/**
+ * A typed trip expense: I paid it, and the people I choose share it equally. It's a one-item
+ * bill with their ticks already on, so anyone wrongly added can simply untick it.
+ */
+export async function createTripExpense(
+  hostId: string,
+  input: {
+    trip: string;
+    note: string;
+    amount: number;
+    upi: string;
+    hostName: string;
+    /** I share it too. */
+    mine: boolean;
+    others: { uid: string; name: string }[];
+  },
+): Promise<string> {
+  const itemId = newId();
+  const code = await createBill(hostId, {
+    trip: input.trip,
+    restaurant: input.note,
+    upi: input.upi,
+    hostName: input.hostName,
+    taxAmount: 0,
+    serviceCharge: 0,
+    tip: 0,
+    equalFees: 0,
+    items: [{ id: itemId, name: input.note, price: input.amount, portions: 1 }],
+  });
+  const update: Record<string, unknown> = {};
+  if (input.mine) update[`members.${hostId}.claims.${itemId}`] = 1;
+  for (const f of input.others)
+    update[`members.${f.uid}`] = { name: f.name, joinedAt: Date.now(), claims: { [itemId]: 1 } };
+  if (input.others.length) update["memberIds"] = arrayUnion(...input.others.map((f) => f.uid));
+  // Without its sharers it would charge the wrong people, so don't leave half of it behind.
+  await updateDoc(billRef(code), update).catch(async (e: unknown) => {
+    await deleteDoc(billRef(code)).catch(() => {});
+    throw e;
+  });
+  return code;
+}
+
+/** Live list of every bill filed under a trip. */
+export function watchTripBills(
+  trip: string,
+  cb: (bills: Bill[]) => void,
+  onError: (e: Error) => void,
+): () => void {
+  return onSnapshot(
+    query(collection(firebase().db, "bills"), where("trip", "==", trip)),
+    (snap) =>
+      cb(
+        snap.docs
+          .map((d) => d.data() as Bill)
+          .filter(isSound)
+          .sort((a, b) => b.createdAt - a.createdAt),
+      ),
+    onError,
+  );
 }
 
 /**

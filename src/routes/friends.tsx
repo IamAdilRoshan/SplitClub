@@ -25,11 +25,11 @@ export const Route = createFileRoute("/friends")({
 
 function Friends() {
   const { user, profile } = useAuth();
-  const { bills, ready, incoming, outgoing } = useData();
+  const { bills, ready, incoming, outgoing, trips } = useData();
   const [adding, setAdding] = useState(false);
   if (!user) return null;
 
-  const friends = friendBalances(bills, user.uid, profile?.nicknames, profile?.friends);
+  const friends = friendBalances(bills, user.uid, profile?.nicknames, profile?.friends, trips);
   const { owedToMe, iOwe } = totals(friends);
   const outstanding = friends.filter((f) => Math.round(f.net) !== 0);
   const settled = friends.filter((f) => Math.round(f.net) === 0);

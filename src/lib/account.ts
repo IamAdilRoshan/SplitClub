@@ -59,7 +59,11 @@ export async function deleteAccount(): Promise<void> {
   await confirmIdentity(user);
   deletingAccount = true;
   try {
-    // First on purpose: if the database rules refuse anything new, it fails before any data goes.
+    // Reading trips needs the newest rules, so it goes before anything is removed.
+    const trips = await getDocs(
+      query(collection(db, "trips"), where("memberIds", "array-contains", user.uid)),
+    );
+    // First delete on purpose: if the database rules refuse anything new, it fails here.
     await deleteDoc(doc(db, "avatars", user.uid));
     for (const name of ["friendRequests", "reminders"])
       for (const side of ["from", "to"]) {
@@ -73,6 +77,12 @@ export async function deleteAccount(): Promise<void> {
       const d = b.data();
       if (d["hostId"] === user.uid && (d["memberIds"] as string[]).length === 1)
         await deleteDoc(b.ref);
+    }
+    // A trip with others on it stays, like a shared bill.
+    for (const t of trips.docs) {
+      const d = t.data();
+      if (d["hostId"] === user.uid && (d["memberIds"] as string[]).length === 1)
+        await deleteDoc(t.ref);
     }
     const expenses = await getDocs(collection(db, "users", user.uid, "expenses"));
     for (let i = 0; i < expenses.docs.length; i += 400) {

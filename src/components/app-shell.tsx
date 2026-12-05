@@ -3,7 +3,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeftRight,
-  BarChart3,
+  Luggage,
   Home,
   Mail,
   Plus,
@@ -29,18 +29,19 @@ import { useEmulators } from "@/lib/firebase";
 import { Capacitor } from "@capacitor/core";
 import { useEdgeSwipeBack } from "@/hooks/use-edge-swipe";
 import { useData } from "@/context/DataContext";
+import { tripNews } from "@/lib/insights";
 import { AccountSetup } from "./account-setup";
 import { BottomFade } from "./bottom-fade";
 import { ExpenseSheet } from "./expense-sheet";
 import { hasSeenWelcome, Welcome } from "./welcome";
 import { Button, Sheet, Spinner } from "./kit";
 
-// Profile lives behind the avatar on Home; the middle slot is the scan button.
+// Profile lives behind the avatar and Money behind the spend card on Home; the middle slot is +.
 const TABS = [
   { to: "/", label: "Home", icon: Home },
   { to: "/bills", label: "Bills", icon: ReceiptText },
+  { to: "/trips", label: "Trips", icon: Luggage },
   { to: "/friends", label: "People", icon: Users },
-  { to: "/stats", label: "Money", icon: BarChart3 },
 ] as const;
 
 let lastSlot = 0;
@@ -72,7 +73,7 @@ function TabLink({
           {dot && (
             <span
               role="img"
-              aria-label="new friend request"
+              aria-label="something new"
               className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#ff7ac8]"
             />
           )}
@@ -96,8 +97,9 @@ function TabLink({
 export function MemberShell({ children, back }: { children: ReactNode; back?: string }) {
   const nav = !back;
   const swipe = useEdgeSwipeBack(back);
-  const { configured, loading, isMember, profile } = useAuth();
-  const { incoming } = useData();
+  const { configured, loading, isMember, profile, user } = useAuth();
+  const { incoming, trips, seen } = useData();
+  const tripsNew = Boolean(user) && tripNews(trips, user!.uid).some((n) => n.open || n.at > seen);
   const [plusOpen, setPlusOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
   // Frozen at mount: a following read lets the old page's shell start the slide while the next
@@ -187,7 +189,10 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
                     key={t.to}
                     {...t}
                     active={slot === i + 3}
-                    dot={t.to === "/friends" && incoming.length > 0}
+                    dot={
+                      (t.to === "/friends" && incoming.length > 0) ||
+                      (t.to === "/trips" && tripsNew)
+                    }
                   />
                 ))}
               </ul>

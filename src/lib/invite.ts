@@ -3,8 +3,11 @@ import { Share } from "@capacitor/share";
 import { PUBLIC_URL } from "./firebase";
 
 /** Hand a friend the link to SplitClub: the phone's share sheet, or WhatsApp where there is none. */
-export async function inviteFriends(): Promise<void> {
-  const text = `Split bills with me on SplitClub: ${PUBLIC_URL}`;
+export async function inviteFriends(
+  say = "Split bills with me on SplitClub:",
+  path = "",
+): Promise<void> {
+  const text = `${say} ${PUBLIC_URL}${path}`;
   try {
     if (Capacitor.isNativePlatform()) await Share.share({ text });
     else if (navigator.share) await navigator.share({ text });

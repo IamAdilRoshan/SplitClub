@@ -31,15 +31,23 @@ import { CATEGORIES, categorize, type Category, type CategoryId } from "@/lib/ca
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { useToday } from "@/hooks/use-draft";
-import { monthlySeries, spendBetween, spendLines, type SpendLine } from "@/lib/insights";
+import {
+  daysLeftInMonth,
+  monthlySeries,
+  spendBetween,
+  spendLines,
+  startOfMonth,
+  type SpendLine,
+} from "@/lib/insights";
 import { DEFAULT_BUDGET, deleteExpense } from "@/lib/profile";
 import { inr } from "@/lib/split";
+import type { Bill, Expense } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/stats")({
   head: () => ({ meta: [{ title: "Money — SplitClub" }] }),
   component: () => (
-    <MemberShell>
+    <MemberShell back="/">
       <Stats />
     </MemberShell>
   ),
@@ -141,6 +149,7 @@ function Stats() {
     <div>
       <PageHeader
         title="Money"
+        back="/"
         action={
           <Segmented<Range>
             value={range}
@@ -155,6 +164,7 @@ function Stats() {
           />
         }
       />
+      {ready && <LastWeek bills={bills} expenses={expenses} uid={user.uid} budget={budget} />}
       {!ready ? (
         <div className="card h-64 animate-pulse" />
       ) : !hasAny ? (
@@ -509,5 +519,62 @@ function ItemList({ lines, uid, color }: { lines: SpendLine[]; uid: string; colo
           </li>
         ))}
     </ul>
+  );
+}
+
+/** What is left per day, then the last seven days, oldest first. */
+function LastWeek({
+  bills,
+  expenses,
+  uid,
+  budget,
+}: {
+  bills: Bill[];
+  expenses: Expense[];
+  uid: string;
+  budget: number;
+}) {
+  const left = budget - spendBetween(bills, expenses, uid, startOfMonth(), Infinity);
+  const days = daysLeftInMonth();
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - (6 - i));
+    const next = new Date(d);
+    next.setDate(d.getDate() + 1);
+    return {
+      from: d.getTime(),
+      label: i === 6 ? "Today" : d.toLocaleDateString("en-IN", { weekday: "short" }),
+      amount: spendBetween(bills, expenses, uid, d.getTime(), next.getTime()),
+    };
+  });
+  return (
+    <section aria-label="The last seven days" className="mb-4 space-y-2">
+      <p className="num text-sm text-muted-foreground">
+        {/* Today still has to be paid for, so the daily figure counts it too. */}
+        {left > 0 && days > 0 && `${inr(Math.floor(left / (days + 1)))} a day · `}
+        {days === 0 ? "last day of the month" : `${days} ${days === 1 ? "day" : "days"} left`}
+      </p>
+      <div className="flex gap-1.5">
+        {week.map((d, i) => (
+          <span
+            key={d.from}
+            className={cn(
+              "flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center rounded-full border text-[10px]",
+              i === 6 ? "border-foreground bg-foreground text-background" : "border-input",
+            )}
+          >
+            {d.label}
+            <b className="num text-[11px]">
+              {d.amount === 0
+                ? "–"
+                : d.amount >= 1000
+                  ? `₹${(d.amount / 1000).toFixed(1)}k`
+                  : inr(Math.round(d.amount))}
+            </b>
+          </span>
+        ))}
+      </div>
+    </section>
   );
 }

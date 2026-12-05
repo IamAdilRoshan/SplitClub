@@ -10,7 +10,8 @@ import {
   setSent,
   undoReceived,
 } from "@/lib/bills";
-import { fillAmounts, inr, isUpi, payerOf, upiLink, upiOf, type Breakdown } from "@/lib/split";
+import { UpiPay } from "./upi-pay";
+import { fillAmounts, inr, isUpi, payerOf, upiOf, type Breakdown } from "@/lib/split";
 import type { Bill } from "@/lib/types";
 import { Button, buttonClass, SectionTitle, Sheet } from "./kit";
 
@@ -197,17 +198,7 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
               {(iSend || canConfirm) && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {iSend && upi && (
-                    <a
-                      href={upiLink(
-                        upi,
-                        t.amount,
-                        `SplitClub ${bill.restaurant}`,
-                        bill.members[t.to]?.name ?? "",
-                      )}
-                      className={buttonClass("primary")}
-                    >
-                      Pay on UPI
-                    </a>
+                    <UpiPay upi={upi} amount={t.amount} name={bill.members[t.to]?.name ?? "them"} />
                   )}
                   {iSend && !canConfirm && (
                     <Button

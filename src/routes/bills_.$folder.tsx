@@ -7,7 +7,7 @@ import { PageHeader, SectionTitle } from "@/components/kit";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { FOLDERS, folderTitle, inFolder, type Folder } from "@/lib/folders";
-import { myBalanceOn, myShare } from "@/lib/insights";
+import { myBalanceOn, myShare, looseBills } from "@/lib/insights";
 import { inr } from "@/lib/split";
 import type { Bill } from "@/lib/types";
 
@@ -28,12 +28,13 @@ export const Route = createFileRoute("/bills_/$folder")({
 function FolderPage() {
   const folder = Route.useParams().folder as Folder;
   const { user } = useAuth();
-  const { bills, ready } = useData();
+  const { bills: every, ready, trips } = useData();
   const [searching, setSearching] = useState(false);
   const [q, setQ] = useState("");
   if (!user) return null;
 
   const s = q.trim().toLowerCase();
+  const bills = looseBills(every, trips);
   const all = bills.filter((b) => inFolder(b, folder));
   const list = all.filter(
     (b) =>

@@ -1,16 +1,15 @@
-import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeftRight, Hash, Plus, ScanLine } from "lucide-react";
+import { ArrowUpRight, Hash, Keyboard, ScanLine } from "lucide-react";
 import bellArt from "@/assets/3d/bell.webp";
 import doneArt from "@/assets/3d/done.webp";
 import walletArt from "@/assets/3d/wallet.webp";
 import coinArt from "@/assets/3d/coin.webp";
 import receiptArt from "@/assets/3d/receipt.webp";
-import { Reminders } from "@/components/reminders";
+import { Notifications } from "@/components/reminders";
 import { Tour } from "@/components/tour";
 import { MemberShell } from "@/components/app-shell";
 import { BillList } from "@/components/bill-row";
-import { ExpenseSheet } from "@/components/expense-sheet";
+import { TripRow } from "@/components/trip-row";
 import { Avatar, EmptyState, SectionTitle } from "@/components/kit";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
@@ -18,13 +17,14 @@ import { useToday } from "@/hooks/use-draft";
 import { loadDraft } from "@/lib/draft";
 import { parseUpiQr, payKey, type PendingPay } from "@/lib/upi";
 import {
-  daysLeftInMonth,
   friendBalances,
+  looseBills,
   myBalanceOn,
   recentActivity,
   spendBetween,
   startOfMonth,
   totals,
+  tripSettle,
 } from "@/lib/insights";
 import { inFolder } from "@/lib/folders";
 import { DEFAULT_BUDGET } from "@/lib/profile";
@@ -42,6 +42,23 @@ function ago(at: number) {
   return new Date(at).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
 
+// The wallet hops on the first visits to draw a thumb to it, and never again once opened.
+const WALLET = "splitclub:wallet-seen";
+function walletSeen() {
+  try {
+    return localStorage.getItem(WALLET) === "1";
+  } catch {
+    return true;
+  }
+}
+function sawWallet() {
+  try {
+    localStorage.setItem(WALLET, "1");
+  } catch {
+    // Storage blocked: nothing to remember.
+  }
+}
+
 export const Route = createFileRoute("/")({
   component: () => (
     <MemberShell>
@@ -52,9 +69,8 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const { user, profile } = useAuth();
-  const { bills, expenses, ready } = useData();
-  const [expenseOpen, setExpenseOpen] = useState(false);
-  useToday(); // redraws the date, the week and days left after time away
+  const { bills, expenses, ready, trips } = useData();
+  useToday(); // redraws the date and this month after time away
   if (!user) return null;
   const unfinished = loadDraft<PendingPay>(payKey(user.uid))?.value;
 
@@ -63,36 +79,23 @@ function Home() {
   const spent = spendBetween(bills, expenses, user.uid, startOfMonth(), Infinity);
   const pct = Math.min(100, Math.round((spent / budget) * 100));
   const over = spent > budget;
-  const friends = friendBalances(bills, user.uid, profile?.nicknames, profile?.friends);
+  const friends = friendBalances(bills, user.uid, profile?.nicknames, profile?.friends, trips);
   const { owedToMe, iOwe } = totals(friends);
-  const owesMe = friends.filter((f) => Math.round(f.net) > 0);
-  const open = bills.filter((b) => inFolder(b, "open"));
+  const open = looseBills(bills, trips).filter((b) => inFolder(b, "open"));
+  // The newest trip that still has money to move.
+  const trip = trips.find((v) => tripSettle(v).transfers.length > 0) ?? trips[0];
   // Open bills where money still has to move between me and someone.
   const needsMe = open.filter((b) => Math.round(myBalanceOn(b, user.uid)) !== 0).slice(0, 3);
   const activity = recentActivity(bills, expenses, user.uid);
   const left = budget - spent;
-  const days = daysLeftInMonth();
-  // The last seven days, oldest first.
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - (6 - i));
-    const next = new Date(d);
-    next.setDate(d.getDate() + 1);
-    return {
-      from: d.getTime(),
-      label: i === 6 ? "Today" : d.toLocaleDateString("en-IN", { weekday: "short" }),
-      amount: spendBetween(bills, expenses, user.uid, d.getTime(), next.getTime()),
-    };
-  });
-  const quick = "press flex flex-col items-center gap-1 text-[11px] font-medium";
-  const dot =
-    "flex h-12 w-12 items-center justify-center rounded-full bg-background max-[359px]:h-10 max-[359px]:w-10";
+  const hopping = !walletSeen();
+  const solid = "press flex h-14 items-center rounded-full bg-button text-primary-foreground";
+  const quiet =
+    "press flex h-14 items-center justify-center gap-2 rounded-full border border-input bg-card font-semibold";
 
   return (
     <div className="space-y-4">
       <Tour />
-      <Reminders />
       {unfinished && (
         <Link to="/pay" className="pop pop-orange press mt-3 block p-4 text-sm font-semibold">
           Finish your payment to {parseUpiQr(unfinished.raw)?.pn ?? "the shop"}
@@ -114,16 +117,7 @@ function Home() {
             })}
           </p>
         </div>
-        {/* Straight to the camera; only the app has a scanner. */}
-        {canScan() && (
-          <Link
-            to="/pay"
-            aria-label="Scan a QR to pay"
-            className="press flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-card"
-          >
-            <ScanLine className="h-5 w-5" />
-          </Link>
-        )}
+        <Notifications />
         <Link
           to="/profile"
           aria-label="Profile"
@@ -133,18 +127,31 @@ function Home() {
         </Link>
       </header>
 
-      {/* Turns orange from 80%, so the warning comes before the limit, not after. */}
-      <section
+      {/* The card stays lavender: orange blocks mean money owed. The warning is the pill below. */}
+      {/* The whole card opens Money; the arrow says so, down where a thumb is. */}
+      <Link
+        to="/stats"
         data-tour="budget"
-        className={cn("pop relative z-10 px-4 pb-3 pt-4", pct >= 80 ? "pop-orange" : "pop-lav")}
+        aria-label={`Spent ${inr(spent)} of ${inr(budget)} this month. Open spending`}
+        onClick={sawWallet}
+        className="pop pop-lav press relative z-10 block px-4 pb-4 pt-4"
       >
         <img
           src={walletArt}
           alt=""
           aria-hidden
           // Covers the corner, yet stays under the 16px gap below the avatar and the page edge.
-          className="pointer-events-none absolute -right-[18px] -top-[26px] h-[88px] w-[88px] rotate-[-20deg]"
+          className={cn(
+            "absolute -right-[18px] -top-[26px] h-[88px] w-[88px] rotate-[-20deg]",
+            hopping && "hop",
+          )}
         />
+        <span
+          aria-hidden
+          className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#101014] text-white"
+        >
+          <ArrowUpRight className="h-5 w-5" />
+        </span>
         <div
           className="relative mx-auto aspect-square w-full max-w-[172px]"
           role="meter"
@@ -185,102 +192,77 @@ function Home() {
             <p className="num text-[11px]">of {inr(budget)}</p>
           </div>
         </div>
-        {/* Pulled up into the ring's open bottom. */}
-        <div className="num relative -mt-6 text-center">
-          <p className="text-sm font-semibold">
-            {over ? `Over budget by ${inr(-left)}` : `${inr(left)} left to spend`}
-          </p>
-          <p className="text-[11px]">
-            {/* Today still has to be paid for, so the daily figure counts it too. */}
-            {!over && days > 0 && `${inr(Math.floor(left / (days + 1)))} a day · `}
-            {days === 0 ? "last day" : `${days} ${days === 1 ? "day" : "days"} left`}
-          </p>
-        </div>
-      </section>
-
-      <Link to="/stats" aria-label="Spending over the last seven days" className="flex gap-1.5">
-        {week.map((d, i) => (
-          <span
-            key={d.from}
-            className={cn(
-              "flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center rounded-full border text-[10px]",
-              i === 6 ? "border-foreground bg-foreground text-background" : "border-input",
-            )}
-          >
-            {d.label}
-            <b className="num text-[11px]">
-              {d.amount === 0
-                ? "–"
-                : d.amount >= 1000
-                  ? `₹${(d.amount / 1000).toFixed(1)}k`
-                  : inr(Math.round(d.amount))}
-            </b>
+        {/* Pulled up into the ring's open bottom. Narrow phones keep clear of the arrow. */}
+        <p className="num relative -mt-5 text-center text-sm font-semibold max-[359px]:pr-10">
+          {/* From 80%, so the warning comes before the limit, not after. */}
+          <span className={cn(pct >= 80 && "rounded-full bg-[#101014] px-3 py-1 text-[#ffbd59]")}>
+            {over ? `Over by ${inr(-left)}` : `${inr(left)} left to spend`}
           </span>
-        ))}
+        </p>
       </Link>
 
-      <section className="grid grid-cols-2 gap-2.5">
-        <Link
-          to="/friends"
-          data-tour="owed"
-          className="pop pop-lime press relative row-span-2 flex scroll-mb-28 flex-col p-4"
-        >
+      <div data-tour="start" className="flex scroll-mb-28 gap-2">
+        {canScan() ? (
+          <div className={cn(solid, "min-w-0 flex-1 pr-1.5")}>
+            <Link
+              to="/create"
+              search={{ scan: "1" }}
+              className="flex h-full min-w-0 flex-1 items-center gap-2 pl-5 font-semibold"
+            >
+              <ScanLine className="h-5 w-5 shrink-0" /> Scan bill
+            </Link>
+            <Link
+              to="/create"
+              search={{ mode: "type" }}
+              aria-label="Type a bill"
+              className="flex h-11 w-12 shrink-0 items-center justify-center rounded-full bg-[rgb(128_128_128/0.22)]"
+            >
+              <Keyboard className="h-5 w-5" />
+            </Link>
+          </div>
+        ) : (
+          <Link
+            to="/create"
+            search={{ mode: "type" }}
+            className={cn(solid, "min-w-0 flex-1 justify-center gap-2 font-semibold")}
+          >
+            <Keyboard className="h-5 w-5" /> Type a bill
+          </Link>
+        )}
+        <Link to="/join" className={cn(quiet, "w-[104px] shrink-0")}>
+          <Hash className="h-5 w-5" /> Join
+        </Link>
+      </div>
+
+      <section data-tour="owed" className="grid scroll-mb-28 grid-cols-2 gap-2.5">
+        <Link to="/friends" className="pop pop-lime press relative min-h-[96px] p-4">
+          <span className="block text-xs">You'll get back</span>
+          <span className="num relative z-10 block text-[28px] font-bold leading-tight">
+            {inr(owedToMe)}
+          </span>
           <img
             src={coinArt}
             alt=""
             aria-hidden
             // Turned 4°, then stretched a little across the face so it tilts slightly toward the viewer.
-            className="pointer-events-none absolute -bottom-3.5 -right-3 h-[84px] w-[84px] drop-shadow-[0_10px_8px_rgba(16,16,20,0.3)] max-[359px]:h-[72px] max-[359px]:w-[72px][transform:rotate(-26deg)_scaleX(1.15)_rotate(26deg)_rotate(4deg)]"
+            className="pointer-events-none absolute -bottom-3 -right-3 h-16 w-16 drop-shadow-[0_10px_8px_rgba(16,16,20,0.3)] [transform:rotate(-26deg)_scaleX(1.15)_rotate(26deg)_rotate(4deg)]"
           />
-          <span className="text-xs">You'll get back</span>
-          <span className="num text-[28px] font-bold leading-tight">{inr(owedToMe)}</span>
-          <span className="mt-2 flex pl-1">
-            {owesMe.slice(0, 3).map((f) => (
-              <span key={f.key} className="-ml-1 flex rounded-full bg-white ring-2 ring-[#101014]">
-                <Avatar name={f.name} uid={f.key} size={28} />
-              </span>
-            ))}
-          </span>
-          {owesMe.length > 0 && (
-            <span className="relative z-10 mt-auto self-start rounded-full bg-button px-4 py-2 text-xs font-semibold text-primary-foreground">
-              See who
-            </span>
-          )}
         </Link>
-        <Link to="/friends" className="pop pop-orange press relative min-h-[88px] p-4">
+        <Link to="/friends" className="pop pop-orange press relative min-h-[96px] p-4">
           <img
             src={bellArt}
             alt=""
             aria-hidden
-            className="pointer-events-none absolute -right-3 -top-2 h-[72px] w-[72px]"
+            className="pointer-events-none absolute -right-3 -top-3 h-16 w-16"
           />
           <span className="block text-xs">You owe</span>
-          <span className="num block text-[28px] font-bold leading-tight">{inr(iOwe)}</span>
+          <span className="num relative z-10 block text-[28px] font-bold leading-tight">
+            {inr(iOwe)}
+          </span>
         </Link>
-        <div
-          data-tour="quick"
-          className="flex scroll-mb-28 items-center justify-around rounded-[24px] bg-secondary px-1 py-2.5"
-        >
-          <button type="button" onClick={() => setExpenseOpen(true)} className={quick}>
-            <span className={dot}>
-              <Plus className="h-5 w-5" />
-            </span>
-            Expense
-          </button>
-          <Link to="/quick" className={quick}>
-            <span className={dot}>
-              <ArrowLeftRight className="h-5 w-5" />
-            </span>
-            Split
-          </Link>
-          <Link to="/join" className={quick}>
-            <span className={dot}>
-              <Hash className="h-5 w-5" />
-            </span>
-            Join
-          </Link>
-        </div>
       </section>
+
+      {trip && <TripRow view={trip} uid={user.uid} />}
 
       <section>
         <SectionTitle
@@ -332,11 +314,7 @@ function Home() {
         ) : open.length > 0 ? (
           <BillList bills={open.slice(0, 4)} uid={user.uid} />
         ) : (
-          <EmptyState
-            icon="peace"
-            title="No open bills"
-            body="Tap the green button to add a bill."
-          />
+          <EmptyState icon="peace" title="No open bills" body="Start one with the button above." />
         )}
       </section>
 
@@ -385,8 +363,6 @@ function Home() {
           </ul>
         </section>
       )}
-
-      <ExpenseSheet open={expenseOpen} onClose={() => setExpenseOpen(false)} />
     </div>
   );
 }

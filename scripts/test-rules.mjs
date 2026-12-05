@@ -472,5 +472,73 @@ await expect("owner can't hand the username over", false, () =>
   updateDoc(doc(fa.db, "usernames", fh), { uid: fb.uid }),
 );
 
+console.log("Trips");
+const ta = await member("tripa"),
+  tb = await member("tripb"),
+  tc = await member("tripc");
+const tcode = `T${Date.now().toString(36).slice(-5)}`.toUpperCase();
+const trip = (p) => doc(p.db, "trips", tcode);
+const who = (name) => ({ name, joinedAt: 1 });
+const fresh = (p) => ({
+  code: tcode,
+  name: "Kochi",
+  hostId: p.uid,
+  createdAt: 1,
+  members: { [p.uid]: who("A") },
+  memberIds: [p.uid],
+});
+await expect("a guest can't start a trip", false, () => setDoc(trip(guest), fresh(guest)));
+await expect("member starts a trip", true, () => setDoc(trip(ta), fresh(ta)));
+await expect("can't add someone else", false, () =>
+  updateDoc(trip(tb), { [`members.${tc.uid}`]: who("C"), memberIds: arrayUnion(tc.uid) }),
+);
+await expect("friend joins as themselves", true, () =>
+  updateDoc(trip(tb), { [`members.${tb.uid}`]: who("B"), memberIds: arrayUnion(tb.uid) }),
+);
+await expect("lists my trips", true, () =>
+  getDocs(query(collection(tb.db, "trips"), where("memberIds", "array-contains", tb.uid))),
+);
+await expect("can't mark money received for another", false, () =>
+  updateDoc(trip(tb), { [`members.${ta.uid}.got.${tb.uid}`]: 100 }),
+);
+await expect("receiver records money received", true, () =>
+  updateDoc(trip(ta), { [`members.${ta.uid}.got.${tb.uid}`]: 100 }),
+);
+await expect("sender says they paid", true, () =>
+  updateDoc(trip(tb), { [`members.${tb.uid}.sent.${ta.uid}`]: 100 }),
+);
+await expect("member can't rename the trip", false, () => updateDoc(trip(tb), { name: "x" }));
+await expect("can't delete a trip others are on", false, () => deleteDoc(trip(ta)));
+
+const bcode = `B${Date.now().toString(36).slice(-5)}`.toUpperCase();
+const tbill = (p) => ({
+  ...bill,
+  code: bcode,
+  hostId: p.uid,
+  hostName: "H",
+  members: { [p.uid]: { name: "H", joinedAt: 1, claims: {} } },
+  memberIds: [p.uid],
+  status: "open",
+  trip: tcode,
+});
+await expect("outsider can't file a bill under a trip", false, () =>
+  setDoc(doc(tc.db, "bills", bcode), tbill(tc)),
+);
+await expect("member files a bill under the trip", true, () =>
+  setDoc(doc(ta.db, "bills", bcode), tbill(ta)),
+);
+const onTripBills = (p) => getDocs(query(collection(p.db, "bills"), where("trip", "==", tcode)));
+await expect("trip friend lists a bill they're not on", true, async () => {
+  const found = await onTripBills(tb);
+  if (found.size !== 1) throw new Error(`found ${found.size}`);
+});
+await expect("outsider can't list trip bills", false, () => onTripBills(tc));
+await expect("my own bill list still works", true, () =>
+  getDocs(query(collection(ta.db, "bills"), where("memberIds", "array-contains", ta.uid))),
+);
+await expect("host can't move it out of the trip", false, () =>
+  updateDoc(doc(ta.db, "bills", bcode), { trip: deleteField() }),
+);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

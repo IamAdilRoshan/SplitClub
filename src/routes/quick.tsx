@@ -60,7 +60,7 @@ type QuickDraft = {
 function QuickSplit() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
-  const { bills } = useData();
+  const { bills, trips } = useData();
   const search = Route.useSearch();
   const draftKey = `quick:${user?.uid}`;
   const kept = useSavedDraft<QuickDraft>(draftKey);
@@ -85,7 +85,9 @@ function QuickSplit() {
 
   useEffect(() => setUpi((v) => v || profile?.upi || ""), [profile]);
 
-  const friends = user ? friendBalances(bills, user.uid, profile?.nicknames, profile?.friends) : [];
+  const friends = user
+    ? friendBalances(bills, user.uid, profile?.nicknames, profile?.friends, trips)
+    : [];
   const total = sumAmount(amount);
   const people = picked.length + 1;
   const each = total / people;

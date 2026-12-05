@@ -18,8 +18,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import receiptArt from "@/assets/3d/receipt.webp";
+import { UpiPay } from "./upi-pay";
 import { BottomFade } from "./bottom-fade";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
+import { useData } from "@/context/DataContext";
 import {
   addOfflineMember,
   deleteBill,
@@ -35,7 +37,6 @@ import {
   claimOf,
   inr,
   portionsLeft,
-  upiLink,
   upiOf,
   type Breakdown,
   type PersonShare,
@@ -59,7 +60,10 @@ export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
   const me = b.people.find((p) => p.uid === uid);
   const open = bill.status === "open";
   // When only the host paid, everyone else gets the pay bar. Otherwise "Settle up" lists payments.
-  const owes = !b.settle && me !== undefined && !me.isPayer;
+  // On a trip I'm in, money moves once in the trip, so paying and ticking off aren't offered here.
+  const { trips } = useData();
+  const inTrip = trips.some((v) => v.trip.code === bill.trip);
+  const owes = !inTrip && !b.settle && me !== undefined && !me.isPayer;
   // The host can tick items on behalf of people without a phone.
   const [actingFor, setActingFor] = useState(uid);
   const actingName = bill.members[actingFor]?.name ?? "you";
@@ -84,10 +88,10 @@ export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
         </div>
       </header>
 
-      {isHost && <HostPanel bill={bill} b={b} />}
+      {isHost && <HostPanel bill={bill} b={b} inTrip={inTrip} />}
       {!isHost && <BillTotal bill={bill} total={b.grandTotal} />}
 
-      <SettleUp bill={bill} b={b} uid={uid} />
+      {!inTrip && <SettleUp bill={bill} b={b} uid={uid} />}
 
       {isHost && open && bill.memberIds.length > 0 && (
         <ClaimingFor bill={bill} value={actingFor} onChange={setActingFor} />
@@ -124,7 +128,7 @@ export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
 
       {isHost && bill.memberIds.length > 1 && <WhoPaid bill={bill} b={b} uid={uid} />}
 
-      <People bill={bill} b={b} isHost={isHost} uid={uid} />
+      <People bill={bill} b={b} isHost={isHost} uid={uid} inTrip={inTrip} />
 
       {isHost && <HostActions bill={bill} />}
 
@@ -255,7 +259,7 @@ async function copy(text: string, done: string) {
   }
 }
 
-function HostPanel({ bill, b }: { bill: Bill; b: Breakdown }) {
+function HostPanel({ bill, b, inTrip }: { bill: Bill; b: Breakdown; inTrip: boolean }) {
   const [qr, setQr] = useState<string | null>(null);
   const url = billUrl(bill.code);
 
@@ -288,7 +292,7 @@ function HostPanel({ bill, b }: { bill: Bill; b: Breakdown }) {
       tone="pop-blue"
       stub={
         <div className="px-4 pb-3 pt-5">
-          {b.toCollect > 0 ? (
+          {b.toCollect > 0 && !inTrip ? (
             <div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Paid back</span>
@@ -604,11 +608,13 @@ function People({
   b,
   isHost,
   uid,
+  inTrip,
 }: {
   bill: Bill;
   b: Breakdown;
   isHost: boolean;
   uid: string;
+  inTrip: boolean;
 }) {
   const toggle = async (memberId: string, paid: boolean, amount: number) => {
     try {
@@ -621,7 +627,11 @@ function People({
   return (
     <section>
       <SectionTitle
-        action={isHost && b.people.length > 1 ? <WhatsAppSummary bill={bill} b={b} /> : undefined}
+        action={
+          isHost && !inTrip && b.people.length > 1 ? (
+            <WhatsAppSummary bill={bill} b={b} />
+          ) : undefined
+        }
       >
         Everyone's share
       </SectionTitle>
@@ -649,8 +659,9 @@ function People({
               </p>
             </div>
             <span className="num font-medium">{inr(p.total)}</span>
-            {b.settle && !b.settle.problem && <Balance net={b.settle.net[p.uid] ?? 0} />}
-            {!b.settle &&
+            {!inTrip && b.settle && !b.settle.problem && <Balance net={b.settle.net[p.uid] ?? 0} />}
+            {!inTrip &&
+              !b.settle &&
               !p.isPayer &&
               (p.total === 0 && !p.frozen ? (
                 <span className="shrink-0 text-sm text-muted-foreground">Nothing to pay</span>
@@ -904,12 +915,7 @@ function PayBar({
           ) : !upi ? (
             <span className="text-sm text-muted-foreground">Pay {host}</span>
           ) : (
-            <a
-              href={upiLink(upi, amount, `SplitClub ${bill.restaurant}`, payerName)}
-              className={buttonClass("primary")}
-            >
-              Pay on UPI
-            </a>
+            <UpiPay upi={upi} amount={amount} name={host ?? payerName} />
           )}
         </div>
         {!paid && amount > 0 && upi && (

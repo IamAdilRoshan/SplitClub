@@ -8,7 +8,7 @@ import { MoneyTiles } from "@/components/money-tiles";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { inFolder, type Folder } from "@/lib/folders";
-import { friendBalances, totals } from "@/lib/insights";
+import { friendBalances, totals, looseBills } from "@/lib/insights";
 import { breakdown, inr } from "@/lib/split";
 import { cn } from "@/lib/utils";
 
@@ -24,12 +24,14 @@ export const Route = createFileRoute("/bills")({
 /** Two folders, one number each, then the latest bills so one tap opens them. */
 function Bills() {
   const { user, profile } = useAuth();
-  const { bills, ready } = useData();
+  const { bills: all, ready, trips } = useData();
   if (!user) return null;
 
+  // A trip's bills are settled in the trip, so they live there.
+  const bills = looseBills(all, trips);
   const open = bills.filter((b) => inFolder(b, "open"));
   const settled = bills.filter((b) => inFolder(b, "settled"));
-  const { owedToMe, iOwe } = totals(friendBalances(bills, user.uid, profile?.nicknames));
+  const { owedToMe, iOwe } = totals(friendBalances(all, user.uid, profile?.nicknames, {}, trips));
   // Faces of people money is still moving with, on the Open folder.
   const pending = friendBalances(open, user.uid, profile?.nicknames, profile?.friends).filter(
     (f) => Math.round(f.net) !== 0,

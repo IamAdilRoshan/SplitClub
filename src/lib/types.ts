@@ -55,7 +55,31 @@ export type Bill = {
   paidBy?: string;
   /** What each of two or more people paid at the counter, in whole rupees. Replaces `paidBy`. */
   payments?: Record<string, number>;
+  /** Code of the trip it belongs to. Its money is then netted with the rest of the trip. */
+  trip?: string;
 };
+
+export type TripMember = {
+  name: string;
+  joinedAt: number;
+  upi?: string;
+  /** Trip money they confirm they received: who sent it → rupees, in total. */
+  got?: Record<string, number>;
+  /** Trip money they say they've sent, in total: who to → rupees. Above `got` means waiting. */
+  sent?: Record<string, number>;
+};
+
+export type Trip = {
+  code: string;
+  name: string;
+  hostId: string;
+  createdAt: number;
+  members: Record<string, TripMember>;
+  memberIds: string[];
+};
+
+/** A trip with every bill filed under it, including ones I'm not part of. */
+export type TripView = { trip: Trip; bills: Bill[] };
 
 export type Profile = {
   displayName: string;

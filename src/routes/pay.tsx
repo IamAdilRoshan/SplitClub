@@ -376,8 +376,10 @@ function ScanPay() {
 function Lend({ amount, payee, onSaved }: { amount: number; payee: string; onSaved: () => void }) {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
-  const { bills } = useData();
-  const friends = user ? friendBalances(bills, user.uid, profile?.nicknames, profile?.friends) : [];
+  const { bills, trips } = useData();
+  const friends = user
+    ? friendBalances(bills, user.uid, profile?.nicknames, profile?.friends, trips)
+    : [];
   // Guess the friend from the name on their UPI QR ("Ravi Kumar" → Ravi Kumar).
   const first = payee.split(" ")[0]?.toLowerCase() ?? "";
   const guess = friends.find((f) => first.length > 1 && f.realName.toLowerCase().startsWith(first));
