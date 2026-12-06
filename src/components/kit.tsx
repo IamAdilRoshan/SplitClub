@@ -5,6 +5,7 @@ import { ChevronLeft, Loader2, X } from "lucide-react";
 import { avatarSrc } from "@/lib/avatar";
 import { useSharedFace } from "@/lib/faces";
 import { initialsLook } from "@/lib/initials";
+import { inr, r2 } from "@/lib/split";
 import { cn } from "@/lib/utils";
 import { openSheets } from "@/hooks/use-android-back";
 
@@ -273,12 +274,13 @@ export function Spinner() {
 
 /** A label for who-owes-whom amounts. Positive = you get back. */
 export function Balance({ amount, className }: { amount: number; className?: string }) {
-  const rounded = Math.round(amount);
-  if (rounded === 0)
+  const exact = r2(amount);
+  if (exact === 0)
     return <span className={cn("num text-muted-foreground", className)}>Settled</span>;
   return (
-    <span className={cn("num font-medium", rounded > 0 ? "text-gain" : "text-owe", className)}>
-      {rounded > 0 ? "+" : "−"}₹{Math.abs(rounded).toLocaleString("en-IN")}
+    <span className={cn("num font-medium", exact > 0 ? "text-gain" : "text-owe", className)}>
+      {exact > 0 ? "+" : "−"}
+      {inr(Math.abs(exact))}
     </span>
   );
 }

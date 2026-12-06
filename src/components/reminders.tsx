@@ -7,7 +7,7 @@ import { useData } from "@/context/DataContext";
 import { dismissReminder, requestFrom } from "@/lib/friends";
 import { setClaim } from "@/lib/bills";
 import { friendBalances, tripNews, type TripNews } from "@/lib/insights";
-import { inr } from "@/lib/split";
+import { inr, r2 } from "@/lib/split";
 import { Sheet } from "./kit";
 
 /** The bell: payment reminders, friend requests and what happened on my trips, in one list. */
@@ -22,7 +22,7 @@ export function Notifications() {
   if (!user) return null;
   // Once I've paid them there is nothing to remind me of; show what is owed now.
   const owed = new Map(
-    friendBalances(bills, user.uid, {}, {}, trips).map((f) => [f.key, -Math.round(f.net)]),
+    friendBalances(bills, user.uid, {}, {}, trips).map((f) => [f.key, -r2(f.net)]),
   );
   const live = ready ? reminders.filter((r) => (owed.get(r.from) ?? 0) > 0) : [];
   // Old news drops off after two weeks; anything still waiting on me stays.

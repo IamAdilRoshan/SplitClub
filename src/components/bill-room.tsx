@@ -37,6 +37,7 @@ import {
   claimOf,
   inr,
   portionsLeft,
+  r2,
   upiOf,
   type Breakdown,
   type PersonShare,
@@ -535,7 +536,7 @@ function ItemRow({
             >
               <Minus className="h-4 w-4" />
             </button>
-            <span className="num w-5 text-center font-medium" aria-label={`${mine} pieces`}>
+            <span className="num w-5 text-center font-medium" aria-label={`${mine} ${mine === 1 ? "piece" : "pieces"}`}>
               {mine}
             </span>
             <button
@@ -727,11 +728,11 @@ function Balance({ net }: { net: number }) {
  * the total: service & tip takes whatever is left after rounded food, GST and fees.
  */
 function shareParts(p: PersonShare): string {
-  const food = Math.round(p.food);
-  const gst = Math.round(p.tax);
-  const fees = Math.round(p.fees);
-  const off = Math.round(p.off);
-  const rest = p.total + off - food - gst - fees;
+  const food = r2(p.food);
+  const gst = r2(p.tax);
+  const fees = r2(p.fees);
+  const off = r2(p.off);
+  const rest = r2(p.total + off - food - gst - fees);
   return [
     `${inr(food)} food`,
     gst > 0 && `${inr(gst)} GST`,

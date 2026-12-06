@@ -9,7 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { inFolder, type Folder } from "@/lib/folders";
 import { friendBalances, totals, looseBills } from "@/lib/insights";
-import { breakdown, inr } from "@/lib/split";
+import { breakdown, inr, r2 } from "@/lib/split";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/bills")({
@@ -34,7 +34,7 @@ function Bills() {
   const { owedToMe, iOwe } = totals(friendBalances(all, user.uid, profile?.nicknames, {}, trips));
   // Faces of people money is still moving with, on the Open folder.
   const pending = friendBalances(open, user.uid, profile?.nicknames, profile?.friends).filter(
-    (f) => Math.round(f.net) !== 0,
+    (f) => r2(f.net) !== 0,
   );
   const settledTotal = settled.reduce((s, b) => s + breakdown(b).grandTotal, 0);
   const since = settled.length

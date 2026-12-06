@@ -3,6 +3,7 @@ import { Bell } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { sendReminder } from "@/lib/friends";
+import { r2 } from "@/lib/split";
 import { reminderLink, type FriendBalance } from "@/lib/insights";
 import { Button, buttonClass } from "./kit";
 
@@ -19,7 +20,7 @@ export function Remind({ friend }: { friend: FriendBalance }) {
         from: user!.uid,
         to: friend.key,
         fromName: myName,
-        amount: Math.round(friend.net),
+        amount: r2(friend.net),
       });
       setSent(true);
       toast.success(`${friend.name} will see it when they open SplitClub`);

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Check } from "lucide-react";
 import { myBalanceOn, myShare } from "@/lib/insights";
-import { breakdown, inr, payerOf } from "@/lib/split";
+import { breakdown, inr, payerOf, r2 } from "@/lib/split";
 import type { Bill } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -10,7 +10,7 @@ const dateFmt = (t: number) =>
 
 /** A bill as a card: the colour tile says which way the money goes before you read a word. */
 export function BillRow({ bill, uid }: { bill: Bill; uid: string }) {
-  const balance = Math.round(myBalanceOn(bill, uid));
+  const balance = r2(myBalanceOn(bill, uid));
   const payer = payerOf(bill);
   const first = (id: string) =>
     id === uid ? "You" : (bill.members[id]?.name ?? bill.hostName).split(" ")[0]!;

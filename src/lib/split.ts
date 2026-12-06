@@ -1,10 +1,13 @@
 import type { Bill, Item } from "./types";
 
-export const inr = (n: number, opts: { decimals?: boolean } = {}) =>
-  `₹${n.toLocaleString("en-IN", {
-    minimumFractionDigits: opts.decimals ? 2 : 0,
-    maximumFractionDigits: opts.decimals ? 2 : 0,
-  })}`;
+/** Round to paise (2 decimals). The only rounding money goes through. */
+export const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Paise are shown whenever there are any; `decimals: true` forces them (₹120.00). */
+export const inr = (n: number, opts: { decimals?: boolean } = {}) => {
+  const d = opts.decimals || r2(n) % 1 !== 0 ? 2 : 0;
+  return `₹${n.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+};
 
 // No 0/O or 1/I. 32 characters in any position: about a billion codes, so guessing one is slow.
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -169,8 +172,8 @@ export function matchUp(net: Record<string, number>): Transfer[] {
   const pay = (f: (typeof from)[number], t: (typeof to)[number]) => {
     const amount = Math.min(f.left, t.left);
     out.push({ from: f.id, to: t.id, amount });
-    f.left -= amount;
-    t.left -= amount;
+    f.left = r2(f.left - amount);
+    t.left = r2(t.left - amount);
   };
   for (const f of from) {
     const twin = to.find((t) => t.left === f.left);
@@ -186,11 +189,11 @@ export function matchUp(net: Record<string, number>): Transfer[] {
 export function fillAmounts(ids: string[], typed: Record<string, string>, total: number) {
   const amounts: Record<string, number> = {};
   for (const id of ids) amounts[id] = Number(typed[id]) || 0;
-  const used = ids.reduce((s, id) => s + amounts[id]!, 0);
+  const used = r2(ids.reduce((s, id) => s + amounts[id]!, 0));
   const blank = ids.filter((id) => !typed[id]);
   const auto = blank.length === 1 && used < total ? blank[0]! : null;
-  if (auto) amounts[auto] = total - used;
-  const left = total - ids.reduce((s, id) => s + amounts[id]!, 0);
+  if (auto) amounts[auto] = r2(total - used);
+  const left = r2(total - ids.reduce((s, id) => s + amounts[id]!, 0));
   return { amounts, auto, left, ok: left === 0 && ids.every((id) => amounts[id]! > 0) };
 }
 
@@ -201,8 +204,8 @@ function settle(bill: Bill, people: PersonShare[], total: number, unclaimed: num
     if (Object.prototype.hasOwnProperty.call(bill.members, id) && n > 0) paidIn[id] = n;
 
   const net: Record<string, number> = {};
-  for (const p of people) net[p.uid] = (paidIn[p.uid] ?? 0) - p.total;
-  const amounts = Object.values(paidIn).reduce((s, n) => s + n, 0) !== total;
+  for (const p of people) net[p.uid] = r2((paidIn[p.uid] ?? 0) - p.total);
+  const amounts = r2(Object.values(paidIn).reduce((s, n) => s + n, 0)) !== total;
 
   const done: Settlement["done"] = [];
   const record = (from: string, to: string, amount: number, ticked?: boolean) => {
@@ -213,8 +216,8 @@ function settle(bill: Bill, people: PersonShare[], total: number, unclaimed: num
       !(Number.isFinite(amount) && amount > 0)
     )
       return;
-    net[from]! += amount;
-    net[to]! -= amount;
+    net[from] = r2(net[from]! + amount);
+    net[to] = r2(net[to]! - amount);
     done.push({ from, to, amount, ...(ticked && { ticked }) });
   };
   for (const p of people) {
@@ -223,7 +226,7 @@ function settle(bill: Bill, people: PersonShare[], total: number, unclaimed: num
     if (m?.paid && p.uid !== payer) record(p.uid, payer, m.paidAmount ?? p.total, true);
   }
 
-  const problem = amounts ? "amounts" : unclaimed >= 0.5 ? "unclaimed" : null;
+  const problem = amounts ? "amounts" : unclaimed >= 0.005 ? "unclaimed" : null;
   return { paidIn, net, done, problem, transfers: problem ? [] : matchUp(net) };
 }
 
@@ -267,7 +270,7 @@ export function breakdown(bill: Bill): Breakdown {
   const asked = Number.isFinite(bill.discount) ? (bill.discount as number) : 0;
   const discountTotal = Math.min(Math.max(0, asked), gross);
   const cut = gross > 0 ? discountTotal / gross : 0;
-  const grandTotal = Math.round(gross - discountTotal);
+  const grandTotal = r2(gross - discountTotal);
 
   const shared = isShared(bill);
   const people: PersonShare[] = ids.map((uid) => {
@@ -281,7 +284,7 @@ export function breakdown(bill: Bill): Breakdown {
     const frozen =
       !shared && !isPayer && m?.paid && typeof m.paidAmount === "number" ? m.paidAmount : null;
     const off = (f + e) * cut;
-    const total = frozen ?? Math.round(f + e - off);
+    const total = frozen ?? r2(f + e - off);
     return {
       uid,
       name: m?.name ?? (uid === bill.hostId ? bill.hostName : "Guest"),
@@ -300,12 +303,15 @@ export function breakdown(bill: Bill): Breakdown {
 
   const others = people.filter((p) => !p.isPayer);
   const host = people[0]!;
-  host.total = Math.max(0, grandTotal - others.reduce((s, p) => s + p.total, 0));
+  host.total = Math.max(0, r2(grandTotal - others.reduce((s, p) => s + p.total, 0)));
 
   if (shared) {
     // Rounding can overshoot when the first person owes nothing; shares must add up exactly.
-    const over = people.reduce((s, p) => s + p.total, 0) - grandTotal;
-    if (over) [...people].sort((a, b) => b.total - a.total)[0]!.total -= over;
+    const over = r2(people.reduce((s, p) => s + p.total, 0) - grandTotal);
+    if (over) {
+      const top = [...people].sort((a, b) => b.total - a.total)[0]!;
+      top.total = r2(top.total - over);
+    }
     const s = settle(bill, people, grandTotal, unclaimed);
     for (const p of people) {
       p.isPayer = (s.paidIn[p.uid] ?? 0) > 0;

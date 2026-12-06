@@ -29,7 +29,7 @@ import {
 } from "@/lib/insights";
 import { inFolder } from "@/lib/folders";
 import { DEFAULT_BUDGET } from "@/lib/profile";
-import { inr } from "@/lib/split";
+import { inr, r2 } from "@/lib/split";
 import { canScan } from "@/lib/scan";
 import { cn } from "@/lib/utils";
 
@@ -86,7 +86,7 @@ function Home() {
   // The newest trip that still has money to move.
   const trip = trips.find((v) => tripSettle(v).transfers.length > 0) ?? trips[0];
   // Open bills where money still has to move between me and someone.
-  const needsMe = open.filter((b) => Math.round(myBalanceOn(b, user.uid)) !== 0).slice(0, 3);
+  const needsMe = open.filter((b) => r2(myBalanceOn(b, user.uid)) !== 0).slice(0, 3);
   const activity = recentActivity(bills, expenses, user.uid);
   const left = budget - spent;
   const hopping = !walletSeen();
@@ -318,7 +318,7 @@ function Home() {
         ) : needsMe.length > 0 ? (
           <ul className="space-y-2">
             {needsMe.map((b) => {
-              const net = Math.round(myBalanceOn(b, user.uid));
+              const net = r2(myBalanceOn(b, user.uid));
               return (
                 <li key={b.code}>
                   <Link
@@ -370,7 +370,7 @@ function Home() {
                       {a.detail} · {ago(a.at)}
                     </span>
                   </span>
-                  {Math.round(a.amount) !== 0 && (
+                  {r2(a.amount) !== 0 && (
                     <span
                       className={cn(
                         "num shrink-0 text-sm",

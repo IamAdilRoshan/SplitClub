@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Camera, Check, Hand, Keyboard, Plus, Trash2, TriangleAlert, Users } from "lucide-react";
+import {
+  Camera,
+  Check,
+  Hand,
+  Keyboard,
+  Pizza,
+  Plus,
+  Trash2,
+  TriangleAlert,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 import { createPortal } from "react-dom";
 import cameraArt from "@/assets/3d/camera.webp";
@@ -14,7 +24,7 @@ import { createBill } from "@/lib/bills";
 import { useDraft, useSavedDraft } from "@/hooks/use-draft";
 import { saveDraft } from "@/lib/draft";
 import { payKey } from "@/lib/upi";
-import { inr, isUpi, newId } from "@/lib/split";
+import { inr, isUpi, newId, r2 } from "@/lib/split";
 import type { Item } from "@/lib/types";
 import type { ReadBill } from "@/lib/receipt";
 import { canScan, scanBill } from "@/lib/scan";
@@ -51,13 +61,32 @@ export const Route = createFileRoute("/create")({
   ),
 });
 
-/** Shared: whoever taps it splits it. Everyone: all who join pay a part. */
-type Mode = "shared" | "table";
+/**
+ * Shared: whoever taps it splits it. Everyone: all who join pay a part.
+ * By pieces: a fixed number of pieces; each person takes as many as they ate (2 of 4 quarters).
+ */
+type Mode = "shared" | "table" | "pieces";
 
 const MODES: { value: Mode; label: string; hint: string }[] = [
   { value: "shared", label: "Shared", hint: "Only those who tap it pay" },
   { value: "table", label: "Everyone", hint: "Everyone who joins pays a part" },
+  { value: "pieces", label: "By pieces", hint: "Each person takes as many pieces as they ate" },
 ];
+
+const MAX_PIECES = 20;
+
+/** Local calendar day as yyyy-mm-dd, the value a date box wants. */
+const dayOf = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/** The chosen day as a time: now if it's today, else midday that day (never in the future). */
+const timeOf = (day: string) => {
+  if (!day || day >= dayOf(Date.now())) return Date.now();
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y!, m! - 1, d!, 12).getTime();
+};
 
 /**
  * Sum of "+"-separated parts, split into rupees and percent: "41.75+41.75" (CGST + SGST)
@@ -98,6 +127,7 @@ type BillDraft = {
   fees: string;
   discount: string;
   perItemGst: boolean;
+  date?: string;
   name: string;
   price: string;
 };
@@ -146,6 +176,7 @@ function CreateBill() {
       setService(r.service > 0 ? String(r.service) : "");
       setFees(r.fees > 0 ? String(r.fees) : "");
       setDiscount(r.discount > 0 ? String(r.discount) : "");
+      if (r.date) setDate(dayOf(r.date));
       setRead(r);
       showForm();
     } catch (e) {
@@ -171,6 +202,8 @@ function CreateBill() {
   const [fees, setFees] = useState(saved?.fees ?? "");
   const [discount, setDiscount] = useState(saved?.discount ?? "");
   const [saving, setSaving] = useState(false);
+  // The day you ate. It files the bill, and its money, under that day.
+  const [date, setDate] = useState(saved?.date ?? dayOf(Date.now()));
   // Shows a GST % box on each item, for bills that print different rates per item.
   const [perItemGst, setPerItemGst] = useState(saved?.perItemGst ?? false);
 
@@ -178,6 +211,7 @@ function CreateBill() {
   const [name, setName] = useState(saved?.name ?? "");
   const [price, setPrice] = useState(saved?.price ?? "");
   const [mode, setMode] = useState<Mode>("shared");
+  const [pieces, setPieces] = useState("");
   const started = Boolean(
     items.length ||
     name ||
@@ -204,6 +238,7 @@ function CreateBill() {
           fees,
           discount,
           perItemGst,
+          date,
           name,
           price,
         }
@@ -215,14 +250,16 @@ function CreateBill() {
     for (const clear of [setName, setPrice, setGst, setService, setTip, setFees, setDiscount])
       clear("");
     setPerItemGst(false);
+    setDate(dayOf(Date.now()));
     setRead(null);
   };
-  /** Flip an added line between Shared and Everyone. */
+  /** Flip an added line between Shared and Everyone. A line by pieces goes back to Shared. */
   const flip = (id: string) =>
     setItems((prev) =>
       prev.map((i) => {
         if (i.id !== id) return i;
         const { wholeTable, ...rest } = i;
+        if (rest.portions > 1) return { ...rest, portions: 1 };
         return wholeTable ? rest : { ...rest, wholeTable: true };
       }),
     );
@@ -272,7 +309,7 @@ function CreateBill() {
   const offAmt = Math.min(amountOrPercent(discount, food), gross);
   const exact = gross - offAmt;
   // The bill room rounds to whole rupees (like the restaurant's round-off), so show the same.
-  const total = Math.round(exact);
+  const total = r2(exact);
   const setItemRate = (id: string, raw: string) => {
     const v = parseFloat(raw);
     setItems((prev) =>
@@ -295,16 +332,22 @@ function CreateBill() {
       toast.error("Enter the price.");
       return;
     }
+    const count = mode === "pieces" ? parseInt(pieces, 10) : 1;
+    if (mode === "pieces" && !(count >= 2 && count <= MAX_PIECES)) {
+      toast.error(`How many pieces? Enter 2 to ${MAX_PIECES}.`);
+      return;
+    }
     const item: Item = {
       id: newId(),
       name: name.trim().slice(0, 60),
       price: Math.round(value * 100) / 100,
-      portions: 1,
+      portions: count,
     };
     if (mode === "table") item.wholeTable = true;
     setItems((prev) => [...prev, item]);
     setName("");
     setPrice("");
+    setPieces("");
     setMode("shared");
   };
 
@@ -343,6 +386,7 @@ function CreateBill() {
         equalFees: feesAmt,
         discount: offAmt,
         trip,
+        date: timeOf(date),
         items: items.map(({ id: _id, ...rest }) => rest),
       });
       // Remember name/UPI for next time.
@@ -593,6 +637,16 @@ function CreateBill() {
             value={restaurant}
             onChange={(e) => setRestaurant(e.target.value)}
           />
+          <label className="mt-1 flex items-center justify-center gap-2 text-sm">
+            <span>Ate on</span>
+            <input
+              type="date"
+              className="field num w-auto min-h-12"
+              value={date}
+              max={dayOf(Date.now())}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </label>
 
           {items.length === 0 ? (
             <p className="py-6 text-center text-sm">Items you add print here.</p>
@@ -615,7 +669,7 @@ function CreateBill() {
                       <button
                         type="button"
                         onClick={() => flip(item.id)}
-                        aria-label={`${item.name}: ${item.wholeTable ? "everyone pays" : "shared"}. Tap to change`}
+                        aria-label={`${item.name}: ${item.portions > 1 ? `${item.portions} pieces` : item.wholeTable ? "everyone pays" : "shared"}. Tap to change`}
                         className="press flex min-h-12 items-center"
                       >
                         <span
@@ -624,12 +678,18 @@ function CreateBill() {
                             item.wholeTable ? "bg-[#101014] text-white" : "bg-white/60",
                           )}
                         >
-                          {item.wholeTable ? (
+                          {item.portions > 1 ? (
+                            <Pizza className="h-3.5 w-3.5" />
+                          ) : item.wholeTable ? (
                             <Users className="h-3.5 w-3.5" />
                           ) : (
                             <Hand className="h-3.5 w-3.5" />
                           )}
-                          {item.wholeTable ? "Everyone" : "Shared"}
+                          {item.portions > 1
+                            ? `${item.portions} pieces`
+                            : item.wholeTable
+                              ? "Everyone"
+                              : "Shared"}
                           {!perItemGst &&
                             typeof item.taxRate === "number" &&
                             ` · ${item.taxRate}% GST`}
@@ -694,7 +754,7 @@ function CreateBill() {
                 onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ""))}
               />
             </div>
-            <SplitPicker mode={mode} onMode={setMode} />
+            <SplitPicker mode={mode} onMode={setMode} pieces={pieces} onPieces={setPieces} />
             <Button type="submit" block>
               <Plus className="h-4 w-4" /> Add item
             </Button>
@@ -703,14 +763,7 @@ function CreateBill() {
       </Ticket>
 
       {/* No tab bar on this screen, so the total bar sits at the bottom. */}
-      <ActionBar
-        label={
-          Math.abs(exact - total) >= 0.01
-            ? `Total · exact ${inr(exact, { decimals: true })}`
-            : "Bill total"
-        }
-        value={inr(total)}
-      >
+      <ActionBar label="Bill total" value={inr(total)}>
         <Button onClick={launch} loading={saving} disabled={items.length === 0}>
           Create bill
         </Button>
@@ -757,10 +810,20 @@ function Scanning({ photo }: { photo: string }) {
 }
 
 /** How the next item is split. */
-function SplitPicker({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
+function SplitPicker({
+  mode,
+  onMode,
+  pieces,
+  onPieces,
+}: {
+  mode: Mode;
+  onMode: (m: Mode) => void;
+  pieces: string;
+  onPieces: (v: string) => void;
+}) {
   return (
     <>
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className="grid grid-cols-3 gap-1.5">
         {MODES.map((m) => (
           <button
             key={m.value}
@@ -776,6 +839,16 @@ function SplitPicker({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }
           </button>
         ))}
       </div>
+      {mode === "pieces" && (
+        <input
+          aria-label="How many pieces"
+          className="field num"
+          inputMode="numeric"
+          placeholder="How many pieces? (a full mandi: 4)"
+          value={pieces}
+          onChange={(e) => onPieces(e.target.value.replace(/\D/g, "").slice(0, 2))}
+        />
+      )}
       <p className="text-center text-xs">{MODES.find((m) => m.value === mode)?.hint}</p>
     </>
   );

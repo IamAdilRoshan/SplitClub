@@ -12,7 +12,7 @@ import { FaceFlip } from "@/components/face-flip";
 import { avatarSrc } from "@/lib/avatar";
 import { useSharedFace } from "@/lib/faces";
 import { setFriend, setNickname } from "@/lib/profile";
-import { breakdown, inr } from "@/lib/split";
+import { breakdown, inr, r2 } from "@/lib/split";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/friends_/$key")({
@@ -46,10 +46,10 @@ function FriendPage() {
       </div>
     );
 
-  const net = Math.round(friend.net);
-  const unpaid = friend.bills.filter((b) => Math.round(b.amount) !== 0);
+  const net = r2(friend.net);
+  const unpaid = friend.bills.filter((b) => r2(b.amount) !== 0);
   const toPay = unpaid.filter((b) => b.amount < 0);
-  const done = friend.bills.filter((b) => Math.round(b.amount) === 0);
+  const done = friend.bills.filter((b) => r2(b.amount) === 0);
   const together = new Set(friend.bills.map((b) => b.code));
   const splitTotal = bills
     .filter((b) => together.has(b.code) || (b.trip && together.has(b.trip)))

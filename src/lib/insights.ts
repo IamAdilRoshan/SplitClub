@@ -1,4 +1,4 @@
-import { breakdown, claimOf, inr, matchUp, monthLabel, payerOf, startOfMonth } from "./split";
+import { breakdown, claimOf, inr, matchUp, monthLabel, payerOf, r2, startOfMonth } from "./split";
 import type { Bill, Expense, TripView } from "./types";
 
 /** What I actually consumed on a bill (my share), in rupees. */
@@ -105,7 +105,7 @@ export function tripSettle({ trip, bills }: TripView) {
   for (const bill of bills)
     for (const [id, n] of Object.entries(billNet(bill))) net[id] = (net[id] ?? 0) + n;
   const odd = countReceived(trip, bills, net);
-  for (const id in net) net[id] = Math.round(net[id]!);
+  for (const id in net) net[id] = r2(net[id]!);
   const transfers = matchUp(net).map((t) => {
     // "I've paid" is a running total, so it clears itself once the receiver's total catches up.
     const said =
@@ -252,7 +252,7 @@ export function tripNews(trips: TripView[], uid: string): TripNews[] {
           at: bill.createdAt,
           kind: "waiting",
           title: "Not everything is picked",
-          detail: `${bill.restaurant} · ${inr(Math.round(breakdown(bill).unclaimed))} still on you`,
+          detail: `${bill.restaurant} · ${inr(r2(breakdown(bill).unclaimed))} still on you`,
           open: false,
         });
       }

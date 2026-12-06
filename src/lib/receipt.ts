@@ -29,6 +29,8 @@ export type ReadBill = {
   place: string;
   /** True when the items add up exactly to the bill's own subtotal or total. */
   verified: boolean;
+  /** The date printed on the bill (midday that day), when one was readable and sensible. */
+  date: number | null;
 };
 
 export type Box = {
@@ -207,6 +209,7 @@ export function parseReceipt(rows: string[]): ReadBill {
     total: null,
     place: placeFrom(rows),
     verified: false,
+    date: dateFrom(rows),
   };
 
   // Item names that wrap onto two rows are one item: a row of words with no amount, followed
@@ -324,4 +327,31 @@ export function placeFrom(rows: string[]): string {
     return row.slice(0, 80);
   }
   return "";
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/**
+ * The bill's date, day first as on Indian bills: "29/11/2026", "29-11-26", "29.11.2026",
+ * "29 Nov 2026". Null if none is found or it's in the future or over a year old.
+ */
+export function dateFrom(rows: string[], now = Date.now()): number | null {
+  for (const row of rows) {
+    let d: number | undefined;
+    let m: number | undefined;
+    let y: number | undefined;
+    const num = /\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b/.exec(row);
+    const word = /\b(\d{1,2})[ -]?([a-z]{3})[a-z]*[ ,-]*(\d{4}|\d{2})\b/i.exec(row);
+    if (num) [d, m, y] = [Number(num[1]), Number(num[2]), Number(num[3])];
+    else if (word && MONTHS.includes(word[2]!.toLowerCase()))
+      [d, m, y] = [Number(word[1]), MONTHS.indexOf(word[2]!.toLowerCase()) + 1, Number(word[3])];
+    if (d === undefined || m === undefined || y === undefined) continue;
+    if (y < 100) y += 2000;
+    const t = new Date(y, m - 1, d, 12);
+    // Rejects 31/02 (rolls over) and slips like a licence number that look like a date.
+    if (t.getDate() !== d || t.getMonth() !== m - 1) continue;
+    if (t.getTime() > now || t.getTime() < now - 366 * 86_400_000) continue;
+    return t.getTime();
+  }
+  return null;
 }

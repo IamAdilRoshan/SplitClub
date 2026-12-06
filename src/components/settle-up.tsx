@@ -99,10 +99,10 @@ export function WhoPaid({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: strin
                 <input
                   aria-label={`${name(id)} paid, in rupees`}
                   className="field num w-28 text-right"
-                  inputMode="numeric"
+                  inputMode="decimal"
                   value={fill.auto === id ? String(fill.amounts[id]) : (typed[id] ?? "")}
                   onChange={(e) =>
-                    setTyped((t) => ({ ...t, [id]: e.target.value.replace(/\D/g, "") }))
+                    setTyped((t) => ({ ...t, [id]: e.target.value.replace(/[^0-9.]/g, "") }))
                   }
                 />
                 <span className="num w-11 text-right text-sm text-muted-foreground">

@@ -17,7 +17,7 @@ import {
   requestFrom,
 } from "@/lib/friends";
 import { findUsername, HANDLE_RE } from "@/lib/profile";
-import { inr } from "@/lib/split";
+import { inr, r2 } from "@/lib/split";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/friends")({
@@ -37,8 +37,8 @@ function Friends() {
 
   const friends = friendBalances(bills, user.uid, profile?.nicknames, profile?.friends, trips);
   const { owedToMe, iOwe } = totals(friends);
-  const outstanding = friends.filter((f) => Math.round(f.net) !== 0);
-  const settled = friends.filter((f) => Math.round(f.net) === 0);
+  const outstanding = friends.filter((f) => r2(f.net) !== 0);
+  const settled = friends.filter((f) => r2(f.net) === 0);
 
   return (
     <div>

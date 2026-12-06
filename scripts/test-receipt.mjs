@@ -1,7 +1,7 @@
 // Checks the bill-photo reader on real bills: npm run test:receipt
 // Rows are the lines as the phone's text reader returned them.
 import assert from "node:assert/strict";
-import { parseReceipt, rowsFromBoxes } from "../src/lib/receipt.ts";
+import { dateFrom, parseReceipt, rowsFromBoxes } from "../src/lib/receipt.ts";
 
 // Chicking, Edappal (2026-12-01). The first version read licence, SAC, ref and mobile
 // numbers as items, and "Chicken -Spicy 10" / "Pav Bun 6" notes as ₹10 and ₹6 items.
@@ -136,5 +136,24 @@ assert.deepEqual(
   ]),
   ["Biryani 340.00", "Lime Soda 80.00"],
 );
+
+// Bill date: day first, several layouts, never future / old / impossible.
+{
+  const now = new Date(2026, 11, 6).getTime();
+  const day = (rows) => {
+    const t = dateFrom(rows, now);
+    return t === null ? null : new Date(t).toDateString();
+  };
+  assert.equal(day(["Bill No 112  Date: 29/11/2026 21:41"]), "Sun Nov 29 2026");
+  assert.equal(day(["29-11-26"]), "Sun Nov 29 2026");
+  assert.equal(day(["Dt 29.11.2026"]), "Sun Nov 29 2026");
+  assert.equal(day(["29 Nov 2026 9:41 PM"]), "Sun Nov 29 2026");
+  assert.equal(day(["29-Nov-26"]), "Sun Nov 29 2026");
+  assert.equal(day(["Tel 044 2345 6789", "05/12/2026"]), "Sat Dec 05 2026");
+  assert.equal(day(["31/02/2026"]), null); // no such day
+  assert.equal(day(["10/12/2026"]), null); // in the future
+  assert.equal(day(["29/11/2024"]), null); // over a year old
+  assert.equal(day(["GST 12.50% total 1,250.00"]), null); // money is not a date
+}
 
 console.log("receipt reader OK");

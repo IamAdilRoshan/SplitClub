@@ -8,7 +8,7 @@ import { useData } from "@/context/DataContext";
 import { useKept } from "@/hooks/use-kept";
 import { FOLDERS, folderTitle, inFolder, type Folder } from "@/lib/folders";
 import { myBalanceOn, myShare, looseBills } from "@/lib/insights";
-import { inr } from "@/lib/split";
+import { inr, r2 } from "@/lib/split";
 import type { Bill } from "@/lib/types";
 
 export const Route = createFileRoute("/bills_/$folder")({
@@ -101,9 +101,9 @@ function FolderPage() {
 /** Open bills: the ones with money still moving first, then the rest. Newest first in each. */
 function OpenGroups({ bills, uid }: { bills: Bill[]; uid: string }) {
   const waiting = bills
-    .filter((b) => Math.round(myBalanceOn(b, uid)) !== 0)
+    .filter((b) => r2(myBalanceOn(b, uid)) !== 0)
     .sort((a, b) => b.createdAt - a.createdAt);
-  const done = bills.filter((b) => Math.round(myBalanceOn(b, uid)) === 0);
+  const done = bills.filter((b) => r2(myBalanceOn(b, uid)) === 0);
   return (
     <div className="space-y-6">
       {waiting.length > 0 && (

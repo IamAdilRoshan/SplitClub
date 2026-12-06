@@ -37,6 +37,8 @@ export type NewBill = {
   tip: number;
   equalFees: number;
   discount?: number;
+  /** When the meal was, if not just now. */
+  date?: number | undefined;
   /** File it under a trip I'm on. */
   trip?: string | undefined;
   /** Ids are made up here unless one is given (to refer to the item right after). */
@@ -50,7 +52,7 @@ function newBill(code: string, hostId: string, input: NewBill): Bill {
     upi: input.upi,
     hostId,
     hostName: input.hostName,
-    createdAt: Date.now(),
+    createdAt: input.date ?? Date.now(),
     status: "open",
     taxAmount: input.taxAmount,
     serviceCharge: input.serviceCharge,

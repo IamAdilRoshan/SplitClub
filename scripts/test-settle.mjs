@@ -123,4 +123,27 @@ pieces.members.H.claims = { "i-H": 4 };
 assert.equal(share(pieces, "H") + share(pieces, "A"), 400);
 assert.equal(share(pieces, "H"), 200);
 
+// Paise: shares keep two decimals and always add up to the total exactly.
+{
+  const b = bill({ H: 33.33, A: 33.33, B: 33.34 });
+  // Everyone took one of three equal pieces of a ₹100 item.
+  b.items = [{ id: "m", name: "mandi", price: 100, portions: 3 }];
+  for (const id of ["H", "A", "B"]) b.members[id].claims = { m: 1 };
+  const r = breakdown(b);
+  assert.equal(r.grandTotal, 100);
+  const totals = r.people.map((p) => p.total);
+  assert.deepEqual(totals.map((t) => Math.round(t * 100) % 1), [0, 0, 0]); // whole paise
+  assert.equal(Math.round(totals.reduce((a, t) => a + t, 0) * 100), 10000);
+  // The host (first) takes the odd paisa; the others pay 33.33.
+  assert.deepEqual(totals, [33.34, 33.33, 33.33]);
+  // A 2:1:1 mandi: pieces 2, 1, 1 of 4.
+  b.items[0].portions = 4;
+  b.members.H.claims = { m: 2 };
+  assert.deepEqual(breakdown(b).people.map((p) => p.total), [50, 25, 25]);
+  // Typing paise in "who paid": amounts add up exactly.
+  const f = fillAmounts(["H", "A"], { H: "33.33" }, 100);
+  assert.equal(f.amounts.A, 66.67);
+  assert.equal(f.left, 0);
+}
+
 console.log("settle ok");
