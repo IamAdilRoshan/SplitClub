@@ -24,7 +24,7 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
-    dedupe: ["react", "react-dom", "@tanstack/react-query", "@tanstack/query-core"],
+    dedupe: ["react", "react-dom"],
   },
   optimizeDeps: {
     include: [

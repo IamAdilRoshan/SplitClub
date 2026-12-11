@@ -189,7 +189,6 @@ export async function deleteExpense(uid: string, id: string): Promise<void> {
   await deleteDoc(doc(expensesCol(uid), id));
 }
 
-/** Resize a picked photo to a ~160px square JPEG data URL. */
 /**
  * Pick a photo in the Android app with the phone's own picker. It hands back a resized JPEG, so
  * photos the web view can't open itself (HEIC, huge camera files) still work. Returns a URL

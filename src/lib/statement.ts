@@ -37,7 +37,7 @@ export function parseDate(text: string, atStart = true): number | null {
   for (const [re, order] of DATE_PATTERNS) {
     const m = re.exec(t);
     if (!m || (atStart && m.index > 0)) continue;
-    const [year, mo, d] = order(m as unknown as string[]);
+    const [year, mo, d] = order(m);
     const y = year < 100 ? year + 2000 : year;
     const date = new Date(y, mo - 1, d, 12);
     if (mo >= 1 && date.getMonth() === mo - 1 && y >= 2000 && y < 2100) return date.getTime();

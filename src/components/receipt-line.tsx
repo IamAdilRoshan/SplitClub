@@ -1,0 +1,62 @@
+import { useState, type FormEvent } from "react";
+import { Pencil } from "lucide-react";
+import { Button } from "@/components/kit";
+import { inr } from "@/lib/split";
+import type { Item } from "@/lib/types";
+
+/** A line's name and price on the new receipt. Tap it to fix a misread. */
+export function ReceiptLine({
+  item,
+  editing,
+  onEdit,
+  onSave,
+}: {
+  item: Item;
+  editing: boolean;
+  onEdit: () => void;
+  onSave: (name: string, price: string) => void;
+}) {
+  if (editing) return <LineForm item={item} onSave={onSave} />;
+  return (
+    <button
+      type="button"
+      onClick={onEdit}
+      aria-label={`Fix ${item.name}, ${inr(item.price)}`}
+      className="flex min-h-12 w-full items-center gap-2 text-left"
+    >
+      <span className="truncate font-semibold">{item.name}</span>
+      <span aria-hidden className="min-w-4 flex-1 border-b-2 border-dotted border-[#101014]/30" />
+      <span className="num font-semibold">{inr(item.price)}</span>
+      <Pencil aria-hidden className="h-3.5 w-3.5 shrink-0 opacity-60" />
+    </button>
+  );
+}
+
+function LineForm({ item, onSave }: { item: Item; onSave: (name: string, price: string) => void }) {
+  const [name, setName] = useState(item.name);
+  const [price, setPrice] = useState(String(item.price));
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    onSave(name, price);
+  };
+  return (
+    <form onSubmit={save} className="grid grid-cols-[2fr_1fr_auto] gap-2">
+      <input
+        aria-label="Item name"
+        className="field"
+        maxLength={60}
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <input
+        aria-label="Price in rupees"
+        className="field num"
+        inputMode="decimal"
+        value={price}
+        onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ""))}
+      />
+      <Button type="submit">Done</Button>
+    </form>
+  );
+}

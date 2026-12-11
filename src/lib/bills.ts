@@ -4,7 +4,6 @@ import {
   deleteDoc,
   deleteField,
   doc,
-  getDoc,
   getDocFromCache,
   onSnapshot,
   query,
@@ -96,10 +95,6 @@ async function unusedHereCode(): Promise<string> {
   throw new Error("Couldn't create a bill code. Please try again.");
 }
 
-export async function billExists(code: string): Promise<boolean> {
-  return (await getDoc(billRef(code))).exists();
-}
-
 /** Live bill. `cb(null)` means it doesn't exist (or was deleted). */
 export function watchBill(
   code: string,
@@ -149,10 +144,6 @@ export async function joinBill(code: string, uid: string, name: string): Promise
     [`members.${uid}`]: { name, joinedAt: Date.now(), claims: {} },
     memberIds: arrayUnion(uid),
   });
-}
-
-export async function renameMember(code: string, uid: string, name: string): Promise<void> {
-  await updateDoc(billRef(code), { [`members.${uid}.name`]: name });
 }
 
 /**
@@ -232,11 +223,21 @@ type Joiner = {
   payer?: boolean;
 };
 
+/** `joinPeople`, taking the bill back out if they can't be added: half of it would charge me. */
+async function addPeople(code: string, people: Joiner[]): Promise<string[]> {
+  try {
+    return await joinPeople(code, people);
+  } catch (e) {
+    await deleteBill(code).catch(() => {});
+    throw e;
+  }
+}
+
 /**
  * Puts people on a bill I just made and closes it. The rules only take an account that has me in
  * its friend list, so anyone else goes on by name, like someone without a phone. Returns those.
  */
-async function addPeople(code: string, people: Joiner[]): Promise<string[]> {
+async function joinPeople(code: string, people: Joiner[]): Promise<string[]> {
   const ids = people.map((p) => p.uid ?? `offline_${newId()}`);
   const done = new Set<number>();
   const write = (which: number[], last: boolean) => {
@@ -486,7 +487,7 @@ export async function createLoan(
   return { code, byName };
 }
 
-// ---- Host-only actions (enforced by firestore.rules) ----
+// Host-only from here, enforced by firestore.rules.
 
 export async function setStatus(code: string, status: BillStatus): Promise<void> {
   await updateDoc(billRef(code), { status });

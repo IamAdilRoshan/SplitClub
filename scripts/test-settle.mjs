@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { breakdown, fillAmounts, isSound, matchUp } from "../src/lib/split.ts";
+import { breakdown, fillAmounts, isSound, matchUp, splitEvenly } from "../src/lib/split.ts";
 import { friendBalances, myBalanceOn } from "../src/lib/insights.ts";
 
 // A bill where each person had one item of their own price.
@@ -94,6 +94,11 @@ assert.equal(
   0,
 );
 assert.deepEqual(matchUp({}), []);
+
+// "Split equally" adds up to the paisa.
+assert.deepEqual(splitEvenly(100.5, 2), [50.25, 50.25]);
+assert.deepEqual(splitEvenly(100, 3), [33.34, 33.33, 33.33]);
+assert.equal(fillAmounts(["a", "b", "c"], { a: "33.34", b: "33.33", c: "33.33" }, 100).ok, true);
 
 // The amounts boxes: the last one fills itself, and only a full match is accepted.
 assert.deepEqual(fillAmounts(["a", "b"], { a: "1000" }, 1500), {

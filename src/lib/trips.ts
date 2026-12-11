@@ -55,18 +55,6 @@ export async function tripExists(code: string): Promise<boolean> {
   return (await getDoc(tripRef(code))).exists();
 }
 
-export function watchTrip(
-  code: string,
-  cb: (trip: Trip | null) => void,
-  onError: (e: Error) => void,
-): () => void {
-  return onSnapshot(
-    tripRef(code),
-    (snap) => cb(snap.exists() ? (snap.data() as Trip) : null),
-    onError,
-  );
-}
-
 export function watchMyTrips(
   uid: string,
   cb: (trips: Trip[]) => void,

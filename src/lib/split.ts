@@ -123,16 +123,6 @@ function allocate(
   return { parts, left };
 }
 
-/**
- * Who pays what.
- * - Claimed items split by portions claimed; whole-table items split equally.
- * - Unclaimed items and untaken pieces fall to the host (they paid the restaurant).
- * - GST follows each item: an item with its own rate (e.g. 18%) is taxed at that rate on the
- *   share each person had of it; the rest of the bill's GST spreads over the other items in
- *   proportion to what each person ate of them.
- * - Service charge and tip are shared in proportion to each person's food.
- * - Delivery, packaging and platform fees are split equally between everyone at the table.
- */
 /** Who paid the bill: `paidBy` if they're still at the table, else the host. */
 export const payerOf = (bill: Bill): string =>
   bill.paidBy && Object.prototype.hasOwnProperty.call(bill.members, bill.paidBy)
@@ -185,6 +175,13 @@ export function matchUp(net: Record<string, number>): Transfer[] {
   return out;
 }
 
+/** `total` split `n` ways to the paisa; the first few carry what doesn't divide. */
+export function splitEvenly(total: number, n: number): number[] {
+  const paise = Math.round(total * 100);
+  const each = Math.floor(paise / n);
+  return Array.from({ length: n }, (_, i) => (each + (i < paise - each * n ? 1 : 0)) / 100);
+}
+
 /** Fill the last untyped "who paid how much" box with whatever is left of the total. */
 export function fillAmounts(ids: string[], typed: Record<string, string>, total: number) {
   const amounts: Record<string, number> = {};
@@ -230,6 +227,16 @@ function settle(bill: Bill, people: PersonShare[], total: number, unclaimed: num
   return { paidIn, net, done, problem, transfers: problem ? [] : matchUp(net) };
 }
 
+/**
+ * Who pays what.
+ * - Claimed items split by portions claimed; whole-table items split equally.
+ * - Unclaimed items and untaken pieces fall to the host (they paid the restaurant).
+ * - GST follows each item: an item with its own rate (e.g. 18%) is taxed at that rate on the
+ *   share each person had of it; the rest of the bill's GST spreads over the other items in
+ *   proportion to what each person ate of them.
+ * - Service charge and tip are shared in proportion to each person's food.
+ * - Delivery, packaging and platform fees are split equally between everyone at the table.
+ */
 export function breakdown(bill: Bill): Breakdown {
   const payer = payerOf(bill);
   const ids = [payer, ...bill.memberIds.filter((id) => id !== payer)];
@@ -389,10 +396,6 @@ export function isSound(bill: Bill): boolean {
   } catch {
     return false;
   }
-}
-
-export function shareOf(bill: Bill, uid: string): PersonShare | undefined {
-  return breakdown(bill).people.find((p) => p.uid === uid);
 }
 
 /** Friendly relative month label, e.g. "Nov". */

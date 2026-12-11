@@ -11,9 +11,9 @@ import {
   undoReceived,
 } from "@/lib/bills";
 import { UpiPay } from "./upi-pay";
-import { fillAmounts, inr, isUpi, payerOf, upiOf, type Breakdown } from "@/lib/split";
+import { fillAmounts, inr, isUpi, payerOf, splitEvenly, upiOf, type Breakdown } from "@/lib/split";
 import type { Bill } from "@/lib/types";
-import { Button, buttonClass, SectionTitle, Sheet } from "./kit";
+import { Button, SectionTitle, Sheet } from "./kit";
 
 const run = (p: Promise<unknown>) => p.catch((e) => toast.error(authErrorMessage(e)));
 
@@ -44,9 +44,8 @@ export function WhoPaid({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: strin
     setTyped({}); // amounts typed for a different group of people mean nothing
   };
   const equally = () => {
-    const each = Math.floor(b.grandTotal / picked.length);
-    const extra = b.grandTotal - each * picked.length;
-    setTyped(Object.fromEntries(picked.map((id, i) => [id, String(each + (i < extra ? 1 : 0))])));
+    const shares = splitEvenly(b.grandTotal, picked.length);
+    setTyped(Object.fromEntries(picked.map((id, i) => [id, String(shares[i])])));
   };
   const save = async () => {
     setBusy(true);

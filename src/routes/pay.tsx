@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
-import { Check, HandCoins, ReceiptText, ScanLine, UserPlus, Users, Wallet } from "lucide-react";
+import { HandCoins, ReceiptText, UserPlus, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import doneArt from "@/assets/3d/done.webp";
 import walletArt from "@/assets/3d/wallet.webp";

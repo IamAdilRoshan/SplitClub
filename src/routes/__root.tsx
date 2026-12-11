@@ -1,8 +1,7 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
-  createRootRouteWithContext,
+  createRootRoute,
   useRouter,
   HeadContent,
   Scripts,
@@ -68,7 +67,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   );
 }
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -129,7 +128,6 @@ import { useUpdateNotice } from "@/hooks/use-update-notice";
 import { AppLock } from "@/components/app-lock";
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
   const { theme } = useTheme();
   useAndroidBack();
   useUpdateNotice();
@@ -143,19 +141,16 @@ function RootComponent() {
   }, [theme]);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <DataProvider>
-          <Outlet />
-        </DataProvider>
-        <Toaster
-          position="top-center"
-          theme={theme}
-          mobileOffset={{ top: "calc(env(safe-area-inset-top, 0px) + 16px)" }}
-        />
-        <AppLock />
-      </AuthProvider>
-    </QueryClientProvider>
+    <AuthProvider>
+      <DataProvider>
+        <Outlet />
+      </DataProvider>
+      <Toaster
+        position="top-center"
+        theme={theme}
+        mobileOffset={{ top: "calc(env(safe-area-inset-top, 0px) + 16px)" }}
+      />
+      <AppLock />
+    </AuthProvider>
   );
 }

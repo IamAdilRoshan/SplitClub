@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Send, UserPlus, Users } from "lucide-react";
+import { Send, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { MemberShell } from "@/components/app-shell";
 import { Avatar, Button, EmptyState, PageHeader, SectionTitle, Sheet } from "@/components/kit";

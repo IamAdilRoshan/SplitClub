@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRight, Hash, Keyboard, ScanLine } from "lucide-react";
 import bagArt from "@/assets/3d/bag.webp";
-import doneArt from "@/assets/3d/done.webp";
 import walletArt from "@/assets/3d/wallet.webp";
 import coinArt from "@/assets/3d/coin.webp";
 import receiptArt from "@/assets/3d/receipt.webp";

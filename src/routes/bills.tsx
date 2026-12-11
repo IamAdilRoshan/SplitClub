@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ReceiptText } from "lucide-react";
 import { MemberShell } from "@/components/app-shell";
 import { BillList } from "@/components/bill-row";
 import { Avatar, buttonClass, EmptyState, PageHeader, SectionTitle } from "@/components/kit";

@@ -128,9 +128,7 @@ function QuickSplit() {
       saveDraft(draftKey, null);
       if (from) saveDraft(payKey(user.uid), null); // the payment is accounted for
       toast.success(
-        payer
-          ? `You owe ${payer.name} ${inr(Math.round(each))}`
-          : `Split ${inr(total)} with ${picked.length}`,
+        payer ? `You owe ${payer.name} ${inr(each)}` : `Split ${inr(total)} with ${picked.length}`,
       );
       if (byName.length) toast(addedByName(byName));
       void navigate({ to: "/bill/$code", params: { code } });
@@ -298,7 +296,7 @@ function QuickSplit() {
               ? "Pick who to split with"
               : `Each, between ${people}`
         }
-        value={total > 0 ? inr(Math.round(each)) : "₹0"}
+        value={total > 0 ? inr(each) : "₹0"}
         tone={payer ? "pop-orange" : "pop-lime"}
       >
         <Button onClick={save} loading={saving} disabled={!(total > 0) || picked.length === 0}>

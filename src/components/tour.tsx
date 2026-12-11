@@ -60,7 +60,7 @@ export function Tour() {
     try {
       localStorage.setItem(KEY, "1");
     } catch {
-      // ignore
+      // Storage blocked: it shows again next time.
     }
     setOpen(false);
     window.scrollTo(0, 0);

@@ -12,12 +12,13 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { createPortal } from "react-dom";
 import cameraArt from "@/assets/3d/camera.webp";
 import receiptArt from "@/assets/3d/receipt.webp";
 import { ActionBar } from "@/components/action-bar";
 import { MemberShell } from "@/components/app-shell";
-import { Button, PageHeader } from "@/components/kit";
+import { Button, PageHeader, Sheet } from "@/components/kit";
+import { ReceiptLine } from "@/components/receipt-line";
+import { ScanReplay } from "@/components/scan-replay";
 import { tear, Ticket } from "@/components/ticket";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { createBill } from "@/lib/bills";
@@ -132,6 +133,16 @@ type BillDraft = {
   price: string;
 };
 
+type Scanned = NonNullable<Awaited<ReturnType<typeof scanBill>>>;
+
+/** A typed receipt line, cleaned up; or what's wrong with it. */
+function parseLine(name: string, price: string): { name: string; price: number } | string {
+  const value = r2(parseFloat(price));
+  if (!name.trim()) return "Enter the item name.";
+  if (!(value > 0)) return "Enter the price.";
+  return { name: name.trim().slice(0, 60), price: value };
+}
+
 function CreateBill() {
   const navigate = useNavigate();
   const { user, profile, updateProfile } = useAuth();
@@ -149,42 +160,50 @@ function CreateBill() {
   // In the app, New bill starts by asking: scan the shop's QR and pay, or type the bill out.
   const typing = search.mode === "type" || !canScan() || Boolean(search.place || saved);
   const showForm = () => void navigate({ to: "/create", search: { mode: "type", trip } });
-  const [scanning, setScanning] = useState(false);
-  // The photo being read, shown under the sweeping line.
+  // The scan under way: the camera is open, then its photo is read, then the result replays.
+  const [scan, setScan] = useState<{ photo?: string; result?: Scanned } | null>(null);
+  const scanning = scan !== null;
+  // The scanned bill's photo, kept on the receipt to compare with.
+  // shortcut: not saved in the draft, so it's gone if the app restarts; store it if people miss it.
   const [photo, setPhoto] = useState<string | null>(null);
+  const [viewPhoto, setViewPhoto] = useState(false);
+  // The line being fixed.
+  const [editingId, setEditingId] = useState<string | null>(null);
   // What the bill photo said, to compare with what's typed in.
   const [read, setRead] = useState<ReadBill | null>(null);
 
   const scanPhoto = async () => {
-    setScanning(true);
+    setScan({});
     try {
-      const r = await scanBill(setPhoto);
-      if (!r) return;
-      if (r.items.length === 0) {
+      const result = await scanBill((src) => setScan({ photo: src }));
+      if (result?.bill.items.length) return setScan((s) => ({ ...s, result }));
+      if (result) {
         toast.error(
           "Couldn't find any items on that photo. Try again in better light, or type it out.",
         );
-        return;
       }
-      // A new photo of a different bill replaces the old place along with the old items.
-      setRestaurant((v) => (items.length ? r.place || v : v || r.place));
-      setItems(
-        // Quantities are ignored: every line is shared by whoever taps it.
-        r.items.map((i) => ({ id: newId(), name: i.name, price: i.price, portions: 1 })),
-      );
-      setGst(r.tax > 0 ? String(r.tax) : "");
-      setService(r.service > 0 ? String(r.service) : "");
-      setFees(r.fees > 0 ? String(r.fees) : "");
-      setDiscount(r.discount > 0 ? String(r.discount) : "");
-      if (r.date) setDate(dayOf(r.date));
-      setRead(r);
-      showForm();
     } catch (e) {
       toast.error(authErrorMessage(e));
-    } finally {
-      setScanning(false);
-      setPhoto(null);
     }
+    setScan(null);
+  };
+  /** Fill the form from the photo, once the replay is over. */
+  const applyScan = (r: ReadBill) => {
+    // A new photo of a different bill replaces the old place along with the old items.
+    setRestaurant((v) => (items.length ? r.place || v : v || r.place));
+    setItems(
+      // Quantities are ignored: every line is shared by whoever taps it.
+      r.items.map((i) => ({ id: newId(), name: i.name, price: i.price, portions: 1 })),
+    );
+    setGst(r.tax > 0 ? String(r.tax) : "");
+    setService(r.service > 0 ? String(r.service) : "");
+    setFees(r.fees > 0 ? String(r.fees) : "");
+    setDiscount(r.discount > 0 ? String(r.discount) : "");
+    if (r.date) setDate(dayOf(r.date));
+    setRead(r);
+    setPhoto(scan?.photo ?? null);
+    setScan(null);
+    showForm();
   };
   const autoScanned = useRef(false);
   useEffect(() => {
@@ -252,6 +271,7 @@ function CreateBill() {
     setPerItemGst(false);
     setDate(dayOf(Date.now()));
     setRead(null);
+    setPhoto(null);
   };
   /** Flip an added line between Shared and Everyone. A line by pieces goes back to Shared. */
   const flip = (id: string) =>
@@ -282,12 +302,9 @@ function CreateBill() {
     0,
   );
   const restFood = items.reduce((s, i) => s + (ownRate(i) ? 0 : i.price), 0);
+  // Rupees and percentages in one box add up: "40+2.5%".
   const restTax =
-    restFood === 0
-      ? 0
-      : gstPct !== null
-        ? (restFood * gstPct) / 100
-        : Math.max(0, gstParts.amt - explicitTax);
+    restFood === 0 ? 0 : Math.max(0, gstParts.amt - explicitTax) + (restFood * gstParts.pct) / 100;
   const gstAmt = Math.round((explicitTax + restTax) * 100) / 100;
   // From a GST amount, work back to the rate it implies on the items without their own rate:
   // ₹83.50 on ₹1,670 of food = 5%. Each of those items is then taxed at that rate.
@@ -308,7 +325,6 @@ function CreateBill() {
   // Rupees, or a percentage of the food.
   const offAmt = Math.min(amountOrPercent(discount, food), gross);
   const exact = gross - offAmt;
-  // The bill room rounds to whole rupees (like the restaurant's round-off), so show the same.
   const total = r2(exact);
   const setItemRate = (id: string, raw: string) => {
     const v = parseFloat(raw);
@@ -321,28 +337,25 @@ function CreateBill() {
     );
   };
 
+  // Derived, so a deleted or replaced line can't stay "being fixed".
+  const editing = items.some((i) => i.id === editingId);
+  const saveLine = (id: string, name: string, price: string) => {
+    const line = parseLine(name, price);
+    if (typeof line === "string") return void toast.error(line);
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...line } : i)));
+    setEditingId(null);
+  };
+
   const addItem = (e: React.FormEvent) => {
     e.preventDefault();
-    const value = parseFloat(price);
-    if (!name.trim()) {
-      toast.error("Enter the item name.");
-      return;
-    }
-    if (!(value > 0)) {
-      toast.error("Enter the price.");
-      return;
-    }
+    const line = parseLine(name, price);
+    if (typeof line === "string") return void toast.error(line);
     const count = mode === "pieces" ? parseInt(pieces, 10) : 1;
     if (mode === "pieces" && !(count >= 2 && count <= MAX_PIECES)) {
       toast.error(`How many pieces? Enter 2 to ${MAX_PIECES}.`);
       return;
     }
-    const item: Item = {
-      id: newId(),
-      name: name.trim().slice(0, 60),
-      price: Math.round(value * 100) / 100,
-      portions: count,
-    };
+    const item: Item = { id: newId(), ...line, portions: count };
     if (mode === "table") item.wholeTable = true;
     setItems((prev) => [...prev, item]);
     setName("");
@@ -357,6 +370,10 @@ function CreateBill() {
 
   const launch = async () => {
     if (!user) return;
+    if (editing) {
+      toast.error("Press Done on the line you're fixing first.");
+      return;
+    }
     if (!restaurant.trim()) {
       toast.error("Where did you eat?");
       return;
@@ -408,11 +425,20 @@ function CreateBill() {
     }
   };
 
+  // Both screens show it: with a half-typed bill saved, the camera opens over the form.
+  const replay = scan?.photo && (
+    <ScanReplay
+      photo={scan.photo}
+      boxes={scan.result?.boxes ?? null}
+      onDone={() => scan.result && applyScan(scan.result.bill)}
+    />
+  );
+
   if (!typing)
     return (
       <div>
         <PageHeader title="New bill" back="/" />
-        {photo && <Scanning photo={photo} />}
+        {replay}
         <Ticket
           art={
             <img
@@ -465,6 +491,7 @@ function CreateBill() {
 
   return (
     <div className="pb-20">
+      {replay}
       <PageHeader
         title="New bill"
         back="/"
@@ -476,17 +503,7 @@ function CreateBill() {
           )
         }
       />
-      {read && (
-        <Stamp good={read.verified}>
-          Read {read.items.length} {read.items.length === 1 ? "item" : "items"} from your photo.{" "}
-          {read.verified
-            ? "They add up to the bill's own subtotal, so they should be right."
-            : "They don't add up to the bill's subtotal: check each line against the bill."}
-          {read.total &&
-            Math.abs(total - read.total) >= 1 &&
-            ` The bill's total is ${inr(read.total)}, this comes to ${inr(total)}.`}
-        </Stamp>
-      )}
+      {read && <ReadStamp read={read} total={total} />}
       {paid > 0 && (
         <Stamp good={Math.abs(total - paid) < 1}>
           You paid {inr(paid, { decimals: paid % 1 !== 0 })}.{" "}
@@ -625,19 +642,32 @@ function CreateBill() {
         }
       >
         <div className="px-4 pb-6 pt-4">
+          {photo && (
+            <button
+              type="button"
+              onClick={() => setViewPhoto(true)}
+              aria-label="See the bill photo"
+              className="press mx-auto mb-3 block pop"
+            >
+              <img src={photo} alt="" className="h-24 rounded-[12px] border-2 border-[#101014]" />
+              <span className="mt-1 block text-xs font-semibold">Tap to compare</span>
+            </button>
+          )}
           <p className="mx-auto w-fit rounded-full bg-[#101014] px-5 py-1 text-xs font-semibold text-white">
             Receipt
           </p>
           <input
             id="restaurant"
             aria-label="Place"
-            className="big-amount mt-2 min-h-12 !text-2xl !leading-10"
+            className={cn("big-amount mt-2 min-h-12 !text-2xl !leading-10", read && "printed")}
             placeholder="Place name"
             maxLength={80}
             value={restaurant}
             onChange={(e) => setRestaurant(e.target.value)}
           />
-          <label className="mt-1 flex items-center justify-center gap-2 text-sm">
+          <label
+            className={cn("mt-1 flex items-center justify-center gap-2 text-sm", read && "printed")}
+          >
             <span>Ate on</span>
             <input
               type="date"
@@ -652,20 +682,25 @@ function CreateBill() {
             <p className="py-6 text-center text-sm">Items you add print here.</p>
           ) : (
             <ul className="mt-3">
-              {items.map((item) => (
-                <li key={item.id} className="printed border-b border-[#101014]/15">
+              {items.map((item, index) => (
+                <li
+                  key={item.id}
+                  className="printed border-b border-[#101014]/15"
+                  // Lines read from a photo print one after another.
+                  style={
+                    read && index < read.items.length
+                      ? { animationDelay: `${Math.min(index + 1, 15) * 90}ms` }
+                      : undefined
+                  }
+                >
                   <div className="flex items-center gap-2">
                     <div className="min-w-0 flex-1 py-2">
-                      <p className="flex items-baseline gap-2">
-                        <span className="truncate font-semibold">{item.name}</span>
-                        <span
-                          aria-hidden
-                          className="min-w-4 flex-1 border-b-2 border-dotted border-[#101014]/30"
-                        />
-                        <span className="num font-semibold">
-                          {inr(item.price, { decimals: item.price % 1 !== 0 })}
-                        </span>
-                      </p>
+                      <ReceiptLine
+                        item={item}
+                        editing={editingId === item.id}
+                        onEdit={() => setEditingId(item.id)}
+                        onSave={(name, price) => saveLine(item.id, name, price)}
+                      />
                       <button
                         type="button"
                         onClick={() => flip(item.id)}
@@ -762,6 +797,10 @@ function CreateBill() {
         </div>
       </Ticket>
 
+      <Sheet open={viewPhoto && !!photo} onClose={() => setViewPhoto(false)} title="Bill photo">
+        {photo && <img src={photo} alt="Your bill" className="w-full rounded-[16px]" />}
+      </Sheet>
+
       {/* No tab bar on this screen, so the total bar sits at the bottom. */}
       <ActionBar label="Bill total" value={inr(total)}>
         <Button onClick={launch} loading={saving} disabled={items.length === 0}>
@@ -773,6 +812,26 @@ function CreateBill() {
 }
 
 /** A note rubber-stamped above the receipt: blue when the numbers agree, pink when not. */
+function ReadStamp({ read, total }: { read: ReadBill; total: number }) {
+  const off = Boolean(read.total) && Math.abs(total - read.total!) >= 1;
+  let verdict: string;
+  if (off) {
+    verdict = `The bill's total is ${inr(read.total!)}, this comes to ${inr(total)}. Check the lines and taxes.`;
+  } else if (read.total) {
+    verdict = `This adds up to the bill's total, ${inr(read.total)}.`;
+  } else if (read.verified) {
+    verdict = "They added up to the bill's own subtotal.";
+  } else {
+    verdict = "Check each line against the bill, and tap one to fix it.";
+  }
+  return (
+    <Stamp good={read.total ? !off : read.verified}>
+      Read {read.items.length} {read.items.length === 1 ? "item" : "items"} from your photo.{" "}
+      {verdict}
+    </Stamp>
+  );
+}
+
 function Stamp({ good, children }: { good: boolean; children: ReactNode }) {
   const Icon = good ? Check : TriangleAlert;
   return (
@@ -780,32 +839,6 @@ function Stamp({ good, children }: { good: boolean; children: ReactNode }) {
       <Icon className="mt-0.5 h-5 w-5 shrink-0" />
       <span>{children}</span>
     </p>
-  );
-}
-
-/** The photo just taken, with a line sweeping down it while the text is read. */
-function Scanning({ photo }: { photo: string }) {
-  // On the body, so the page's rise animation can't trap the full-screen layer.
-  return createPortal(
-    <div
-      role="status"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-background p-8 animate-in fade-in duration-200"
-    >
-      <div className="relative">
-        <img src={photo} alt="" className="max-h-[65vh] rounded-[16px] object-contain" />
-        <span className="scan-line absolute inset-x-0 h-0.5 bg-primary shadow-[0_0_24px_6px_var(--primary)] motion-reduce:hidden" />
-        {[
-          "-left-2 -top-2 border-l-2 border-t-2",
-          "-right-2 -top-2 border-r-2 border-t-2",
-          "-bottom-2 -left-2 border-b-2 border-l-2",
-          "-bottom-2 -right-2 border-b-2 border-r-2",
-        ].map((corner) => (
-          <span key={corner} className={cn("absolute h-7 w-7 !border-primary", corner)} />
-        ))}
-      </div>
-      <p className="font-medium">Reading the bill…</p>
-    </div>,
-    document.body,
   );
 }
 

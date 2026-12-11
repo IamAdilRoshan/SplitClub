@@ -2,7 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import { BarcodeFormat, BarcodeScanner } from "@capacitor-mlkit/barcode-scanning";
 import { Camera } from "@capacitor/camera";
 import { TextRecognition } from "@capacitor-mlkit/text-recognition";
-import { parseReceipt, rowsFromBoxes, type ReadBill } from "./receipt";
+import { parseReceipt, rowsFromBoxes, type Box, type ReadBill } from "./receipt";
 
 /** QR scanning uses Google's on-phone scanner, so it's only in the Android app. */
 export const canScan = () => Capacitor.isNativePlatform();
@@ -24,8 +24,13 @@ export async function scanQr(): Promise<string | null> {
   }
 }
 
-/** Take a photo of a printed bill and read its lines. Null if the user backs out. */
-export async function scanBill(onPhoto?: (src: string) => void): Promise<ReadBill | null> {
+/**
+ * Take a photo of a printed bill and read its lines, with where each one sits on the photo.
+ * Null if the user backs out.
+ */
+export async function scanBill(
+  onPhoto?: (src: string) => void,
+): Promise<{ bill: ReadBill; boxes: Box[] } | null> {
   let uri: string | undefined;
   try {
     ({ uri } = await Camera.takePhoto({ quality: 90, correctOrientation: true }));
@@ -48,5 +53,5 @@ export async function scanBill(onPhoto?: (src: string) => void): Promise<ReadBil
       return [{ text: l.text, top: r.top, bottom: r.bottom, left: r.left, right: r.right, angle }];
     }),
   );
-  return parseReceipt(rowsFromBoxes(boxes));
+  return { bill: parseReceipt(rowsFromBoxes(boxes)), boxes };
 }

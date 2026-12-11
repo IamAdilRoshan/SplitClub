@@ -54,7 +54,7 @@ function markSeen() {
   try {
     localStorage.setItem(KEY, "1");
   } catch {
-    // ignore
+    // Storage blocked: it shows again next time.
   }
 }
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Check,
   CloudUpload,
@@ -45,7 +45,7 @@ import {
 } from "@/lib/insights";
 import { dropQueued, expenseDraftKey, patchQueued } from "@/lib/outbox";
 import { queued } from "@/lib/queued";
-import { breakdown, claimOf, inr, isUpi, payerOf } from "@/lib/split";
+import { breakdown, claimOf, inr, isUpi, payerOf, r2 } from "@/lib/split";
 import {
   addTripFriend,
   confirmTripReceived,
@@ -530,6 +530,9 @@ function ExpenseRow({
 
 type ExpenseDraft = { note: string; amount: string; skip: string[] };
 
+/** What an amount box keeps: up to seven digits of rupees, and paise. */
+const typedRupees = (s: string) => s.replace(/[^0-9.]/g, "").match(/^\d{0,7}(\.\d{0,2})?/)![0];
+
 /** What it was, how much, who shares it. Whoever adds it paid it. Also edits one I added. */
 function AddExpense({
   view,
@@ -564,7 +567,7 @@ function AddExpense({
   const sharing = ids.filter((id) => !skip.includes(id));
   const rupees = Number(amount);
   const off = Number(discount);
-  const splits = rupees - off;
+  const splits = r2(rupees - off);
   const ok = note.trim() && rupees > 0 && splits > 0 && sharing.length > 0;
   const onlyMe = sharing.length === 1 && sharing[0] === uid;
 
@@ -649,11 +652,10 @@ function AddExpense({
       <input
         id="exp-amount"
         className="field num text-2xl font-bold"
-        inputMode="numeric"
+        inputMode="decimal"
         placeholder="0"
         value={amount}
-        // Whole rupees; seven digits is plenty for a trip.
-        onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, "").slice(0, 7))}
+        onChange={(e) => setAmount(typedRupees(e.target.value))}
       />
       {editing && (
         <>
@@ -663,10 +665,10 @@ function AddExpense({
           <input
             id="exp-off"
             className="field num"
-            inputMode="numeric"
+            inputMode="decimal"
             placeholder="0"
             value={discount}
-            onChange={(e) => setDiscount(e.target.value.replace(/[^0-9]/g, "").slice(0, 7))}
+            onChange={(e) => setDiscount(typedRupees(e.target.value))}
           />
           {off > 0 && (
             <p className="num text-sm text-muted-foreground">
