@@ -175,7 +175,9 @@ function Import() {
                   imported.map((e) => e.id),
                 )
                   .then(() => toast.success("Imported payments removed"))
-                  .catch(() => toast.error("Couldn't remove them."))
+                  .catch(() =>
+                    toast.error("Couldn't remove them. Check your connection and try again."),
+                  )
                   .finally(() => setBusy(false));
               }}
             >
@@ -234,8 +236,8 @@ function Import() {
                       {on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{r.note}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
+                      <span className="line-clamp-3 break-words text-sm font-medium">{r.note}</span>
+                      <span className="block text-xs text-muted-foreground">
                         {day(r.date)} · {CATEGORIES[categorize(r.note)].label}
                         {!r.sure && " · check: in or out?"}
                       </span>

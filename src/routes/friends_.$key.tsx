@@ -82,11 +82,11 @@ function FriendPage() {
 
       <div className="grid grid-cols-2 gap-2.5">
         <div className="pop pop-blue p-4">
-          <p className="num text-[26px] font-bold leading-tight">{together.size}</p>
+          <p className="num text-title font-bold leading-tight">{together.size}</p>
           <p className="text-xs">{together.size === 1 ? "bill" : "bills"} together</p>
         </div>
         <div className="pop pop-lav p-4">
-          <p className="num text-[26px] font-bold leading-tight">{inr(splitTotal)}</p>
+          <p className="num text-title font-bold leading-tight">{inr(splitTotal)}</p>
           <p className="text-xs">split between everyone</p>
         </div>
       </div>
@@ -109,12 +109,20 @@ function FriendPage() {
           variant="ghost"
           block
           onClick={() => {
+            const was = profile.friends![friend.key]!;
+            const failed = (e: unknown) => toast.error(authErrorMessage(e));
             void setFriend(user.uid, friend.key, null)
               .then(() => {
-                toast.success(`Removed ${friend.name}`);
+                toast.success(`Removed ${friend.name}`, {
+                  duration: 6000,
+                  action: {
+                    label: "Undo",
+                    onClick: () => void setFriend(user.uid, friend.key, was).catch(failed),
+                  },
+                });
                 void navigate({ to: "/friends" });
               })
-              .catch((e: unknown) => toast.error(authErrorMessage(e)));
+              .catch(failed);
           }}
         >
           Remove from friends

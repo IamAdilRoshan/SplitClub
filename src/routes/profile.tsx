@@ -199,7 +199,7 @@ function LockSetting() {
       saveLock(want);
       setOn(want);
     } catch {
-      toast.error("App lock not changed.");
+      toast.error("App lock not changed. Try again.");
     } finally {
       busy.current = false;
     }
@@ -525,7 +525,7 @@ function Details({ onDone }: { onDone: () => void }) {
     e.preventDefault();
     if (!name.trim()) return void toast.error("Add your name.");
     if (upi.trim() && !isUpi(upi))
-      return void toast.error("That UPI ID doesn't look right (name@bank).");
+      return void toast.error("Enter a valid UPI ID, like name@okhdfcbank.");
     if (!(Number(budget) > 0)) return void toast.error("Set a monthly budget above zero.");
     setSaving(true);
     try {

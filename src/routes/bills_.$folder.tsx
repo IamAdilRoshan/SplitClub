@@ -138,7 +138,7 @@ function MonthGroups({ bills, uid }: { bills: Bill[]; uid: string }) {
         <section key={month}>
           <SectionTitle
             action={
-              <span className="num text-[13px] text-muted-foreground">
+              <span className="num text-compact text-muted-foreground">
                 {inr(list.reduce((t, b) => t + myShare(b, uid), 0))} your share
               </span>
             }

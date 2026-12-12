@@ -296,7 +296,7 @@ async function unzip(bytes: Uint8Array, want: (name: string) => boolean) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = bytes.length - 22;
   while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
-  if (end < 0) throw new Error("That Excel file is damaged.");
+  if (end < 0) throw new Error("That Excel file is damaged. Download it again, or try the CSV.");
   let at = view.getUint32(end + 16, true);
   const files = new Map<string, string>();
   for (let n = view.getUint16(end + 10, true); n > 0; n--) {

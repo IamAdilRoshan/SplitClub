@@ -691,7 +691,7 @@ function CreateBill() {
             </div>
             <div className="flex items-end justify-between gap-3 pt-2">
               <span className="text-sm font-semibold">Total</span>
-              <span className="num text-[40px] font-bold leading-none">{inr(total)}</span>
+              <span className="num text-amount font-bold leading-none">{inr(total)}</span>
             </div>
           </div>
         }

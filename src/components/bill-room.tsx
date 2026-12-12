@@ -74,7 +74,7 @@ export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
       <header className="pt-2">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="line-clamp-2 break-words text-[26px] font-bold leading-tight">
+            <h1 className="line-clamp-2 break-words text-title font-bold leading-tight">
               {bill.restaurant}
             </h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -196,7 +196,7 @@ function BillTotal({ bill, total }: { bill: Bill; total: number }) {
     >
       <div className="relative p-4 pb-5">
         <p className="text-xs">Bill total</p>
-        <p className="num text-[34px] font-bold leading-tight">{inr(total)}</p>
+        <p className="num text-display font-bold leading-tight">{inr(total)}</p>
       </div>
     </Ticket>
   );
@@ -356,7 +356,7 @@ function HostPanel({ bill, b, inTrip }: { bill: Bill; b: Breakdown; inTrip: bool
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs">Bill total</p>
-              <p className="num text-[34px] font-bold leading-tight">{inr(b.grandTotal)}</p>
+              <p className="num text-display font-bold leading-tight">{inr(b.grandTotal)}</p>
             </div>
             <Button size="sm" className="h-12" onClick={share}>
               <Share2 className="h-4 w-4" /> Share
@@ -599,7 +599,7 @@ function Totals({ bill, b, isHost }: { bill: Bill; b: Breakdown; isHost: boolean
           </span>
         </div>
       ))}
-      <div className="mt-2 flex justify-between border-t border-border pt-3 text-[15px] font-semibold">
+      <div className="mt-2 flex justify-between border-t border-border pt-3 text-body font-semibold">
         <span>Total</span>
         <span className="num">{inr(b.grandTotal)}</span>
       </div>

@@ -23,7 +23,8 @@ export const DEFAULT_BUDGET = 6000;
 
 const profileRef = (uid: string) => doc(firebase().db, "users", uid);
 
-const refused = () => void toast.error("A change saved while offline was refused.");
+const refused = () =>
+  void toast.error("A change you made offline didn't save. Check it and make it again.");
 
 export function watchProfile(uid: string, cb: (p: Profile | null) => void): () => void {
   return onSnapshot(
@@ -183,6 +184,16 @@ export async function removeExpenses(uid: string, ids: string[]): Promise<void> 
     for (const id of ids.slice(i, i + 400)) batch.delete(doc(expensesCol(uid), id));
     await batch.commit();
   }
+}
+
+/** Delete an expense and hand back the way to put it back, exactly as it was. */
+export async function removeExpense(uid: string, id: string): Promise<() => Promise<void>> {
+  const ref = doc(expensesCol(uid), id);
+  const data = (await getDoc(ref)).data();
+  await deleteDoc(ref);
+  return async () => {
+    if (data) await setDoc(ref, data);
+  };
 }
 
 export async function deleteExpense(uid: string, id: string): Promise<void> {

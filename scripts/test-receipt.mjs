@@ -235,3 +235,36 @@ assert.equal(coffee.total, 2069);
 assert.equal(coffee.verified, true);
 
 console.log("receipt reader: real bills OK");
+
+// The same two bills exactly as the phone's text reader returned them (2026-12-12): lost
+// dots, a total read as 530, "Total Amount" as "Telal Ataunt", "1" stuck to a name.
+const realMuf = parseReceipt(["MUFE DA", "FAMILY RESTAURAT", "Dae: 0312/26 13:02:16", "ITEM NAiME QTY UPRICE T", "J HYDERSADI CHICKEN", "2.00 110.00 220.00", "2. HYLERBADI KUTTTAN", "3 00 120.00 360.00", "Net ty :5 Telal Ataunt :580", "GST @375 :27.62", "Grand Total : 530.00"]);
+assert.deepEqual(
+  realMuf.items.map((i) => [i.name, i.price]),
+  [
+    ["HYDERSADI CHICKEN", 220],
+    ["HYLERBADI KUTTTAN", 360],
+  ],
+);
+// 27.62 is exactly the GST inside 580, and 580 is printed too: the 530 is the misreading.
+assert.equal(realMuf.total, 580);
+assert.equal(realMuf.tax, 0);
+assert.equal(realMuf.verified, true);
+
+const realCoffee = parseReceipt(["Coffee Cream", "Item Qty. Price Amount", "Signatue 1 320.00 320.00", "Loaded Fries", "Cream Of 1 320.(0 320.00", "Seafood Soup", "Beef Steak With1 420.00 420.00", "Mashe", "Potatoes", "Sizzling Browni 1 320.00 320.00", "Affogal,1 160.00 160.00", "Walnut 3rownie 1 220.00 220.00", "Shake", "Belgium 1 210.G0 210.00", "Chocolate", "Shake", "Sub 1970.00", "Total Qty: 7", "Tutal", "SGST 2.5% 49.25", "CGST 2.5% 49.25", "Round of +0.50", "Grand Total 2069.00"]);
+assert.deepEqual(
+  realCoffee.items.map((i) => i.name),
+  [
+    "Signatue Loaded Fries",
+    "Cream Of Seafood Soup",
+    "Beef Steak With Mashe Potatoes",
+    "Sizzling Browni",
+    "Affogal",
+    "Walnut 3rownie Shake",
+    "Belgium Chocolate Shake",
+  ],
+);
+assert.equal(realCoffee.total, 2069);
+assert.equal(realCoffee.verified, true);
+
+console.log("receipt reader: phone readings OK");

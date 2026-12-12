@@ -198,8 +198,8 @@ function JoinPrompt({ bill }: { bill: Bill }) {
           className="float pointer-events-none absolute -right-3 -top-9 h-28 w-28 rotate-12"
         />
         <p className="max-w-[70%] text-sm">{bill.hostName} invited you</p>
-        <h1 className="mt-1 max-w-[75%] text-[26px] font-bold leading-tight">{bill.restaurant}</h1>
-        <p className="num mt-3 text-[40px] font-bold leading-none">{inr(total)}</p>
+        <h1 className="mt-1 max-w-[75%] text-title font-bold leading-tight">{bill.restaurant}</h1>
+        <p className="num mt-3 text-amount font-bold leading-none">{inr(total)}</p>
         <p className="mt-1 text-sm">
           {bill.items.length} {bill.items.length === 1 ? "item" : "items"} · {bill.memberIds.length}{" "}
           {bill.memberIds.length === 1 ? "person" : "people"}

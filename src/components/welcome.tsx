@@ -211,12 +211,12 @@ export function Welcome({ onDone }: { onDone: () => void }) {
                 </picture>
               </div>
               <h1
-                className="mt-5 text-[30px] font-bold leading-tight [text-wrap:balance]"
+                className="mt-5 text-display font-bold leading-tight [text-wrap:balance]"
                 style={fade(on, side, 520)}
               >
                 {s.title}
               </h1>
-              <p className="mt-2 max-w-xs text-[15px]" style={fade(on, side, 620)}>
+              <p className="mt-2 max-w-xs text-body" style={fade(on, side, 620)}>
                 {s.body}
               </p>
             </section>

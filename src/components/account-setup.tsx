@@ -66,7 +66,7 @@ export function AccountSetup() {
     if (!user) return;
     if (!name.trim()) return void toast.error("Add your name.");
     if (upi.trim() && !isUpi(upi))
-      return void toast.error("That UPI ID doesn't look right (name@bank).");
+      return void toast.error("Enter a valid UPI ID, like name@okhdfcbank.");
     const cap = Number(budget);
     if (!(cap > 0)) return void toast.error("Set a monthly budget above zero.");
     setSaving(true);
@@ -106,7 +106,7 @@ export function AccountSetup() {
           draggable={false}
         />
       </div>
-      <h1 className="mt-6 text-center text-[26px] font-semibold leading-tight">
+      <h1 className="mt-6 text-center text-title font-semibold leading-tight">
         Set up your account
       </h1>
       <p className="mt-2 text-center text-muted-foreground">

@@ -191,9 +191,9 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
             >
               <div className="flex items-center gap-2">
                 <p className="flex min-w-0 flex-1 items-center gap-1.5 font-medium">
-                  <span className="truncate">{name(t.from)}</span>
+                  <span className="min-w-0 break-words">{name(t.from)}</span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-label="pays" />
-                  <span className="truncate">{name(t.to)}</span>
+                  <span className="min-w-0 break-words">{name(t.to)}</span>
                 </p>
                 <span className="num text-lg font-bold">{inr(t.amount)}</span>
               </div>
@@ -219,7 +219,7 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
                       variant={t.to === uid ? "primary" : "secondary"}
                       onClick={() => run(confirmReceived(bill.code, t))}
                     >
-                      <Check className="h-4 w-4" /> {iSend ? "Mark paid" : "Got it"}
+                      <Check className="h-4 w-4" /> {iSend ? "Mark paid" : "Mark received"}
                     </Button>
                   )}
                   {iSend && (
@@ -227,7 +227,7 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
                       {upi
                         ? `Or send to ${upi}`
                         : `${name(t.to)} hasn't added a UPI ID. Pay by hand.`}
-                      {said && ` Waiting for ${name(t.to)} to tap Got it.`}
+                      {said && ` Waiting for ${name(t.to)} to tap Mark received.`}
                     </p>
                   )}
                 </div>
@@ -242,7 +242,7 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
             className="flex items-center gap-3 rounded-[22px] bg-card px-4 py-3"
           >
             <Check className="h-4 w-4 shrink-0 text-primary" />
-            <p className="num min-w-0 flex-1 truncate text-sm">
+            <p className="num min-w-0 flex-1 break-words text-sm">
               {name(t.from)} paid {name(t.to).replace(/^You$/, "you")} {inr(t.amount)}
             </p>
             {(t.ticked ? isHost : mayConfirm(t.to)) && (
@@ -283,7 +283,7 @@ function UpiAsk({ bill, id, mine, who }: { bill: Bill; id: string; mine: boolean
       className="card mb-2 space-y-2 p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!isUpi(value)) return void toast.error("That UPI ID doesn't look right (name@bank).");
+        if (!isUpi(value)) return void toast.error("Enter a valid UPI ID, like name@okhdfcbank.");
         void run(setMemberUpi(bill.code, id, value.trim()));
       }}
     >

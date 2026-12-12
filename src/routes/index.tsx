@@ -196,7 +196,7 @@ function Home() {
             <p
               className={cn(
                 "num font-bold leading-tight tracking-tight",
-                inr(spent).length > 7 ? "text-[25px]" : "text-[31px]",
+                inr(spent).length > 7 ? "text-title" : "text-display",
               )}
             >
               {inr(spent)}
@@ -263,7 +263,7 @@ function Home() {
             <span
               className={cn(
                 "num font-bold leading-tight",
-                inr(owedToMe).length > 6 ? "text-[24px]" : "text-[28px]",
+                inr(owedToMe).length > 6 ? "text-2xl" : "text-display",
               )}
             >
               {inr(owedToMe)}
@@ -289,7 +289,7 @@ function Home() {
             className="pointer-events-none absolute -right-3 -top-3 h-16 w-16"
           />
           <span className="block text-xs">You owe</span>
-          <span className="num relative z-10 block text-[28px] font-bold leading-tight">
+          <span className="num relative z-10 block text-display font-bold leading-tight">
             {inr(iOwe)}
           </span>
         </Link>

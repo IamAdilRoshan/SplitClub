@@ -20,6 +20,13 @@
  * Motion is short, and switches off under prefers-reduced-motion.
  */
 @theme inline {
+  /* The sizes beyond Tailwind's own, in rem so they follow the reader's font setting. */
+  --text-compact: 0.8125rem;
+  --text-body: 0.9375rem;
+  --text-title: 1.625rem;
+  --text-display: 1.875rem;
+  --text-amount: 2.5rem;
+
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;

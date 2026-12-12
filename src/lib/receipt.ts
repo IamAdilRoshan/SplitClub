@@ -144,11 +144,13 @@ function classify(label: string): Kind {
 const cleanName = (label: string) =>
   label
     // Rate and quantity columns, smudged ones too ("320. C0", "210.CG0").
-    .replace(/(\s+(rs\.?|₹|inr|(?=\S*\d)[\dOoCcGg.,]+))+$/i, "")
+    .replace(/(\s+(rs\.?|₹|inr|(?=\S*\d)[\dOoCcGg.,(]+))+$/i, "")
     .replace(/(rs\.?|₹)\s*$/i, "")
     .replace(/[^a-z0-9 &()'/.%+-]/gi, " ")
     .replace(/\s+/g, " ")
-    .trim();
+    .trim()
+    // A quantity of 1 the reader stuck to the name ("With1", "Affogal,1").
+    .replace(/(?<=[a-z]) ?1$/i, "");
 
 function readLine(raw: string): Line | null {
   const row = fixDigits(raw.replace(/\s+/g, " ").trim());
@@ -225,8 +227,11 @@ export function parseReceipt(rows: string[]): ReadBill {
   // by a row with just an amount, or by the rest of the name when the first row clearly
   // breaks off ("Paneer Butter Masala with" / "Butter Naan Combo 340.00").
   const joined: string[] = [];
+  // In a numbered list, "1." can lose its dot and come back as a lone "J" or "l".
+  const numbered = rows.some((r) => /^\s*\d{1,2}[.)]\s*[a-z]{2}/i.test(r));
   for (const row of rows) {
-    const raw = row.replace(SERIAL, "").replace(COUNT, "").trim();
+    const unnumbered = numbered ? row.replace(/^\s*[JIl|]\s+(?=[A-Za-z]{3})/, "") : row;
+    const raw = unnumbered.replace(SERIAL, "").replace(COUNT, "").trim();
     const prev = joined.at(-1);
     const amountOnly = !/[a-z]{3}/i.test(raw.replace(/\b(rs|inr)\b/gi, ""));
     const brokenOff = /(\bwith|\band|\bof|\bin|[&,/(+-])\s*$/i.test(prev ?? "");
@@ -317,6 +322,17 @@ export function parseReceipt(rows: string[]): ReadBill {
   const gross = out.total !== null ? out.total - out.service - out.fees + out.discount : null;
   if (out.tax > 1 && gross !== null && close(sum(items), gross)) {
     match = items;
+    out.tax = 0;
+    out.taxIncluded = true;
+  }
+  // The reader can misread the grand total. When the dishes add up to a figure printed
+  // elsewhere, and the GST is exactly what's inside that figure, the figure is the total.
+  const all = sum(items);
+  const inside = [5, 12, 18].some((r) => Math.abs((all * r) / (100 + r) - out.tax) < 0.05);
+  const printed = lines.some((x) => x.line && !items.includes(x.line) && close(x.line.amount, all));
+  if (!match && out.tax > 1 && inside && printed) {
+    match = items;
+    out.total = r2(all);
     out.tax = 0;
     out.taxIncluded = true;
   }

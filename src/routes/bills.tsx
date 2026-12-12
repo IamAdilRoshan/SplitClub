@@ -136,7 +136,7 @@ function FolderCard({
       )}
       <div className="pop relative flex min-h-24 flex-1 flex-col justify-between gap-2 !rounded-[16px] !bg-[var(--folder)] p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_-6px_12px_-8px_var(--shadow)]">
         <p className="flex items-baseline gap-1.5">
-          <span className="num text-[26px] font-semibold leading-none">{count}</span>
+          <span className="num text-title font-semibold leading-none">{count}</span>
           <span className="text-sm text-muted-foreground">{label}</span>
         </p>
         <div>{children}</div>

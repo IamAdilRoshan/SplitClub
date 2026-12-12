@@ -34,7 +34,9 @@ export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => 
         action: {
           label: "Undo",
           onClick: () =>
-            void deleteExpense(user.uid, id).catch(() => toast.error("Couldn't undo that.")),
+            void deleteExpense(user.uid, id).catch(() =>
+              toast.error("Couldn't undo that. Remove it from Money."),
+            ),
         },
       });
       setAmount("");

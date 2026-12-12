@@ -24,7 +24,7 @@ export function buttonClass(variant: Variant = "primary", size: "md" | "sm" = "m
   return cn(
     "press tap relative inline-flex items-center justify-center gap-2 rounded-full font-medium disabled:opacity-50 disabled:pointer-events-none",
     size === "md"
-      ? "min-h-12 px-5 py-1.5 text-center text-[15px]"
+      ? "min-h-12 px-5 py-1.5 text-center text-body"
       : "min-h-9 px-4 py-1 text-center text-sm",
     variant === "primary" && "bg-button text-primary-foreground font-semibold hover:bg-button/90",
     variant === "secondary" && "border border-border bg-card text-foreground hover:bg-secondary",
@@ -84,7 +84,7 @@ export function Card({ className, children }: { className?: string; children: Re
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-2 flex items-center justify-between px-1">
-      <h2 className="text-[13px] font-medium text-muted-foreground">{children}</h2>
+      <h2 className="text-compact font-medium text-muted-foreground">{children}</h2>
       {action}
     </div>
   );

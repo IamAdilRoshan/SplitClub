@@ -201,7 +201,7 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
           className="pop pop-lime press flex-1 basis-[calc(50%-0.3125rem)] p-4 text-left"
         >
           <span className="block text-xs">You'll get back</span>
-          <span className="num block text-[28px] font-bold leading-tight">
+          <span className="num block text-display font-bold leading-tight">
             {inr(Math.max(0, mine))}
           </span>
           <span className="block text-xs">
@@ -221,7 +221,7 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
           className="pop pop-orange press flex-1 basis-[calc(50%-0.3125rem)] p-4 text-left"
         >
           <span className="block text-xs">You owe</span>
-          <span className="num block text-[28px] font-bold leading-tight">
+          <span className="num block text-display font-bold leading-tight">
             {inr(Math.max(0, -mine))}
           </span>
           <span className="block text-xs">

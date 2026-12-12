@@ -324,7 +324,7 @@ function ScanPay() {
               className="float pointer-events-none absolute -right-2 -top-6 h-24 w-24"
             />
             <p className="text-sm">Paid</p>
-            <p className="num text-[40px] font-bold leading-tight">
+            <p className="num text-amount font-bold leading-tight">
               {inr(total, { decimals: total % 1 !== 0 })}
             </p>
             <p className="truncate text-sm">{shop}</p>

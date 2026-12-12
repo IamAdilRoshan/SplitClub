@@ -40,7 +40,7 @@ import {
   startOfMonth,
   type SpendLine,
 } from "@/lib/insights";
-import { DEFAULT_BUDGET, deleteExpense } from "@/lib/profile";
+import { DEFAULT_BUDGET, removeExpense } from "@/lib/profile";
 import { inr } from "@/lib/split";
 import type { Bill, Expense } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -133,7 +133,7 @@ function Stats() {
         await Share.share({ title: name, url: uri });
       } catch (e) {
         // Closing the share sheet also lands here; only report real failures.
-        if (!/cancel/i.test(String(e))) toast.error("Couldn't export the CSV.");
+        if (!/cancel/i.test(String(e))) toast.error("Couldn't export the CSV. Try again.");
       }
       return;
     }
@@ -194,7 +194,7 @@ function Stats() {
               className="pointer-events-none absolute -right-1 -top-5 h-20 w-20 [transform:perspective(300px)_rotateY(-26deg)_rotate(-10deg)]"
             />
             <p className="text-sm">{running ? `${monthName}, so far` : monthName}</p>
-            <p className="num text-[40px] font-bold leading-tight tracking-tight">
+            <p className="num text-amount font-bold leading-tight tracking-tight">
               {inr(month.amount)}
             </p>
             {delta !== null && (
@@ -399,7 +399,7 @@ function CategoryBreakdown({
                   <span
                     className={cn(
                       "num block font-bold leading-tight",
-                      wide ? "text-[28px]" : "text-xl",
+                      wide ? "text-display" : "text-xl",
                     )}
                   >
                     {inr(g.total)}
@@ -450,7 +450,7 @@ function CategoryHero({ group, total }: { group: Group; total: number }) {
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#101014] text-white">
           <Icon className="h-6 w-6" />
         </span>
-        <p className="num text-[34px] font-bold leading-none">{inr(group.total)}</p>
+        <p className="num text-display font-bold leading-none">{inr(group.total)}</p>
       </div>
       <dl className="mt-4 grid grid-cols-3 gap-2">
         {stats.map((x) => (
@@ -468,10 +468,17 @@ function CategoryHero({ group, total }: { group: Group; total: number }) {
 function ItemList({ lines, uid, color }: { lines: SpendLine[]; uid: string; color: string }) {
   const remove = async (id: string) => {
     try {
-      await deleteExpense(uid, id);
-      toast.success("Expense removed");
+      const undo = await removeExpense(uid, id);
+      toast.success("Expense removed", {
+        duration: 6000,
+        action: {
+          label: "Undo",
+          onClick: () =>
+            void undo().catch(() => toast.error("Couldn't bring it back. Add it again.")),
+        },
+      });
     } catch {
-      toast.error("Couldn't remove that expense.");
+      toast.error("Couldn't remove that expense. Check your connection and try again.");
     }
   };
   const day = (t: number) =>
@@ -495,14 +502,14 @@ function ItemList({ lines, uid, color }: { lines: SpendLine[]; uid: string; colo
             </span>
             {l.kind === "bill" && l.code ? (
               <Link to="/bill/$code" params={{ code: l.code }} className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{l.title}</span>
+                <span className="line-clamp-3 break-words font-medium">{l.title}</span>
                 <span className="block text-sm text-muted-foreground">
                   {day(l.createdAt)} · Bill share
                 </span>
               </Link>
             ) : (
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{l.title}</span>
+                <span className="line-clamp-3 break-words font-medium">{l.title}</span>
                 <span className="block text-sm text-muted-foreground">{day(l.createdAt)}</span>
               </span>
             )}

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { dismissReminder, requestFrom } from "@/lib/friends";
+import { cn } from "@/lib/utils";
 import { setClaim } from "@/lib/bills";
 import { friendBalances, tripNews, type TripNews } from "@/lib/insights";
 import { inr, r2 } from "@/lib/split";
@@ -107,6 +108,8 @@ export function Notifications() {
 /** One thing from a trip. Someone wrongly added can untick themselves right here. */
 function TripLine({ news, uid, close }: { news: TripNews; uid: string; close: () => void }) {
   const [busy, setBusy] = useState(false);
+  // It changes what others are owed, so it asks first.
+  const [asking, setAsking] = useState(false);
   const body = (
     <>
       <Luggage className="h-5 w-5 shrink-0" />
@@ -128,6 +131,8 @@ function TripLine({ news, uid, close }: { news: TripNews; uid: string; close: ()
       setBusy(false);
     }
   };
+  const choice =
+    "press min-h-12 rounded-full border border-input px-4 text-sm font-semibold disabled:opacity-50";
   return (
     <li className="rounded-[22px] bg-secondary">
       <div className="flex">
@@ -141,16 +146,28 @@ function TripLine({ news, uid, close }: { news: TripNews; uid: string; close: ()
           </Link>
         )}
       </div>
-      {news.kind === "added" && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void leave()}
-          className="press mb-3 ml-11 h-12 rounded-full border border-input px-4 text-sm font-semibold disabled:opacity-50"
-        >
-          I wasn't there
-        </button>
-      )}
+      {news.kind === "added" &&
+        (asking ? (
+          <div className="mb-3 ml-11 mr-3 space-y-2">
+            <p className="text-sm">Remove your share of this bill?</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={busy} onClick={() => void leave()} className={choice}>
+                Remove my share
+              </button>
+              <button type="button" onClick={() => setAsking(false)} className={choice}>
+                Keep it
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAsking(true)}
+            className={cn(choice, "mb-3 ml-11")}
+          >
+            I wasn't there
+          </button>
+        ))}
     </li>
   );
 }

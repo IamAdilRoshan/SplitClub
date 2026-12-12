@@ -187,7 +187,7 @@ export function tripNews(trips: TripView[], uid: string): TripNews[] {
           at: Date.now(),
           kind: "confirm",
           title: `${tripName(view, t.from)} says they paid you`,
-          detail: `${inr(t.said)} · check, then tap Got it`,
+          detail: `${inr(t.said)} · check, then tap Mark received`,
           open: true,
         });
     const mine = trip.members[uid];

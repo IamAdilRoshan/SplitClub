@@ -228,7 +228,7 @@ function AddMenu({ close, addExpense }: { close: () => void; addExpense: () => v
   const shape = "press relative flex min-h-[92px] flex-col justify-center px-5 py-4";
   const tile = `pop ${shape}`;
   const small =
-    "press flex flex-col items-center gap-1.5 rounded-[20px] bg-secondary py-3 text-[13px]";
+    "press flex flex-col items-center gap-1.5 rounded-[20px] bg-secondary py-3 text-compact";
   const big = (title: string, hint: string, art: string) => (
     <>
       <span className="text-lg font-semibold">{title}</span>
@@ -302,7 +302,7 @@ export function Brand() {
       <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[var(--c-lav)]">
         <img src="/seal/hi.webp" alt="" className="h-8 w-8 object-contain" />
       </span>
-      <span className="text-[17px] font-semibold">SplitClub</span>
+      <span className="text-base font-semibold">SplitClub</span>
     </div>
   );
 }
@@ -353,7 +353,7 @@ export function SignIn({ title = "Split the bill, not the friendship." }: { titl
           alt=""
           className="float pointer-events-none absolute inset-x-0 -top-24 mx-auto h-48 w-auto select-none object-contain"
         />
-        <h1 className="text-[30px] font-bold leading-tight [text-wrap:balance]">{title}</h1>
+        <h1 className="text-display font-bold leading-tight [text-wrap:balance]">{title}</h1>
         <p className="mt-2 text-sm">Add a bill, share the code, get paid on UPI.</p>
         <div className="mt-4 flex justify-center gap-1.5 text-xs font-semibold">
           <span className="rounded-full bg-[var(--c-lime)] px-3 py-1">Split</span>
