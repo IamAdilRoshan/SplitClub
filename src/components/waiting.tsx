@@ -9,7 +9,7 @@ import { inr } from "@/lib/split";
 
 /**
  * Expenses not on the server yet. Hidden when there are none. Inside a trip (`trip`) only the ones
- * that didn't send are listed, since waiting ones already show in the expense list.
+ * that didn’t send are listed, since waiting ones already show in the expense list.
  */
 export function Waiting({
   uid,
@@ -42,7 +42,7 @@ export function Waiting({
   return (
     <section>
       <SectionTitle>
-        {trip ? "Didn't send" : "Waiting"} · {list.length}
+        {trip ? "Didn’t send" : "Waiting"} · {list.length}
       </SectionTitle>
       <ul className="divide-y divide-border rounded-[22px] bg-card px-3">
         {list.map((q) => {
@@ -54,7 +54,7 @@ export function Waiting({
                 {inr(q.amount)} · {q.note}
               </span>
               <span className="block text-xs text-muted-foreground">
-                {q.failed ? "Didn't send. Nobody was charged." : "Sends when signal is back"}
+                {q.failed ? "Didn’t send. Nobody was charged." : "Sends when signal is back"}
                 {!trip && where ? ` · ${where}` : ""}
               </span>
             </span>

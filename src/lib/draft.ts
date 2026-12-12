@@ -1,6 +1,6 @@
 /**
  * What someone typed, kept on this phone, so a swipe back, a phone call or Android closing the
- * app doesn't lose it. Never put passwords in here.
+ * app doesn’t lose it. Never put passwords in here.
  */
 const KEY = "splitclub:draft:";
 const KEEP = 7 * 86_400_000;
@@ -16,7 +16,7 @@ export function loadDraft<T>(name: string, now = Date.now()): Draft<T> | null {
   }
 }
 
-/** On sign-out, so the next person on this phone doesn't see what was typed. */
+/** On sign-out, so the next person on this phone doesn’t see what was typed. */
 export function clearDrafts(): void {
   try {
     for (const k of Object.keys(localStorage)) if (k.startsWith(KEY)) localStorage.removeItem(k);
@@ -30,6 +30,6 @@ export function saveDraft<T>(name: string, value: T | null): void {
     if (value === null) localStorage.removeItem(KEY + name);
     else localStorage.setItem(KEY + name, JSON.stringify({ value, at: Date.now() }));
   } catch {
-    /* storage full or blocked: the form still works, it just isn't kept */
+    /* storage full or blocked: the form still works, it just isn’t kept */
   }
 }

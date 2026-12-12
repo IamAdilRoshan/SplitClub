@@ -1,3 +1,4 @@
+import { fail } from "@/lib/fail";
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Check, UserPlus } from "lucide-react";
@@ -13,7 +14,7 @@ import { useDraft, useSavedDraft } from "@/hooks/use-draft";
 import { saveDraft } from "@/lib/draft";
 import { payKey } from "@/lib/upi";
 import { friendBalances } from "@/lib/insights";
-import { inr, isUpi } from "@/lib/split";
+import { inr, isUpi, MAX_RUPEES } from "@/lib/split";
 import { cn } from "@/lib/utils";
 
 const text = (v: unknown) =>
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/quick")({
   ),
 });
 
-/** "20+20+40" → 80, so a few teas and snacks can be typed as they're read out. */
+/** "20+20+40" → 80, so a few teas and snacks can be typed as they’re read out. */
 function sumAmount(raw: string): number {
   let total = 0;
   for (const part of raw.split("+")) {
@@ -110,11 +111,12 @@ function QuickSplit() {
 
   const save = async () => {
     if (!user || !profile) return;
-    if (!(total > 0)) return void toast.error("Enter how much you paid.");
-    if (picked.length === 0) return void toast.error("Pick who you're splitting with.");
+    if (!(total > 0)) return void fail("amount", "Enter how much you paid.");
+    if (total > MAX_RUPEES) return void fail("amount", "That amount is too big. Check it.");
+    if (picked.length === 0) return void toast.error("Pick who you’re splitting with.");
     // Your UPI ID is only needed when friends pay you.
     if (!payer && !isUpi(upi))
-      return void toast.error("Enter a valid UPI ID, like name@okhdfcbank.");
+      return void fail("upi", "Enter a valid UPI ID, like name@okhdfcbank.");
     setSaving(true);
     try {
       const { code, byName } = await createQuickSplit(user.uid, {
@@ -228,14 +230,14 @@ function QuickSplit() {
                 >
                   <Avatar name={p.name} uid={p.uid} size={56} />
                   {on && (
-                    <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-[var(--c-lav)] text-[#101014]">
+                    <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-[var(--c-lav)] text-ink">
                       <Check className="h-3.5 w-3.5" strokeWidth={3} />
                     </span>
                   )}
                 </span>
                 <span
                   className={cn(
-                    "w-full truncate px-1 text-center text-xs",
+                    "line-clamp-2 w-full break-words px-1 text-center text-xs",
                     on ? "font-semibold" : "text-muted-foreground",
                   )}
                 >

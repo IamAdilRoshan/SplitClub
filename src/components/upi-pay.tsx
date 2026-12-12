@@ -11,7 +11,7 @@ async function copy(text: string, done: string) {
     await navigator.clipboard.writeText(text);
     toast.success(done);
   } catch {
-    toast.error(`Couldn't copy. Here it is: ${text}`);
+    toast.error(`Couldn’t copy. Here it is: ${text}`);
   }
 }
 
@@ -48,7 +48,7 @@ export function UpiPay({ upi, amount, name }: { upi: string; amount: number; nam
       <Sheet open={open} onClose={close} title={`Pay ${money} to ${name}`}>
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            Copy the UPI ID, paste it in your UPI app, type {money}, then come back and tap I've
+            Copy the UPI ID, paste it in your UPI app, type {money}, then come back and tap I’ve
             paid.
           </p>
           <p className="break-all rounded-[18px] bg-secondary px-4 py-3 text-center font-mono text-sm">

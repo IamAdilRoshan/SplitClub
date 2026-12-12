@@ -153,14 +153,14 @@ function Home() {
         />
         <span
           aria-hidden
-          className="absolute bottom-3 right-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#101014] text-white"
+          className="absolute bottom-3 right-3 flex h-12 w-12 items-center justify-center rounded-full bg-ink text-white"
         >
           <ArrowUpRight className="h-5 w-5" />
         </span>
-        {/* Sized in em, so the ring grows with the phone's text size and stays centred. */}
+        {/* Sized in em, so the ring grows with the phone’s text size and stays centred. */}
         <div
           className="relative mx-auto grid aspect-square place-items-center"
-          // Grows with the phone's text size, so the figures stay inside the ring.
+          // Grows with the phone’s text size, so the figures stay inside the ring.
           style={{ width: `min(100%, ${12 * textZoom()}em)` }}
           role="meter"
           aria-valuemin={0}
@@ -195,32 +195,33 @@ function Home() {
                 pathLength={100}
                 strokeDasharray={`${pct * 0.75} 100`}
                 className={cn(
-                  "stroke-[#101014]",
+                  "stroke-ink",
                   drawRing ? "ring-fill" : "transition-[stroke-dasharray] duration-500",
                 )}
                 onAnimationEnd={() => (ringDrawn = true)}
               />
             )}
           </svg>
-          <div className="relative px-[13%] text-center">
+          <div className="relative w-full px-[13%] text-center [container-type:inline-size]">
             <p className="text-xs">Spent this month</p>
             <p
-              className={cn(
-                "num font-bold leading-tight tracking-tight",
-                inr(spent).length > 7 ? "text-title" : "text-display",
-              )}
+              className="num whitespace-nowrap font-bold leading-tight tracking-tight"
+              // Sized to the ring’s own width, so a lakh or a crore still sits inside it.
+              style={{
+                fontSize: `min(${1.875}rem, ${(150 / inr(spent).length / textZoom()).toFixed(2)}cqw)`,
+              }}
             >
               {inr(spent)}
             </p>
             <p className="num text-xs">of {inr(budget)}</p>
           </div>
         </div>
-        {/* Pulled up into the ring's open bottom; equal padding keeps it centred beside the arrow. */}
+        {/* Pulled up into the ring’s open bottom; equal padding keeps it centred beside the arrow. */}
         <p className="num relative -mt-5 px-14 text-center text-sm font-semibold">
           {/* From 80%, so the warning comes before the limit, not after. */}
           <span
             className={cn(
-              pct >= 80 && "inline-block rounded-[14px] bg-[#101014] px-3 py-1 text-[#ff8fd0]",
+              pct >= 80 && "inline-block rounded-[14px] bg-ink px-3 py-1 text-[#ff8fd0]",
             )}
           >
             {over ? `Over by ${inr(-left)}` : `${inr(left)} left to spend`}
@@ -268,7 +269,7 @@ function Home() {
           to="/friends"
           className="pop pop-lime press relative min-h-[96px] flex-1 basis-[calc(50%-0.3125rem)] p-4"
         >
-          <span className="block text-xs">You'll get back</span>
+          <span className="block text-xs">You’ll get back</span>
           <span className="relative z-10 flex flex-wrap items-end">
             {/* A long amount steps down, so it stops short of the coin. */}
             <span
@@ -300,7 +301,7 @@ function Home() {
             className="pointer-events-none absolute -right-3 -top-3 h-16 w-16"
           />
           <span className="block text-xs">You owe</span>
-          <span className="num relative z-10 block text-display font-bold leading-tight">
+          <span className="num relative z-10 block break-words text-display font-bold leading-tight">
             {inr(iOwe)}
           </span>
         </Link>
@@ -340,7 +341,7 @@ function Home() {
                   >
                     <img src={receiptArt} alt="" aria-hidden className="h-10 w-10" />
                     <span className="max-w-full flex-1">
-                      <span className="line-clamp-2 break-words font-semibold">{b.restaurant}</span>
+                      <span className="block break-words font-semibold">{b.restaurant}</span>
                       <span className="block text-xs text-muted-foreground">
                         {net < 0 ? "You owe" : "They owe you"} · {ago(b.createdAt)}
                       </span>
@@ -348,9 +349,7 @@ function Home() {
                     <span
                       className={cn(
                         "num ml-auto shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold",
-                        net < 0
-                          ? "bg-[var(--c-orange)] text-[#101014]"
-                          : "bg-[var(--c-lime)] text-[#101014]",
+                        net < 0 ? "bg-[var(--c-orange)] text-ink" : "bg-[var(--c-lime)] text-ink",
                       )}
                     >
                       {net < 0 ? `Pay ${inr(-net)}` : `+${inr(net)}`}
@@ -374,8 +373,8 @@ function Home() {
             {activity.map((a) => {
               const row = (
                 <>
-                  <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 break-words font-medium">{a.title}</span>
+                  <span className="max-w-full flex-1">
+                    <span className="block break-words font-medium">{a.title}</span>
                     <span className="block text-sm text-muted-foreground">
                       {a.detail} · {ago(a.at)}
                     </span>
@@ -383,7 +382,7 @@ function Home() {
                   {r2(a.amount) !== 0 && (
                     <span
                       className={cn(
-                        "num shrink-0 text-sm",
+                        "num ml-auto shrink-0 text-sm",
                         a.amount > 0 ? "text-primary" : "text-muted-foreground",
                       )}
                     >
@@ -399,12 +398,12 @@ function Home() {
                     <Link
                       to="/bill/$code"
                       params={{ code: a.code }}
-                      className="-mx-2 flex items-center gap-3 rounded-[14px] px-2 py-3 active:bg-secondary"
+                      className="-mx-2 flex flex-wrap items-center gap-x-3 rounded-[14px] px-2 py-3 active:bg-secondary"
                     >
                       {row}
                     </Link>
                   ) : (
-                    <div className="flex items-center gap-3 py-3">{row}</div>
+                    <div className="flex flex-wrap items-center gap-x-3 py-3">{row}</div>
                   )}
                 </li>
               );

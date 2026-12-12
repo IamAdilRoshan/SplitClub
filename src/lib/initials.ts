@@ -1,7 +1,7 @@
-// A friend's circle when they have no picture. Lime and orange are left out: they mean money.
+// A friend’s circle when they have no picture. Lime and orange are left out: they mean money.
 export const AVATAR_TINTS = ["#c6a6ff", "#8fa3ff", "#ff7ac8", "#5fe0cf", "#9bdcff", "#ffb3a7"];
 
-/** Two letters and a colour from the whole name, so "Anu" and "Arjun" don't look alike. */
+/** Two letters and a colour from the whole name, so "Anu" and "Arjun" don’t look alike. */
 export function initialsLook(name: string): { initials: string; tint: string } {
   // Only letters and numbers: a leading "@" or emoji is not an initial.
   const words = name.split(/\s+/).flatMap((w) => {

@@ -23,7 +23,7 @@ export function ScanReplay({
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [shown, setShown] = useState(0);
   const [leaving, setLeaving] = useState(false);
-  // The photo couldn't be shown, so there is nothing to replay on.
+  // The photo couldn’t be shown, so there is nothing to replay on.
   const [broken, setBroken] = useState(false);
   const done = useRef(onDone);
   done.current = onDone;
@@ -66,7 +66,7 @@ export function ScanReplay({
   const read = boxes ? [...boxes].sort((a, b) => a.top - b.top).slice(0, shown) : [];
   const last = read.at(-1);
 
-  // On the body, so the page's rise animation can't trap the full-screen layer.
+  // On the body, so the page’s rise animation can’t trap the full-screen layer.
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-background p-8 animate-in fade-in duration-200"
@@ -74,10 +74,10 @@ export function ScanReplay({
     >
       <div
         className={cn(
-          "relative transition-all duration-250",
+          "relative transition-[translate,scale,opacity] duration-250",
           leaving && "-translate-y-1/4 scale-50 opacity-0",
         )}
-        // Exactly the photo's shape, so boxes placed in % land on its text.
+        // Exactly the photo’s shape, so boxes placed in % land on its text.
         style={
           size
             ? {

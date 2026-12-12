@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useModalFocus } from "@/hooks/use-modal-focus";
+import { useCallback, useEffect, useLayoutEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { openSheets } from "@/hooks/use-android-back";
 import { canScan } from "@/lib/scan";
@@ -11,8 +12,8 @@ const STEPS = [
   {
     art: "hi-live",
     target: null,
-    title: "You're in!",
-    body: "Give me half a minute and you'll know your way around.",
+    title: "You’re in!",
+    body: "Give me half a minute and you’ll know your way around.",
   },
   {
     art: "planning",
@@ -24,7 +25,7 @@ const STEPS = [
     art: "goal-live",
     target: '[data-tour="start"]',
     title: "Start a bill here",
-    body: `${canScan() ? "Scan it or type it" : "Type in the items"}, or join a friend's with its code.`,
+    body: `${canScan() ? "Scan it or type it" : "Type in the items"}, or join a friend’s with its code.`,
   },
   {
     art: "love",
@@ -66,7 +67,7 @@ export function Tour() {
     window.scrollTo(0, 0);
   }, []);
 
-  // A moment's wait, so Home has finished arriving before anything points at it.
+  // A moment’s wait, so Home has finished arriving before anything points at it.
   useEffect(() => {
     if (seen()) return;
     const t = setTimeout(() => setOpen(true), 900);
@@ -75,15 +76,15 @@ export function Tour() {
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && done();
-    window.addEventListener("keydown", onKey);
     openSheets.push(done); // Android back ends the tour instead of leaving the app
     return () => {
-      window.removeEventListener("keydown", onKey);
       const at = openSheets.lastIndexOf(done);
       if (at >= 0) openSheets.splice(at, 1);
     };
   }, [open, done]);
+
+  const dialog = useRef<HTMLDivElement>(null);
+  useModalFocus(open, dialog, done);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -104,14 +105,16 @@ export function Tour() {
 
   return createPortal(
     <div
+      ref={dialog}
+      tabIndex={-1}
       role="dialog"
       aria-modal
       aria-label="A quick tour"
-      className="fixed inset-0 z-[60] touch-none"
+      className="fixed inset-0 z-[60] touch-none outline-none"
     >
       <span
         aria-hidden
-        className="absolute rounded-[28px] shadow-[0_0_0_200vmax_rgb(8_8_12/0.78)] ring-[3px] ring-[var(--c-lime)] transition-all duration-500 ease-[cubic-bezier(0.65,0,0.2,1)]"
+        className="absolute rounded-[28px] shadow-[0_0_0_200vmax_rgb(8_8_12/0.78)] ring-[3px] ring-[var(--c-lime)] transition-[top,left,width,height] duration-500 ease-[cubic-bezier(0.65,0,0.2,1)]"
         style={
           box
             ? {
@@ -133,7 +136,7 @@ export function Tour() {
               : "bottom-[max(1rem,env(safe-area-inset-bottom))]",
         )}
       >
-        <div className="relative rounded-[28px] bg-[var(--c-lav)] px-5 pb-4 pt-5 text-[#101014]">
+        <div className="relative rounded-[28px] bg-[var(--c-lav)] px-5 pb-4 pt-5 text-ink">
           <img
             key={step.art}
             src={`/seal/${art}.webp`}
@@ -151,7 +154,7 @@ export function Tour() {
                 <span
                   key={s.art}
                   className={cn(
-                    "h-2 rounded-full bg-[#101014] transition-all duration-300",
+                    "h-2 rounded-full bg-ink transition-[width,opacity] duration-300",
                     n === i ? "w-6" : "w-2 opacity-30",
                   )}
                 />
@@ -166,9 +169,9 @@ export function Tour() {
               type="button"
               autoFocus
               onClick={() => (last ? done() : setI(i + 1))}
-              className="press min-h-12 rounded-full bg-[#101014] px-6 text-sm font-semibold text-white"
+              className="press min-h-12 rounded-full bg-ink px-6 text-sm font-semibold text-white"
             >
-              {last ? "Let's go" : "Next"}
+              {last ? "Let’s go" : "Next"}
             </button>
           </div>
         </div>

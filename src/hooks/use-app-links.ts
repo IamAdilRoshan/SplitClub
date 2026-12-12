@@ -19,7 +19,7 @@ export function useAppLinks() {
       if (trip) void router.navigate({ to: "/trips/$code", params: { code: trip } });
     };
     const handle = App.addListener("appUrlOpen", ({ url }) => open(url));
-    // A link that started the app from closed. Once per start, so Back doesn't bounce to it.
+    // A link that started the app from closed. Once per start, so Back doesn’t bounce to it.
     if (!launched) {
       launched = true;
       void App.getLaunchUrl().then((l) => l?.url && open(l.url));

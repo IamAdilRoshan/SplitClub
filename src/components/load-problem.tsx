@@ -1,7 +1,7 @@
 import { CloudOff } from "lucide-react";
 import { useData } from "@/context/DataContext";
 
-/** Says when something didn't load, so a failure never passes for an empty account. */
+/** Says when something didn’t load, so a failure never passes for an empty account. */
 export function LoadProblem() {
   const { problem, retry } = useData();
   if (!problem) return null;
@@ -13,7 +13,7 @@ export function LoadProblem() {
       <CloudOff className="h-4 w-4 shrink-0 text-destructive" />
       <p className="min-w-0 flex-1">
         <span className="font-semibold">
-          {problem === "failed" ? "Couldn't load everything." : "Can't reach SplitClub."}
+          {problem === "failed" ? "Couldn’t load everything." : "Can’t reach SplitClub."}
         </span>{" "}
         Totals may be missing bills.
       </p>
@@ -22,7 +22,7 @@ export function LoadProblem() {
         onClick={retry}
         className="press tap relative min-h-9 shrink-0 rounded-full bg-button px-4 font-semibold text-primary-foreground"
       >
-        Retry
+        Try again
       </button>
     </div>
   );

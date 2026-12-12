@@ -29,7 +29,7 @@ export function BillRow({ bill, uid }: { bill: Bill; uid: string }) {
     >
       <span
         className={cn(
-          "flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] text-[#101014]",
+          "flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] text-ink",
           balance > 0
             ? "bg-[var(--c-lime)]"
             : balance < 0

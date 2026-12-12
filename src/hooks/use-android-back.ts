@@ -12,7 +12,7 @@ let lastHomeBack = 0;
 /**
  * Android back button / edge swipe in the app, in this order:
  * 1. an open sheet (+ menu, Add friend…) closes;
- * 2. otherwise go to the previous screen, or Home when there's nothing behind;
+ * 2. otherwise go to the previous screen, or Home when there’s nothing behind;
  * 3. on Home, the first back only warns; a second one within 2 seconds closes the app.
  * Without this, Android closes the app from every screen.
  */

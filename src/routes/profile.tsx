@@ -1,3 +1,4 @@
+import { fail } from "@/lib/fail";
 import { useRef, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
@@ -44,7 +45,7 @@ import {
 } from "@/lib/profile";
 import { inr, isUpi } from "@/lib/split";
 import { setThemePref, useTheme } from "@/lib/theme";
-import { cn } from "@/lib/utils";
+import { cn, textZoom } from "@/lib/utils";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({ meta: [{ title: "Profile — SplitClub" }] }),
@@ -73,26 +74,31 @@ function ProfilePage() {
       <PageHeader title="Profile" back="/" />
       <Faces />
 
+      {/* The two things that change what the app does with money, as colour blocks. */}
+      <div className="flex flex-wrap gap-2.5">
+        <Block
+          tone="pop-lime"
+          icon={Wallet}
+          label="Your UPI ID"
+          value={profile?.upi || "Add it"}
+          onClick={() => setEditing(true)}
+        />
+        <Block
+          tone="pop-orange"
+          icon={IndianRupee}
+          label="Monthly budget"
+          value={inr(budget)}
+          onClick={() => setEditing(true)}
+          big
+        />
+      </div>
+
       <Group title="Account">
         <Row
           icon={User}
           tone="var(--c-lav)"
           label="Name"
           value={profile?.displayName}
-          onClick={() => setEditing(true)}
-        />
-        <Row
-          icon={Wallet}
-          tone="var(--c-lime)"
-          label="UPI ID"
-          value={profile?.upi || "Add"}
-          onClick={() => setEditing(true)}
-        />
-        <Row
-          icon={IndianRupee}
-          tone="var(--c-orange)"
-          label="Monthly budget"
-          value={inr(budget)}
           onClick={() => setEditing(true)}
         />
         {profile?.username && (
@@ -107,7 +113,7 @@ function ProfilePage() {
         {user.email && <Row icon={Mail} tone="var(--c-lime)" label="Email" value={user.email} />}
       </Group>
 
-      <Group title="Look">
+      <Group title="Settings">
         <div className="flex min-h-14 flex-wrap items-center justify-end gap-3 px-3 py-2">
           <Tile icon={Palette} tone="#5fe0cf" />
           <span className="flex-1 font-medium">Theme</span>
@@ -121,31 +127,31 @@ function ProfilePage() {
             ]}
           />
         </div>
+        {Capacitor.isNativePlatform() && <LockSetting />}
       </Group>
 
       <InstallHint />
-      {Capacitor.isNativePlatform() && <LockSetting />}
 
-      <Group title="App">
-        <Row
+      <div className="flex flex-wrap gap-2.5">
+        <Block
+          tone="pop-lav"
           icon={Send}
-          tone="var(--c-lime)"
           label="Invite friends"
           onClick={() => void inviteFriends()}
         />
-        <Row icon={Hash} tone="var(--c-blue)" label="Join a bill" to="/join" />
-        <Row icon={Download} tone="var(--c-orange)" label="Export spending" to="/stats" />
-        <Row icon={FileUp} tone="#5fe0cf" label="Import a bank statement" to="/import" />
-      </Group>
+        <Block tone="pop-blue" icon={Hash} label="Join a bill" to="/join" />
+        <Block tone="pop-blue" icon={Download} label="Export spending" to="/stats" />
+        <Block tone="pop-lav" icon={FileUp} label="Import a statement" to="/import" />
+      </div>
 
-      <Group title="Privacy and about">
-        <Row icon={Shield} tone="var(--c-lav)" label="Privacy policy" to="/privacy" />
+      <Group title="Help">
         <Row
           icon={Info}
           tone="#5fe0cf"
           label="How splitting works"
           onClick={() => setAbout("how")}
         />
+        <Row icon={Shield} tone="var(--c-lav)" label="Privacy policy" to="/privacy" />
       </Group>
 
       <Button
@@ -184,7 +190,7 @@ function ProfilePage() {
   );
 }
 
-/** Android app only. Changing it either way asks for the phone's lock first. */
+/** Android app only. Changing it either way asks for the phone’s lock first. */
 function LockSetting() {
   const [on, setOn] = useState(lockOn);
   const busy = useRef(false);
@@ -195,7 +201,7 @@ function LockSetting() {
     busy.current = true;
     try {
       if ((await ScreenLock.secure()).secure) await ScreenLock.unlock();
-      else if (want) return void toast.error("Set a screen lock in your phone's settings first.");
+      else if (want) return void toast.error("Set a screen lock in your phone’s settings first.");
       saveLock(want);
       setOn(want);
     } catch {
@@ -206,25 +212,23 @@ function LockSetting() {
   };
 
   return (
-    <Group title="Security">
-      <div className="flex min-h-14 flex-wrap items-center justify-end gap-3 px-3 py-2">
-        <Tile icon={Fingerprint} tone="var(--c-blue)" />
-        <span className="flex-1 font-medium">
-          App lock
-          <span className="block text-xs font-normal text-muted-foreground">
-            Fingerprint or phone passcode
-          </span>
+    <div className="flex min-h-14 flex-wrap items-center justify-end gap-3 px-3 py-2">
+      <Tile icon={Fingerprint} tone="var(--c-blue)" />
+      <span className="flex-1 font-medium">
+        App lock
+        <span className="block text-xs font-normal text-muted-foreground">
+          Fingerprint or phone passcode
         </span>
-        <Segmented
-          value={on ? "on" : "off"}
-          onChange={(v) => void change(v)}
-          options={[
-            { value: "off", label: "Off" },
-            { value: "on", label: "On" },
-          ]}
-        />
-      </div>
-    </Group>
+      </span>
+      <Segmented
+        value={on ? "on" : "off"}
+        onChange={(v) => void change(v)}
+        options={[
+          { value: "off", label: "Off" },
+          { value: "on", label: "On" },
+        ]}
+      />
+    </div>
   );
 }
 
@@ -309,18 +313,17 @@ function Faces() {
       </div>
       <div
         className="mt-3 inline-flex max-w-full flex-wrap justify-center rounded-[24px] bg-white/50 p-1"
-        role="tablist"
+        role="group"
       >
         {slides.map((s, i) => (
           <button
             key={s.key}
             type="button"
-            role="tab"
-            aria-selected={at === i}
+            aria-pressed={at === i}
             onClick={() => at !== i && setTurns(turns + 1)}
             className={cn(
               "tap relative min-h-9 rounded-full px-4 text-xs font-semibold",
-              at === i && "bg-[#101014] text-white",
+              at === i && "bg-ink text-white",
             )}
           >
             {s.key}
@@ -441,7 +444,7 @@ function DeleteAccount({ word }: { word: string }) {
         <p className="font-bold">Stays</p>
         <p>
           Bills shared with other people, with your name and what you chose. They may still need
-          them to settle up. Bills you made with others can't be changed or marked paid after this,
+          them to settle up. Bills you made with others can’t be changed or marked paid after this,
           so delete them first if you want them gone.
         </p>
       </div>
@@ -474,7 +477,7 @@ function Username({ onDone }: { onDone: () => void }) {
     setSaving(true);
     try {
       await claimUsername(user!.uid, value, {});
-      toast.success(`You're @${value} now`);
+      toast.success(`You’re @${value} now`);
       onDone();
     } catch (err) {
       toast.error(authErrorMessage(err));
@@ -526,10 +529,10 @@ function Details({ onDone }: { onDone: () => void }) {
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return void toast.error("Add your name.");
+    if (!name.trim()) return void fail("p-name", "Add your name.");
     if (upi.trim() && !isUpi(upi))
-      return void toast.error("Enter a valid UPI ID, like name@okhdfcbank.");
-    if (!(Number(budget) > 0)) return void toast.error("Set a monthly budget above zero.");
+      return void fail("p-upi", "Enter a valid UPI ID, like name@okhdfcbank.");
+    if (!(Number(budget) > 0)) return void fail("p-budget", "Set a monthly budget above zero.");
     setSaving(true);
     try {
       await updateProfile({
@@ -595,6 +598,66 @@ function Details({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** A setting or shortcut as a colour block; two sit side by side, one when text is large. */
+function Block({
+  tone,
+  icon: Icon,
+  label,
+  value,
+  to,
+  onClick,
+  big,
+}: {
+  tone: string;
+  icon: typeof User;
+  label: string;
+  value?: string;
+  to?: "/join" | "/stats" | "/import";
+  onClick?: () => void;
+  big?: boolean;
+}) {
+  const body = (
+    <>
+      <span
+        className="flex h-10 w-10 items-center justify-center rounded-full bg-ink text-white"
+        aria-hidden
+      >
+        <Icon className="h-[18px] w-[18px]" />
+      </span>
+      {value === undefined ? (
+        <span className="font-semibold leading-tight">{label}</span>
+      ) : (
+        <span>
+          <span className="block text-xs font-medium">{label}</span>
+          <span
+            className={cn(
+              "num block font-bold leading-tight [overflow-wrap:anywhere]",
+              big ? "text-title" : "text-sm",
+            )}
+          >
+            {value}
+          </span>
+        </span>
+      )}
+    </>
+  );
+  const look = cn(
+    "pop press flex flex-1 flex-col justify-between gap-3 !rounded-[22px] p-4 text-left",
+    tone,
+  );
+  // Half the row each, until the phone's text size needs the whole row.
+  const style = { minWidth: `min(100%, ${9 * textZoom()}em)` };
+  return to ? (
+    <Link to={to} className={look} style={style}>
+      {body}
+    </Link>
+  ) : (
+    <button type="button" onClick={onClick} className={look} style={style}>
+      {body}
+    </button>
+  );
+}
+
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
@@ -607,7 +670,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 function Tile({ icon: Icon, tone }: { icon: typeof User; tone: string }) {
   return (
     <span
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-[#101014]"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-ink"
       style={{ background: tone }}
       aria-hidden
     >
@@ -635,7 +698,7 @@ function Row({
   const body = (
     <>
       <Tile icon={icon} tone={tone} />
-      {/* The value drops under the label when both don't fit; money is never cut. */}
+      {/* The value drops under the label when both don’t fit; money is never cut. */}
       <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
         <span className="font-medium">{label}</span>
         <span className="ml-auto min-w-0 text-right text-sm text-muted-foreground [overflow-wrap:anywhere]">

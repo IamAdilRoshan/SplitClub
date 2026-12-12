@@ -24,14 +24,14 @@ export type FriendBalance = {
   realName: string;
   /** + they owe me, − I owe them. */
   net: number;
-  /** `trip` marks a whole trip's money as one line; `code` is then the trip's. */
+  /** `trip` marks a whole trip’s money as one line; `code` is then the trip’s. */
   bills: { code: string; restaurant: string; amount: number; createdAt: number; trip?: boolean }[];
 };
 
 /** What one bill leaves each person: + still to receive, − still to send. Sums to zero. */
 export function billNet(bill: Bill): Record<string, number> {
   const b = breakdown(bill);
-  // Typed payments that don't add up to the bill can't be netted until they're fixed.
+  // Typed payments that don’t add up to the bill can’t be netted until they’re fixed.
   if (b.settle) return b.settle.problem === "amounts" ? {} : b.settle.net;
   const payer = payerOf(bill);
   const net: Record<string, number> = { [payer]: b.toCollect - b.collected };
@@ -39,7 +39,7 @@ export function billNet(bill: Bill): Record<string, number> {
   return net;
 }
 
-/** A "Got it" that needs a second look: `counted` false means it's left out of the totals. */
+/** A "Got it" that needs a second look: `counted` false means it’s left out of the totals. */
 export type OddReceipt = { to: string; amount: number; counted: boolean };
 
 /**
@@ -98,7 +98,7 @@ function countReceived(trip: TripView["trip"], bills: Bill[], net: Record<string
   return odd;
 }
 
-/** The whole trip as one ledger: every bill's balances, less trip money received, then matched. */
+/** The whole trip as one ledger: every bill’s balances, less trip money received, then matched. */
 export function tripSettle({ trip, bills }: TripView) {
   const net: Record<string, number> = {};
   for (const id of trip.memberIds) net[id] = 0;
@@ -107,7 +107,7 @@ export function tripSettle({ trip, bills }: TripView) {
   const odd = countReceived(trip, bills, net);
   for (const id in net) net[id] = r2(net[id]!);
   const transfers = matchUp(net).map((t) => {
-    // "I've paid" is a running total, so it clears itself once the receiver's total catches up.
+    // "I’ve paid" is a running total, so it clears itself once the receiver’s total catches up.
     const said =
       (trip.members[t.from]?.sent?.[t.to] ?? 0) - (trip.members[t.to]?.got?.[t.from] ?? 0);
     return { ...t, said: Number.isFinite(said) && said > 0 ? said : 0 };
@@ -118,14 +118,14 @@ export function tripSettle({ trip, bills }: TripView) {
     odd,
     /** Bills with items nobody has ticked: until then the payer carries them. */
     unpicked: bills.filter((b) => breakdown(b).unclaimed >= 0.5),
-    /** Bills whose "who paid" amounts don't match the total, left out until fixed. */
+    /** Bills whose "who paid" amounts don’t match the total, left out until fixed. */
     broken: bills.filter((b) => breakdown(b).settle?.problem === "amounts"),
   };
 }
 
 /**
- * The bills I paid on a trip, newest first, and whether each is cleared. Trip money isn't paid
- * bill by bill, so what I'm still owed is taken to belong to the newest ones.
+ * The bills I paid on a trip, newest first, and whether each is cleared. Trip money isn’t paid
+ * bill by bill, so what I’m still owed is taken to belong to the newest ones.
  */
 export function myTripBills(view: TripView, uid: string) {
   let owed = Math.max(0, tripSettle(view).net[uid] ?? 0);
@@ -139,7 +139,7 @@ export function myTripBills(view: TripView, uid: string) {
     });
 }
 
-/** Someone's name on a trip: the room's, else whatever a bill calls them. */
+/** Someone’s name on a trip: the room’s, else whatever a bill calls them. */
 export function tripName({ trip, bills }: TripView, id: string): string {
   return trip.members[id]?.name ?? bills.find((b) => b.members[id])?.members[id]!.name ?? "Guest";
 }
@@ -167,7 +167,7 @@ export type TripNews = {
   kind: "confirm" | "pick" | "added" | "changed" | "waiting" | "joined";
   title: string;
   detail: string;
-  /** The bill it's about; money confirmations are about the trip. */
+  /** The bill it’s about; money confirmations are about the trip. */
   bill?: Bill;
   /** Still asking something of me, so it counts on the bell however old it is. */
   open: boolean;
@@ -261,7 +261,7 @@ export function tripNews(trips: TripView[], uid: string): TripNews[] {
   return out.sort((a, b) => b.at - a.at);
 }
 
-/** Bills that aren't netted inside a trip I'm on. */
+/** Bills that aren’t netted inside a trip I’m on. */
 export function looseBills(bills: Bill[], trips: TripView[]): Bill[] {
   const codes = new Set(trips.map((t) => t.trip.code));
   return bills.filter((b) => !b.trip || !codes.has(b.trip));
@@ -278,8 +278,8 @@ export function friendKey(bill: Bill, memberId: string, name: string): string {
 }
 
 /**
- * People I've shared bills with, one entry per account (so two "Meera"s stay apart and a
- * renamed friend stays one person), with what's still unpaid. `nicknames` are my private labels.
+ * People I’ve shared bills with, one entry per account (so two "Meera"s stay apart and a
+ * renamed friend stays one person), with what’s still unpaid. `nicknames` are my private labels.
  */
 export function friendBalances(
   bills: Bill[],
@@ -386,7 +386,7 @@ export function friendBalances(
       });
     }
   }
-  // Friends added by hand show up even before you've split anything with them.
+  // Friends added by hand show up even before you’ve split anything with them.
   for (const [key, f] of Object.entries(added)) {
     if (key !== uid && !map.has(key))
       map.set(key, { key, name: "", realName: f.name, net: 0, bills: [] });
@@ -501,7 +501,7 @@ export type Activity = {
   code?: string;
 };
 
-/** My latest bills (quick splits included) and expenses. Friends joining or paying isn't here. */
+/** My latest bills (quick splits included) and expenses. Friends joining or paying isn’t here. */
 export function recentActivity(
   bills: Bill[],
   expenses: Expense[],
@@ -521,7 +521,7 @@ export function recentActivity(
       id: `b-${bill.code}`,
       at: mine ? bill.createdAt : (bill.members[uid]?.joinedAt ?? bill.createdAt),
       title: bill.restaurant,
-      detail: mine ? "Your bill" : `${bill.hostName}'s bill`,
+      detail: mine ? "Your bill" : `${bill.hostName}’s bill`,
       amount: -myShare(bill, uid),
       code: bill.code,
     });
@@ -530,14 +530,14 @@ export function recentActivity(
 }
 
 /**
- * What I usually spend on: a note I've saved on 3 or more different days in the last 30, with
+ * What I usually spend on: a note I’ve saved on 3 or more different days in the last 30, with
  * the amount I pay for it most often. Nothing is suggested until my own history shows it.
  */
 export function usualExpenses(expenses: Expense[], now = Date.now()) {
   const groups = new Map<string, Expense[]>();
   for (const e of expenses) {
     const key = e.note.trim().toLowerCase();
-    // Statement rows (st_…) aren't habits I typed, so they never become one-tap suggestions.
+    // Statement rows (st_…) aren’t habits I typed, so they never become one-tap suggestions.
     if (!key || e.id.startsWith("st_") || e.createdAt < now - 30 * 86_400_000) continue;
     groups.set(key, [...(groups.get(key) ?? []), e]);
   }

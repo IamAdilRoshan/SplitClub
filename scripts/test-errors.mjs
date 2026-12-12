@@ -9,5 +9,5 @@ const odd = errorText(new FirebaseError("internal", "Firebase: INTERNAL ASSERTIO
 assert.ok(!odd.includes("ASSERTION") && odd.includes("(internal)"));
 // Our own messages pass through.
 assert.equal(errorText(new Error("That item was removed.")), "That item was removed.");
-assert.equal(errorText(undefined), "That didn't work. Try again.");
+assert.equal(errorText(undefined), "That didn’t work. Try again.");
 console.log("error tests passed");

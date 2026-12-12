@@ -6,7 +6,7 @@ import { openSheets } from "@/hooks/use-android-back";
 import { lockOn, ScreenLock, shouldLock } from "@/lib/lock";
 import { Button } from "./kit";
 
-/** Covers the app until the phone's owner unlocks it. The screen underneath stays as it was. */
+/** Covers the app until the phone’s owner unlocks it. The screen underneath stays as it was. */
 export function AppLock() {
   const [locked, setLocked] = useState(false);
   const asking = useRef(false);
@@ -34,11 +34,11 @@ export function AppLock() {
     let leftAt: number | null = null;
     const sub = App.addListener("appStateChange", ({ isActive }) => {
       if (!isActive) {
-        // The passcode screen itself takes the app away; that isn't leaving.
+        // The passcode screen itself takes the app away; that isn’t leaving.
         if (!asking.current) leftAt = Date.now();
         return;
       }
-      // Came back to a cover that's already up: ask again, unless we only just asked.
+      // Came back to a cover that’s already up: ask again, unless we only just asked.
       if (covered.current) {
         if (leftAt !== null) void unlock();
       } else if (lockOn() && shouldLock(leftAt, Date.now())) setLocked(true);

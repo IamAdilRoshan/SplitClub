@@ -43,7 +43,7 @@ import {
 import { DEFAULT_BUDGET, removeExpense } from "@/lib/profile";
 import { inr } from "@/lib/split";
 import type { Bill, Expense } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, shortInr } from "@/lib/utils";
 
 export const Route = createFileRoute("/stats")({
   head: () => ({ meta: [{ title: "Money — SplitClub" }] }),
@@ -111,7 +111,7 @@ function Stats() {
     const rows = [["Date", "Item", "Type", "Category", "Amount (INR)"]];
     for (const l of lines) {
       rows.push([
-        // "en-CA" writes YYYY-MM-DD, in the phone's own time zone (UTC was a day early).
+        // "en-CA" writes YYYY-MM-DD, in the phone’s own time zone (UTC was a day early).
         new Date(l.createdAt).toLocaleDateString("en-CA"),
         l.title,
         l.kind === "bill" ? "Bill share" : "Expense",
@@ -121,7 +121,7 @@ function Stats() {
     }
     const csv = rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
     const name = `splitclub-${new Date(month.from).toLocaleDateString("en-CA").slice(0, 7)}.csv`;
-    // The Android app can't download files, so it saves the CSV and opens the share sheet.
+    // The Android app can’t download files, so it saves the CSV and opens the share sheet.
     if (Capacitor.isNativePlatform()) {
       try {
         const { uri } = await Filesystem.writeFile({
@@ -133,7 +133,7 @@ function Stats() {
         await Share.share({ title: name, url: uri });
       } catch (e) {
         // Closing the share sheet also lands here; only report real failures.
-        if (!/cancel/i.test(String(e))) toast.error("Couldn't export the CSV. Try again.");
+        if (!/cancel/i.test(String(e))) toast.error("Couldn’t export the CSV. Try again.");
       }
       return;
     }
@@ -201,7 +201,9 @@ function Stats() {
               <p className="mt-1 inline-block rounded-full bg-button px-3 py-1 text-xs font-medium text-primary-foreground">
                 {delta === 0
                   ? "Same as"
-                  : `${Math.abs(delta)}% ${delta > 0 ? "more than" : "less than"}`}{" "}
+                  : delta > 999
+                    ? "Far more than"
+                    : `${Math.abs(delta)}% ${delta > 0 ? "more than" : "less than"}`}{" "}
                 {running && "this time in "}
                 {new Date(prev!.from).toLocaleDateString("en-IN", { month: "long" })}
               </p>
@@ -278,12 +280,12 @@ function MonthBars({
   return (
     <figure className="mt-3">
       <p className="num flex items-center justify-end gap-1.5 text-xs font-medium">
-        <span className="w-5 border-t-2 border-dashed border-[#101014]/60" aria-hidden />
+        <span className="w-5 border-t-2 border-dashed border-ink/60" aria-hidden />
         Budget {inr(budget)}
       </p>
       <div className="relative">
         <div
-          className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-[#101014]/45"
+          className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-ink/45"
           style={{ bottom: 22 + (budget / max) * H }}
           aria-hidden
         />
@@ -301,8 +303,8 @@ function MonthBars({
                 <span
                   className={cn(
                     "bar-rise w-full rounded-[10px]",
-                    i === selected ? "bg-[#101014]" : "bg-white/65",
-                    i === last && i !== selected && "border-2 border-dashed border-[#101014]",
+                    i === selected ? "bg-ink" : "bg-white/65",
+                    i === last && i !== selected && "border-2 border-dashed border-ink",
                   )}
                   style={{
                     height: Math.max(8, (s.amount / max) * H),
@@ -348,7 +350,7 @@ type Group = { cat: Category; total: number; lines: SpendLine[] };
 const categoryOf = (l: SpendLine): CategoryId => (l.kind === "bill" ? "food" : categorize(l.title));
 
 /**
- * Where the month's money went: a colour block per category, biggest first. Tapping one opens
+ * Where the month’s money went: a colour block per category, biggest first. Tapping one opens
  * its items, so the page never lists every chai.
  */
 function CategoryBreakdown({
@@ -390,7 +392,7 @@ function CategoryBreakdown({
                 style={{ "--block": g.cat.color } as React.CSSProperties}
               >
                 <span className="flex w-full items-center justify-between">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#101014] text-white">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-ink text-white">
                     <Icon className="h-5 w-5" />
                   </span>
                   <span className="num text-sm font-semibold">{pct}%</span>
@@ -410,7 +412,7 @@ function CategoryBreakdown({
                 </span>
                 <span className="block h-1.5 w-full rounded-full bg-white/60" aria-hidden>
                   <span
-                    className="meter-fill block h-full rounded-full bg-[#101014]"
+                    className="meter-fill block h-full rounded-full bg-ink"
                     style={{ width: `${pct}%` }}
                   />
                 </span>
@@ -447,14 +449,14 @@ function CategoryHero({ group, total }: { group: Group; total: number }) {
   return (
     <div className="pop mb-3 p-4" style={{ "--block": group.cat.color } as React.CSSProperties}>
       <div className="flex items-center gap-3">
-        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#101014] text-white">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ink text-white">
           <Icon className="h-6 w-6" />
         </span>
         <p className="num text-display font-bold leading-none">{inr(group.total)}</p>
       </div>
-      <dl className="mt-4 grid grid-cols-3 gap-2">
+      <dl className="mt-4 flex flex-wrap gap-2">
         {stats.map((x) => (
-          <div key={x.label} className="rounded-[16px] bg-white/55 px-2 py-2 text-center">
+          <div key={x.label} className="flex-1 rounded-[16px] bg-white/55 px-2 py-2 text-center">
             <dd className="num text-base font-bold">{x.value}</dd>
             <dt className="text-xs">{x.label}</dt>
           </div>
@@ -470,15 +472,16 @@ function ItemList({ lines, uid, color }: { lines: SpendLine[]; uid: string; colo
     try {
       const undo = await removeExpense(uid, id);
       toast.success("Expense removed", {
-        duration: 6000,
+        duration: Infinity,
+        closeButton: true,
         action: {
           label: "Undo",
           onClick: () =>
-            void undo().catch(() => toast.error("Couldn't bring it back. Add it again.")),
+            void undo().catch(() => toast.error("Couldn’t bring it back. Add it again.")),
         },
       });
     } catch {
-      toast.error("Couldn't remove that expense. Check your connection and try again.");
+      toast.error("Couldn’t remove that expense. Check your connection and try again.");
     }
   };
   const day = (t: number) =>
@@ -491,7 +494,7 @@ function ItemList({ lines, uid, color }: { lines: SpendLine[]; uid: string; colo
           <li key={l.id} className="flex items-center gap-3 rounded-[20px] bg-secondary p-2.5">
             {/* The date as a small calendar leaf in the category colour. */}
             <span
-              className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-[14px] text-[#101014]"
+              className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-[14px] text-ink"
               style={{ background: color }}
               aria-hidden
             >
@@ -573,13 +576,7 @@ function LastWeek({
             )}
           >
             {d.label}
-            <b className="num text-xs">
-              {d.amount === 0
-                ? "–"
-                : d.amount >= 1000
-                  ? `₹${(d.amount / 1000).toFixed(1)}k`
-                  : inr(Math.round(d.amount))}
-            </b>
+            <b className="num text-xs">{d.amount === 0 ? "–" : shortInr(d.amount)}</b>
           </span>
         ))}
       </div>

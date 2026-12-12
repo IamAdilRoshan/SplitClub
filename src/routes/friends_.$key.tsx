@@ -24,7 +24,7 @@ export const Route = createFileRoute("/friends_/$key")({
   ),
 });
 
-/** One friend: who they are to me, what is open between us, and everything we've split. */
+/** One friend: who they are to me, what is open between us, and everything we’ve split. */
 function FriendPage() {
   const { key } = Route.useParams();
   const navigate = useNavigate();
@@ -80,7 +80,7 @@ function FriendPage() {
         </Link>
       )}
 
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="flex flex-wrap gap-2.5 [&>*]:flex-1">
         <div className="pop pop-blue p-4">
           <p className="num text-title font-bold leading-tight">{together.size}</p>
           <p className="text-xs">{together.size === 1 ? "bill" : "bills"} together</p>
@@ -114,7 +114,8 @@ function FriendPage() {
             void setFriend(user.uid, friend.key, null)
               .then(() => {
                 toast.success(`Removed ${friend.name}`, {
-                  duration: 6000,
+                  duration: Infinity,
+                  closeButton: true,
                   action: {
                     label: "Undo",
                     onClick: () => void setFriend(user.uid, friend.key, was).catch(failed),
@@ -138,7 +139,7 @@ function Picture({ name, uid }: { name: string; uid: string }) {
   const [turns, setTurns] = useState(0);
   if (!face?.photo || !face.look)
     return (
-      <span className="rounded-full bg-white ring-4 ring-[#101014]">
+      <span className="rounded-full bg-white ring-4 ring-ink">
         <Avatar name={name} uid={uid} size={112} />
       </span>
     );
@@ -146,7 +147,7 @@ function Picture({ name, uid }: { name: string; uid: string }) {
     <>
       <FaceFlip
         size={112}
-        label={`Turn ${name}'s picture`}
+        label={`Turn ${name}’s picture`}
         turns={turns}
         onTurn={setTurns}
         front={<img src={face.photo} alt="Photo" className="h-full w-full object-cover" />}
@@ -189,7 +190,7 @@ function Nickname({ friend, uid }: { friend: FriendBalance; uid: string }) {
             aria-label={`Nickname for ${friend.realName}`}
             className="field min-w-0 flex-1"
             maxLength={30}
-            placeholder="Nickname, or leave empty"
+            placeholder="Nickname"
             value={value}
             onChange={(e) => setValue(e.target.value)}
           />
@@ -232,10 +233,10 @@ function FriendBills({ bills }: { bills: FriendBalance["bills"] }) {
             key={b.code}
             to={b.trip ? "/trips/$code" : "/bill/$code"}
             params={{ code: b.code }}
-            className="press flex items-center gap-3 rounded-[22px] bg-card px-4 py-3"
+            className="press flex flex-wrap items-center gap-3 rounded-[22px] bg-card px-4 py-3"
           >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{b.restaurant}</span>
+            <span className="max-w-full flex-1">
+              <span className="block break-words font-medium">{b.restaurant}</span>
               <span className="block text-xs text-muted-foreground">
                 {new Date(b.createdAt).toLocaleDateString("en-IN", {
                   day: "numeric",
@@ -244,7 +245,7 @@ function FriendBills({ bills }: { bills: FriendBalance["bills"] }) {
               </span>
             </span>
             {b.amount < 0 ? (
-              <span className="num rounded-full bg-[var(--c-orange)] px-4 py-2 text-sm font-semibold text-[#101014]">
+              <span className="num rounded-full bg-[var(--c-orange)] px-4 py-2 text-sm font-semibold text-ink">
                 Pay {inr(-b.amount)}
               </span>
             ) : (

@@ -1,3 +1,4 @@
+import { buttonClass } from "@/components/kit";
 import {
   Outlet,
   Link,
@@ -17,13 +18,10 @@ function NotFoundComponent() {
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
+          The page you’re looking for doesn’t exist or has been moved.
         </p>
         <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
+          <Link to="/" className={buttonClass("primary")}>
             Go home
           </Link>
         </div>
@@ -40,10 +38,10 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
     <div className="flex min-h-dvh items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          This page didn’t load
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          This screen hit a problem. Your saved bills aren't affected. Try again, or go home.
+          This screen hit a problem. Your saved bills aren’t affected. Try again, or go home.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
@@ -73,7 +71,7 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { name: "theme-color", content: "#0b0b0d" },
-      // Opened from the Home Screen, it runs on its own, without Safari's bars.
+      // Opened from the Home Screen, it runs on its own, without Safari’s bars.
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "SplitClub" },
@@ -137,8 +135,25 @@ function RootComponent() {
   useAndroidBack();
   useUpdateNotice();
   useAppLinks();
+  const router = useRouter();
 
-  // Clock and battery icons follow the app's theme, which may differ from the phone's.
+  // Screen readers and keyboards follow to the new screen, unless it took focus itself.
+  useEffect(
+    () =>
+      router.subscribe("onResolved", ({ fromLocation, toLocation }) => {
+        if (!fromLocation || fromLocation.pathname === toLocation.pathname) return;
+        setTimeout(() => {
+          if (document.activeElement !== document.body) return;
+          const main = document.querySelector("main");
+          if (!main) return;
+          main.tabIndex = -1;
+          main.focus({ preventScroll: true });
+        }, 100);
+      }),
+    [router],
+  );
+
+  // Clock and battery icons follow the app’s theme, which may differ from the phone’s.
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const style = theme === "light" ? SystemBarsStyle.Light : SystemBarsStyle.Dark;

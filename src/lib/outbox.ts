@@ -58,7 +58,7 @@ export function onOutbox(listener: () => void): () => void {
 export const putQueued = (uid: string, q: Queued) =>
   write(uid, [...readOutbox(uid).filter((x) => x.code !== q.code), q]);
 
-/** Changes one that's still noted; one already sent or dismissed stays gone. */
+/** Changes one that’s still noted; one already sent or dismissed stays gone. */
 export function patchQueued(uid: string, code: string, patch: Partial<Queued>) {
   const list = readOutbox(uid);
   if (list.some((x) => x.code === code))
@@ -83,7 +83,7 @@ export const forgetOutbox = (uid: string) => write(uid, []);
 export const stillWaiting = (list: Queued[], now: number, online: boolean) =>
   list.filter((q) => !q.failed && (!online || now - q.at >= GRACE));
 
-/** What the server holds for a noted expense. `half`: the bill arrived, its sharers didn't. */
+/** What the server holds for a noted expense. `half`: the bill arrived, its sharers didn’t. */
 export function arrived(bill: Bill | null, uid: string, trip: string): "sent" | "half" | "lost" {
   if (!bill || bill.hostId !== uid || bill.trip !== trip) return "lost";
   const ticked = Object.values(bill.members).some((m) => Object.keys(m.claims ?? {}).length > 0);

@@ -20,7 +20,7 @@ export function FaceFlip({
   label: string;
 }) {
   const from = useRef<number | null>(null);
-  const side = "absolute inset-0 overflow-hidden rounded-full bg-white ring-4 ring-[#101014]";
+  const side = "absolute inset-0 overflow-hidden rounded-full bg-white ring-4 ring-ink";
   return (
     <button
       type="button"

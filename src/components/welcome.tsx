@@ -31,7 +31,7 @@ const SLIDES = [
     colour: "#d3f564",
     seal: "mine",
     title: "Get paid on UPI",
-    body: "See who has paid and who hasn't.",
+    body: "See who has paid and who hasn’t.",
   },
   {
     colour: "#ffbd59",
@@ -46,7 +46,7 @@ export function hasSeenWelcome(): boolean {
   try {
     return localStorage.getItem(KEY) === "1";
   } catch {
-    return true; // storage blocked: don't trap people in the walkthrough
+    return true; // storage blocked: don’t trap people in the walkthrough
   }
 }
 
@@ -59,7 +59,7 @@ function markSeen() {
 }
 
 /**
- * Moves a slide's piece in or out. The page itself never travels: the lines sweep across,
+ * Moves a slide’s piece in or out. The page itself never travels: the lines sweep across,
  * then the next picture and words fade up into place, one after another.
  */
 function fade(on: boolean, side: number, delay: number): CSSProperties {
@@ -93,7 +93,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
 
   return (
     <main
-      className="fixed inset-0 z-[46] flex touch-pan-y flex-col overflow-hidden text-[#101014] transition-colors duration-700"
+      className="fixed inset-0 z-[46] flex touch-pan-y flex-col overflow-hidden text-ink transition-colors duration-700"
       style={{ backgroundColor: SLIDES[i]!.colour }}
       onPointerDown={(e) => (from.current = e.clientX)}
       onPointerUp={(e) => {
@@ -193,7 +193,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
                 {/* The shadow shrinks as the seal floats up. */}
                 <span
                   aria-hidden
-                  className="shadow-float absolute bottom-[5%] h-[6%] w-[58%] rounded-[50%] bg-[#101014]/20"
+                  className="shadow-float absolute bottom-[5%] h-[6%] w-[58%] rounded-[50%] bg-ink/20"
                 />
                 <picture className="relative mb-[7%] w-[90%]">
                   {s.live && (
@@ -230,7 +230,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
             <span
               key={s.seal}
               className={cn(
-                "h-2 rounded-full bg-[#101014] transition-all duration-300",
+                "h-2 rounded-full bg-ink transition-[width,opacity] duration-300",
                 n === i ? "w-7" : "w-2 opacity-30",
               )}
             />
@@ -273,7 +273,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
           )}
           <span
             className={cn(
-              "flex h-14 items-center justify-center gap-2 rounded-full bg-[#101014] font-semibold text-white",
+              "flex h-14 items-center justify-center gap-2 rounded-full bg-ink font-semibold text-white",
               last ? "w-full" : "w-14",
             )}
           >

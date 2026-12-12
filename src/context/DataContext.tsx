@@ -24,7 +24,7 @@ type Data = {
   bills: Bill[];
   expenses: Expense[];
   ready: boolean;
-  /** Something didn't load: what's on screen may be missing things. */
+  /** Something didn’t load: what’s on screen may be missing things. */
   problem: "failed" | "unreachable" | null;
   retry: () => void;
   /** Friend requests waiting for my answer, and mine waiting for theirs. */
@@ -102,7 +102,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       },
     );
   }, [user, attempt, note]);
-  // An empty phone copy isn't an answer yet, so lists keep waiting rather than say "none".
+  // An empty phone copy isn’t an answer yet, so lists keep waiting rather than say "none".
   const ready = received && (!unconfirmed || slow);
 
   useEffect(() => {
@@ -180,7 +180,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           setTripBills((all) => ({ ...all, [code]: list }));
           note(code, false);
         },
-        // Can't read them: drop the trip, so its bills still count one by one.
+        // Can’t read them: drop the trip, so its bills still count one by one.
         () => {
           setTripBills(({ [code]: _gone, ...rest }) => rest);
           note(code, true);

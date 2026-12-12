@@ -1,4 +1,4 @@
-/** Trip rooms. Expenses live in `bills` (see createTripExpense); this is who's in the room. */
+/** Trip rooms. Expenses live in `bills` (see createTripExpense); this is who’s in the room. */
 import {
   arrayUnion,
   collection,
@@ -32,7 +32,7 @@ export async function createTrip(
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = makeRoomCode();
     const created = await runTransaction(db, async (tx) => {
-      // Not a bill's code either: one Join box takes both.
+      // Not a bill’s code either: one Join box takes both.
       if ((await tx.get(tripRef(code))).exists()) return false;
       if ((await tx.get(doc(db, "bills", code))).exists()) return false;
       const trip: Trip = {
@@ -48,7 +48,7 @@ export async function createTrip(
     });
     if (created) return code;
   }
-  throw new Error("Couldn't create a trip code. Please try again.");
+  throw new Error("Couldn’t create a trip code. Try again.");
 }
 
 export async function tripExists(code: string): Promise<boolean> {
@@ -73,7 +73,7 @@ export async function joinTrip(
   me: { name: string; upi: string },
 ): Promise<void> {
   const { db } = firebase();
-  // Checked first: writing the entry again would wipe what's recorded as paid.
+  // Checked first: writing the entry again would wipe what’s recorded as paid.
   await runTransaction(db, async (tx) => {
     const trip = (await tx.get(tripRef(code))).data() as Trip | undefined;
     if (!trip) throw new Error("This trip no longer exists.");
@@ -101,7 +101,7 @@ export async function setTripUpi(code: string, uid: string, upi: string): Promis
   await updateDoc(tripRef(code), { [`members.${uid}.upi`]: upi.slice(0, 60) });
 }
 
-/** "I've paid" towards someone (null takes it back). Stored as the running total sent. */
+/** "I’ve paid" towards someone (null takes it back). Stored as the running total sent. */
 export async function setTripSent(
   code: string,
   from: string,
@@ -111,7 +111,7 @@ export async function setTripSent(
   await updateDoc(tripRef(code), { [`members.${from}.sent.${to}`]: total ?? deleteField() });
 }
 
-/** The receiver's "Got it". `before` is the total they saw, so a double tap can't count twice. */
+/** The receiver’s "Got it". `before` is the total they saw, so a double tap can’t count twice. */
 export async function confirmTripReceived(
   code: string,
   from: string,

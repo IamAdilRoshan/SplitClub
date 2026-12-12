@@ -1,6 +1,9 @@
 import type { Bill, Item } from "./types";
 
 /** Round to paise (2 decimals). The only rounding money goes through. */
+/** The most one amount can be: ₹1 crore. Past it, it’s a typing slip. */
+export const MAX_RUPEES = 10_000_000;
+
 export const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Paise are shown whenever there are any; `decimals: true` forces them (₹120.00). */
@@ -25,8 +28,8 @@ export function newId(): string {
 }
 
 /**
- * What one person ticked on an item. People write their own claims and the database rules can't
- * check each one, so only a whole number counts, up to the item's pieces (1 if it's shared).
+ * What one person ticked on an item. People write their own claims and the database rules can’t
+ * check each one, so only a whole number counts, up to the item’s pieces (1 if it’s shared).
  */
 export function claimOf(bill: Bill, item: Item, uid: string): number {
   const n = bill.members[uid]?.claims?.[item.id] ?? 0;
@@ -56,14 +59,14 @@ export type PersonShare = {
   tax: number;
   /** Their equal part of delivery/packaging/platform fees, part of `extras`. */
   fees: number;
-  /** Their part of the bill's discount. */
+  /** Their part of the bill’s discount. */
   off: number;
   /** GST + service + tip + fees. */
   extras: number;
   /** Whole rupees. Non-hosts are rounded; the host absorbs the rounding. */
   total: number;
   paid: boolean;
-  /** True when `total` is the amount recorded at payment, not today's calculation. */
+  /** True when `total` is the amount recorded at payment, not today’s calculation. */
   frozen: boolean;
 };
 
@@ -81,7 +84,7 @@ export type Breakdown = {
   unclaimed: number;
   toCollect: number;
   collected: number;
-  /** Set when the host alone didn't pay: who sends what to whom. */
+  /** Set when the host alone didn’t pay: who sends what to whom. */
   settle?: Settlement;
 };
 
@@ -123,7 +126,7 @@ function allocate(
   return { parts, left };
 }
 
-/** Who paid the bill: `paidBy` if they're still at the table, else the host. */
+/** Who paid the bill: `paidBy` if they’re still at the table, else the host. */
 export const payerOf = (bill: Bill): string =>
   bill.paidBy && Object.prototype.hasOwnProperty.call(bill.members, bill.paidBy)
     ? bill.paidBy
@@ -138,7 +141,7 @@ export const isShared = (bill: Bill): boolean =>
   payerOf(bill) !== bill.hostId ||
   Object.values(bill.members).some((m) => Object.values(m.got ?? {}).some((n) => n > 0));
 
-/** Where to pay someone on a bill, or "" if they haven't given a usable UPI ID. */
+/** Where to pay someone on a bill, or "" if they haven’t given a usable UPI ID. */
 export function upiOf(bill: Bill, id: string): string {
   const upi = bill.members[id]?.upi || (id === bill.hostId ? bill.upi : "");
   return isUpi(upi) ? upi.trim() : "";
@@ -175,7 +178,7 @@ export function matchUp(net: Record<string, number>): Transfer[] {
   return out;
 }
 
-/** `total` split `n` ways to the paisa; the first few carry what doesn't divide. */
+/** `total` split `n` ways to the paisa; the first few carry what doesn’t divide. */
 export function splitEvenly(total: number, n: number): number[] {
   const paise = Math.round(total * 100);
   const each = Math.floor(paise / n);
@@ -232,9 +235,9 @@ function settle(bill: Bill, people: PersonShare[], total: number, unclaimed: num
  * - Claimed items split by portions claimed; whole-table items split equally.
  * - Unclaimed items and untaken pieces fall to the host (they paid the restaurant).
  * - GST follows each item: an item with its own rate (e.g. 18%) is taxed at that rate on the
- *   share each person had of it; the rest of the bill's GST spreads over the other items in
+ *   share each person had of it; the rest of the bill’s GST spreads over the other items in
  *   proportion to what each person ate of them.
- * - Service charge and tip are shared in proportion to each person's food.
+ * - Service charge and tip are shared in proportion to each person’s food.
  * - Delivery, packaging and platform fees are split equally between everyone at the table.
  */
 export function breakdown(bill: Bill): Breakdown {
@@ -243,7 +246,7 @@ export function breakdown(bill: Bill): Breakdown {
   const zero = () => Object.fromEntries(ids.map((id) => [id, 0])) as Record<string, number>;
   const food = zero();
   const ownRateTax = zero(); // tax from items with their own GST rate
-  const otherFood = zero(); // food from items that use the bill's general GST
+  const otherFood = zero(); // food from items that use the bill’s general GST
   let foodTotal = 0;
   let unclaimed = 0;
   let explicitTax = 0;
@@ -263,7 +266,7 @@ export function breakdown(bill: Bill): Breakdown {
     }
   }
 
-  // The bill's GST beyond what per-item rates explain is spread over the other items.
+  // The bill’s GST beyond what per-item rates explain is spread over the other items.
   const restTax = restFood > 0 ? Math.max(0, (bill.taxAmount || 0) - explicitTax) : 0;
   const taxTotal = explicitTax + restTax;
   const serviceTip = (bill.serviceCharge || 0) + (bill.tip || 0);
@@ -357,7 +360,7 @@ export function breakdown(bill: Bill): Breakdown {
 
 /**
  * False for a bill that would break a screen. Anyone can put you on a bill, and the database
- * rules can't look inside each item or person, so a damaged one is left out instead.
+ * rules can’t look inside each item or person, so a damaged one is left out instead.
  */
 export function isSound(bill: Bill): boolean {
   try {

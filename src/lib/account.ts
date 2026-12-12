@@ -30,7 +30,7 @@ export let deletingAccount = false;
 
 /**
  * Firebase only removes a sign-in that is fresh. Prove who they are before anything is
- * deleted, so a refusal can't leave a half-deleted account.
+ * deleted, so a refusal can’t leave a half-deleted account.
  */
 async function confirmIdentity(user: User) {
   const last = Date.parse(user.metadata.lastSignInTime ?? "");

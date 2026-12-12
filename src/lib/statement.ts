@@ -1,7 +1,7 @@
 /**
  * Read bank and UPI-app statements on the device. Everything here is plain text in, rows out:
  * no network, and nothing from a statement ever goes into an error message.
- * shortcut: pattern matching on common Indian layouts, not any bank's spec; the preview lets
+ * shortcut: pattern matching on common Indian layouts, not any bank’s spec; the preview lets
  * people untick wrong rows, and a new layout means a new fixture in scripts/test-statement.mjs.
  */
 
@@ -10,7 +10,7 @@ export type Txn = {
   date: number;
   amount: number;
   note: string;
-  /** False when the file doesn't say whether the money went out or came in. */
+  /** False when the file doesn’t say whether the money went out or came in. */
   sure: boolean;
 };
 
@@ -45,7 +45,7 @@ export function parseDate(text: string, atStart = true): number | null {
   return null;
 }
 
-/** "1,23,456.00 Dr", "₹ 250", "-40.5", "(99.00)". Null for anything that isn't just money. */
+/** "1,23,456.00 Dr", "₹ 250", "-40.5", "(99.00)". Null for anything that isn’t just money. */
 export function parseAmount(text: string): { value: number; mark: "dr" | "cr" | null } | null {
   const t = text.replace(/₹|rs\.?|inr|\s|,/gi, "");
   const m = /^(\()?([+-])?(\d{1,10}(?:\.\d{1,2})?)\)?(dr|cr)?\.?$/i.exec(t);
@@ -291,7 +291,7 @@ export function htmlRows(text: string): string[][] {
   );
 }
 
-/** The files inside a zip that `want` asks for, unpacked with the platform's own inflater. */
+/** The files inside a zip that `want` asks for, unpacked with the platform’s own inflater. */
 async function unzip(bytes: Uint8Array, want: (name: string) => boolean) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = bytes.length - 22;
@@ -349,7 +349,7 @@ export async function xlsxRows(bytes: Uint8Array): Promise<string[][]> {
   });
 }
 
-/** Any statement that isn't a PDF. */
+/** Any statement that isn’t a PDF. */
 export async function fromSheet(bytes: Uint8Array): Promise<Txn[]> {
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) return fromTable(await xlsxRows(bytes));
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf)

@@ -145,7 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!credential?.idToken) throw new Error("Google sign-in was cancelled.");
       const cred = GoogleAuthProvider.credential(credential.idToken, credential.accessToken);
       if (current?.isAnonymous) {
-        // Keep the guest's bills; if this Google account already exists, just sign in to it.
+        // Keep the guest’s bills; if this Google account already exists, just sign in to it.
         await linkWithCredential(current, cred).catch(() => signInWithCredential(auth, cred));
         return;
       }
@@ -154,7 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const provider = new GoogleAuthProvider();
     if (current?.isAnonymous) {
-      // Keep the guest's bills by upgrading the anonymous account.
+      // Keep the guest’s bills by upgrading the anonymous account.
       try {
         await linkWithPopup(current, provider);
         return;
@@ -196,7 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const { auth, db } = firebase();
     const uid = auth.currentUser?.uid;
-    // Nothing still waiting to be sent? Then this phone's copy of the account can go too.
+    // Nothing still waiting to be sent? Then this phone’s copy of the account can go too.
     const sent = await Promise.race([
       waitForPendingWrites(db).then(
         () => true,

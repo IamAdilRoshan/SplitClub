@@ -26,7 +26,7 @@ import { createBill } from "@/lib/bills";
 import { useDraft, useSavedDraft } from "@/hooks/use-draft";
 import { saveDraft } from "@/lib/draft";
 import { payKey } from "@/lib/upi";
-import { inr, isUpi, newId, r2 } from "@/lib/split";
+import { inr, isUpi, newId, r2, MAX_RUPEES } from "@/lib/split";
 import type { Item } from "@/lib/types";
 import type { ReadBill } from "@/lib/receipt";
 import { canScan, scanBill } from "@/lib/scan";
@@ -46,7 +46,7 @@ export const Route = createFileRoute("/create")({
     scan?: string | undefined;
     trip?: string | undefined;
   } => ({
-    // From Home's "Scan the bill": open the camera straight away.
+    // From Home’s "Scan the bill": open the camera straight away.
     scan: text(s["scan"]),
     place: text(s["place"]),
     paid: text(s["paid"]),
@@ -83,7 +83,7 @@ const dayOf = (ms: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-/** The chosen day as a time: now if it's today, else midday that day (never in the future). */
+/** The chosen day as a time: now if it’s today, else midday that day (never in the future). */
 const timeOf = (day: string) => {
   if (!day || day >= dayOf(Date.now())) return Date.now();
   const [y, m, d] = day.split("-").map(Number);
@@ -139,11 +139,12 @@ const UNDO = "undo-bill";
 
 type Scanned = Awaited<ReturnType<typeof scanBill>>;
 
-/** A typed receipt line, cleaned up; or what's wrong with it. */
+/** A typed receipt line, cleaned up; or what’s wrong with it. */
 function parseLine(name: string, price: string): { name: string; price: number } | string {
   const value = r2(parseFloat(price));
   if (!name.trim()) return "Enter the item name.";
   if (!(value > 0)) return "Enter the price.";
+  if (value > MAX_RUPEES) return "That price is too big. Check it.";
   return { name: name.trim().slice(0, 60), price: value };
 }
 
@@ -152,7 +153,7 @@ function CreateBill() {
   const { user, profile, updateProfile } = useAuth();
   const search = Route.useSearch();
   const trip = search.trip;
-  // A trip's half-typed bill stays with that trip.
+  // A trip’s half-typed bill stays with that trip.
   const draftKey = trip ? `create:${user?.uid}:${trip}` : `create:${user?.uid}`;
   const kept = useSavedDraft<BillDraft>(draftKey);
   // A fresh hand-over from Scan & pay wins over an older draft.
@@ -161,19 +162,19 @@ function CreateBill() {
   const from = handed || saved?.from || "";
   const [restaurant, setRestaurant] = useState(saved?.restaurant ?? search.place ?? "");
   const paid = parseFloat(search.paid ?? "") || 0;
-  // In the app, New bill starts by asking: scan the shop's QR and pay, or type the bill out.
+  // In the app, New bill starts by asking: scan the shop’s QR and pay, or type the bill out.
   const typing = search.mode === "type" || !canScan() || Boolean(search.place || saved);
   const showForm = () => void navigate({ to: "/create", search: { mode: "type", trip } });
   // The scan under way: the camera is open, then its photo is read, then the result replays.
   const [scan, setScan] = useState<{ photo?: string; result?: Scanned } | null>(null);
   const scanning = scan !== null;
-  // The scanned bill's photo, kept on the receipt to compare with.
-  // shortcut: not saved in the draft, so it's gone if the app restarts; store it if people miss it.
+  // The scanned bill’s photo, kept on the receipt to compare with.
+  // shortcut: not saved in the draft, so it’s gone if the app restarts; store it if people miss it.
   const [photo, setPhoto] = useState<string | null>(null);
   const [viewPhoto, setViewPhoto] = useState(false);
   // The line being fixed.
   const [editingId, setEditingId] = useState<string | null>(null);
-  // What the bill photo said, to compare with what's typed in.
+  // What the bill photo said, to compare with what’s typed in.
   const [read, setRead] = useState<ReadBill | null>(null);
 
   const scanPhoto = () => setScan({});
@@ -183,7 +184,7 @@ function CreateBill() {
     try {
       const result = await scanBill(photo);
       if (result.bill.items.length) return setScan({ photo, result });
-      toast.error("Couldn't find any items on that photo. Try again, or type it out.");
+      toast.error("Couldn’t find any items on that photo. Try again, or type it out.");
     } catch (e) {
       toast.error(authErrorMessage(e));
     }
@@ -211,7 +212,7 @@ function CreateBill() {
   useEffect(() => {
     if (!search.scan || !canScan() || autoScanned.current) return;
     autoScanned.current = true;
-    // Drop ?scan first, so Back doesn't reopen the camera.
+    // Drop ?scan first, so Back doesn’t reopen the camera.
     void navigate({ to: "/create", search: { trip }, replace: true }).then(scanPhoto);
   });
   const [hostName, setHostName] = useState(saved?.hostName ?? "");
@@ -270,7 +271,8 @@ function CreateBill() {
     const also = { perItemGst, date, read, photo };
     toast("Bill cleared", {
       id: UNDO,
-      duration: 8000,
+      duration: Infinity,
+      closeButton: true,
       action: {
         label: "Undo",
         onClick: () => {
@@ -318,9 +320,9 @@ function CreateBill() {
 
   const food = items.reduce((s, i) => s + i.price, 0);
   // GST: items with their own rate are taxed at it; the GST box covers everything else,
-  // either as a rate ("5%") or as the bill's total GST in rupees. Mirrors breakdown().
+  // either as a rate ("5%") or as the bill’s total GST in rupees. Mirrors breakdown().
   const gstParts = parseParts(gst);
-  // Only percentages typed ("5%" or "2.5%+2.5%") → a rate; otherwise it's the bill's GST in ₹.
+  // Only percentages typed ("5%" or "2.5%+2.5%") → a rate; otherwise it’s the bill’s GST in ₹.
   const gstPct = gstParts.pct > 0 && gstParts.amt === 0 ? gstParts.pct : null;
   const ownRate = (i: Item) => typeof i.taxRate === "number";
   const explicitTax = items.reduce(
@@ -367,7 +369,8 @@ function CreateBill() {
     setItems((prev) => prev.filter((i) => i.id !== item.id));
     toast(`Removed ${item.name}`, {
       id: UNDO,
-      duration: 6000,
+      duration: Infinity,
+      closeButton: true,
       action: {
         label: "Undo",
         onClick: () => setItems((prev) => [...prev.slice(0, at), item, ...prev.slice(at)]),
@@ -377,7 +380,7 @@ function CreateBill() {
   // An Undo left on screen after leaving would do nothing.
   useEffect(() => () => void toast.dismiss(UNDO), []);
 
-  // Derived, so a deleted or replaced line can't stay "being fixed".
+  // Derived, so a deleted or replaced line can’t stay "being fixed".
   const editing = items.some((i) => i.id === editingId);
   const saveLine = (id: string, name: string, price: string) => {
     const line = parseLine(name, price);
@@ -419,7 +422,7 @@ function CreateBill() {
   const launch = async () => {
     if (!user) return;
     if (editing) {
-      toast.error("Press Done on the line you're fixing first.");
+      toast.error("Tap Done on the line you’re fixing first.");
       return;
     }
     if (!restaurant.trim()) {
@@ -436,6 +439,10 @@ function CreateBill() {
     }
     if (items.length === 0) {
       toast.error("Add at least one item.");
+      return;
+    }
+    if (total > MAX_RUPEES) {
+      toast.error("That total is too big. Check the items and charges.");
       return;
     }
 
@@ -508,7 +515,7 @@ function CreateBill() {
               onClick={showForm}
               className="press flex w-full items-center gap-4 p-5 text-left"
             >
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#101014] text-white">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink text-white">
                 <Keyboard className="h-5 w-5" />
               </span>
               <span>
@@ -620,7 +627,7 @@ function CreateBill() {
               </div>
             ))}
             {offSlab && (
-              <p className="rounded-[14px] bg-[var(--c-pink)] px-3 py-2 text-sm text-[#101014]">
+              <p className="rounded-[14px] bg-[var(--c-pink)] px-3 py-2 text-sm text-ink">
                 That works out to {fmtPct(impliedRate!)} GST. Bills usually use 5%, 12% or 18%, so
                 check the GST amount, or whether some items have a different rate.
               </p>
@@ -648,18 +655,18 @@ function CreateBill() {
             </div>
             {help && (
               <p className="text-sm">
-                Type the bill&apos;s GST in ₹ (CGST + SGST together, like 41.75+41.75) or as a rate
-                like 5%. Each person pays GST on what they ate; service and tip follow how much they
-                ate. Delivery, packaging and platform fees are split equally.
+                Type the bill’s GST in ₹ (CGST + SGST together, like 41.75+41.75) or as a rate like
+                5%. Each person pays GST on what they ate; service and tip follow how much they ate.
+                Delivery, packaging and platform fees are split equally.
               </p>
             )}
             {perItemGst && (
               <p className="text-sm">
-                Type each item's rate from the bill in the list above. Items left empty use the GST
+                Type each item’s rate from the bill in the list above. Items left empty use the GST
                 box.
               </p>
             )}
-            <div className="grid grid-cols-2 gap-3 border-t-2 border-dashed border-[#101014]/35 pt-3">
+            <div className="flex flex-wrap gap-3 border-t-2 border-dashed border-ink/35 pt-3 [&>*]:min-w-[min(100%,8rem)] [&>*]:flex-1">
               <div>
                 <label className="label" htmlFor="host">
                   Your name
@@ -703,11 +710,11 @@ function CreateBill() {
               onClick={() => setViewPhoto(true)}
               className="press mx-auto mb-3 block pop"
             >
-              <img src={photo} alt="" className="h-24 rounded-[12px] border-2 border-[#101014]" />
+              <img src={photo} alt="" className="h-24 rounded-[12px] border-2 border-ink" />
               <span className="mt-1 block text-xs font-semibold">Tap to compare</span>
             </button>
           )}
-          <p className="mx-auto w-fit rounded-full bg-[#101014] px-5 py-1 text-xs font-semibold text-white">
+          <p className="mx-auto w-fit rounded-full bg-ink px-5 py-1 text-xs font-semibold text-white">
             Receipt
           </p>
           <input
@@ -740,7 +747,7 @@ function CreateBill() {
               {items.map((item, index) => (
                 <li
                   key={item.id}
-                  className="printed border-b border-[#101014]/15"
+                  className="printed border-b border-ink/15"
                   // Lines read from a photo print one after another.
                   style={
                     read && index < read.items.length
@@ -765,7 +772,7 @@ function CreateBill() {
                         <span
                           className={cn(
                             "flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold",
-                            item.wholeTable ? "bg-[#101014] text-white" : "bg-white/60",
+                            item.wholeTable ? "bg-ink text-white" : "bg-white/60",
                           )}
                         >
                           {item.portions > 1 ? (
@@ -871,11 +878,11 @@ function ReadStamp({ read, total }: { read: ReadBill; total: number }) {
   const off = Boolean(read.total) && Math.abs(total - read.total!) >= 1;
   let verdict: string;
   if (off) {
-    verdict = `The bill's total is ${inr(read.total!)}, this comes to ${inr(total)}. Check the lines and taxes.`;
+    verdict = `The bill’s total is ${inr(read.total!)}, this comes to ${inr(total)}. Check the lines and taxes.`;
   } else if (read.total) {
-    verdict = `This adds up to the bill's total, ${inr(read.total)}.`;
+    verdict = `This adds up to the bill’s total, ${inr(read.total)}.`;
   } else if (read.verified) {
-    verdict = "They added up to the bill's own subtotal.";
+    verdict = "They added up to the bill’s own subtotal.";
   } else {
     verdict = "Check each line against the bill, and tap one to fix it.";
   }
@@ -912,7 +919,7 @@ function SplitPicker({
 }) {
   return (
     <>
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="flex flex-wrap gap-1.5 [&>*]:flex-1 [&>*]:px-3">
         {MODES.map((m) => (
           <button
             key={m.value}
@@ -921,7 +928,7 @@ function SplitPicker({
             onClick={() => onMode(m.value)}
             className={cn(
               "press min-h-12 rounded-full border text-sm font-semibold",
-              mode === m.value ? "border-[#101014] bg-[#101014] text-white" : "border-input",
+              mode === m.value ? "border-ink bg-ink text-white" : "border-input",
             )}
           >
             {m.label}

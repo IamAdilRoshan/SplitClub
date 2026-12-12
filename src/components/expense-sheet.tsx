@@ -1,3 +1,5 @@
+import { MAX_RUPEES } from "@/lib/split";
+import { fail } from "@/lib/fail";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
@@ -6,7 +8,7 @@ import { usualExpenses } from "@/lib/insights";
 import { addExpense, deleteExpense } from "@/lib/profile";
 import { Button, Sheet } from "./kit";
 
-/** Log personal spend that didn't come from a shared bill. */
+/** Log personal spend that didn’t come from a shared bill. */
 export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user } = useAuth();
   const [amount, setAmount] = useState("");
@@ -19,9 +21,10 @@ export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => 
   const save = async (value: number, label: string) => {
     if (!user) return;
     if (!(value > 0)) {
-      toast.error("Enter an amount above zero.");
+      fail("exp-amount", "Enter an amount above zero.");
       return;
     }
+    if (value > MAX_RUPEES) return void fail("exp-amount", "That amount is too big. Check it.");
     setSaving(true);
     try {
       const id = await addExpense(
@@ -31,11 +34,13 @@ export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => 
       );
       // One tap can add from "Your usual", so a slip is one tap to take back.
       toast.success(`Added ₹${value} ${label ? `· ${label}` : ""}`, {
+        duration: 10_000,
+        closeButton: true,
         action: {
           label: "Undo",
           onClick: () =>
             void deleteExpense(user.uid, id).catch(() =>
-              toast.error("Couldn't undo that. Remove it from Money."),
+              toast.error("Couldn’t undo that. Remove it from Money."),
             ),
         },
       });
@@ -43,7 +48,7 @@ export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => 
       setNote("");
       onClose();
     } catch {
-      toast.error("Couldn't save that. Check your connection.");
+      toast.error("Couldn’t save that. Check your connection.");
     } finally {
       setSaving(false);
     }

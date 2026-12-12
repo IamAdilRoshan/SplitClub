@@ -1,3 +1,4 @@
+import { fail } from "@/lib/fail";
 import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
@@ -64,11 +65,11 @@ export function AccountSetup() {
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
-    if (!name.trim()) return void toast.error("Add your name.");
+    if (!name.trim()) return void fail("s-name", "Add your name.");
     if (upi.trim() && !isUpi(upi))
-      return void toast.error("Enter a valid UPI ID, like name@okhdfcbank.");
+      return void fail("s-upi", "Enter a valid UPI ID, like name@okhdfcbank.");
     const cap = Number(budget);
-    if (!(cap > 0)) return void toast.error("Set a monthly budget above zero.");
+    if (!(cap > 0)) return void fail("s-budget", "Set a monthly budget above zero.");
     setSaving(true);
     try {
       await claimUsername(user.uid, handle, {
@@ -92,7 +93,7 @@ export function AccountSetup() {
     free: { text: `@${handle} is yours`, tone: "ok" },
     taken: { text: `@${handle} is taken. Try another.`, tone: "bad" },
     invalid: { text: "Use 3–20 lowercase letters, numbers or _.", tone: "bad" },
-    error: { text: `Couldn't check this username: ${checkError}`, tone: "bad" },
+    error: { text: `Couldn’t check this username: ${checkError}`, tone: "bad" },
   };
   const h = hint[check];
 
@@ -212,7 +213,7 @@ export function AccountSetup() {
             checked={adult}
             onChange={(e) => setAdult(e.target.checked)}
           />
-          I'm 18 or older
+          I’m 18 or older
         </label>
 
         <Button

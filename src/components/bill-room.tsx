@@ -61,7 +61,7 @@ export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
   const me = b.people.find((p) => p.uid === uid);
   const open = bill.status === "open";
   // When only the host paid, everyone else gets the pay bar. Otherwise "Settle up" lists payments.
-  // On a trip I'm in, money moves once in the trip, so paying and ticking off aren't offered here.
+  // On a trip I’m in, money moves once in the trip, so paying and ticking off aren’t offered here.
   const { trips } = useData();
   const inTrip = trips.some((v) => v.trip.code === bill.trip);
   const owes = !inTrip && !b.settle && me !== undefined && !me.isPayer;
@@ -74,11 +74,9 @@ export function BillRoom({ bill, uid }: { bill: Bill; uid: string }) {
       <header className="pt-2">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="line-clamp-2 break-words text-title font-bold leading-tight">
-              {bill.restaurant}
-            </h1>
+            <h1 className="break-words text-title font-bold leading-tight">{bill.restaurant}</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              {isHost ? "Your bill" : `${bill.hostName}'s bill`} · Code{" "}
+              {isHost ? "Your bill" : `${bill.hostName}’s bill`} · Code{" "}
               <span className="font-mono text-foreground">{bill.code}</span>
             </p>
             {bill.status !== "open" && (
@@ -183,7 +181,7 @@ function BillTotal({ bill, total }: { bill: Bill; total: number }) {
         <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4">
           <div className="flex pl-1">
             {bill.memberIds.slice(0, 6).map((id) => (
-              <span key={id} className="-ml-1 flex rounded-full bg-white ring-2 ring-[#101014]">
+              <span key={id} className="-ml-1 flex rounded-full bg-white ring-2 ring-ink">
                 <Who bill={bill} id={id} name={bill.members[id]?.name ?? "Guest"} size={30} />
               </span>
             ))}
@@ -258,7 +256,7 @@ async function copy(text: string, done: string) {
     await navigator.clipboard.writeText(text);
     toast.success(done);
   } catch {
-    toast.error(`Couldn't copy. Here it is: ${text}`);
+    toast.error(`Couldn’t copy. Here it is: ${text}`);
   }
 }
 
@@ -297,7 +295,7 @@ function HostPanel({ bill, b, inTrip }: { bill: Bill; b: Breakdown; inTrip: bool
         <div className="px-4 pb-3 pt-5">
           {b.toCollect > 0 && !inTrip ? (
             <div>
-              <div className="flex justify-between text-sm">
+              <div className="flex flex-wrap justify-between gap-x-3 text-sm">
                 <span className="text-muted-foreground">Paid back</span>
                 <span className="num">
                   <span className="font-medium">{inr(b.collected)}</span>
@@ -383,7 +381,10 @@ function ClaimingFor({
 
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    const who = name.trim().toLowerCase();
+    if (!who) return void toast.error("Enter a name.");
+    if (Object.values(bill.members).some((m) => m.name.toLowerCase() === who))
+      return void toast.error(`Someone called ${name.trim()} is already here. Add an initial?`);
     setBusy(true);
     try {
       await addOfflineMember(bill.code, name.trim().slice(0, 40));
@@ -516,8 +517,9 @@ function ItemRow({
       )}
     >
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="min-w-0 break-words font-medium">{item.name}</p>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          {/* No min-w-0: a huge price moves below before the name breaks into letters. */}
+          <p className="max-w-full break-words font-medium">{item.name}</p>
           <span className="num shrink-0 text-sm text-muted-foreground">
             {inr(item.price, { decimals: item.price % 1 !== 0 })}
           </span>
@@ -643,7 +645,7 @@ function People({
           ) : undefined
         }
       >
-        Everyone's share
+        Everyone’s share
       </SectionTitle>
       <div className="card divide-y divide-border overflow-hidden">
         {b.people.map((p) => (
@@ -686,7 +688,7 @@ function People({
                     className={cn(
                       "press flex min-h-12 shrink-0 items-center gap-1 rounded-full border px-3.5 text-sm font-medium transition-colors",
                       p.paid
-                        ? "border-[var(--c-lime)] bg-[var(--c-lime)] text-[#101014]"
+                        ? "border-[var(--c-lime)] bg-[var(--c-lime)] text-ink"
                         : "border-input",
                     )}
                   >
@@ -696,7 +698,7 @@ function People({
                 ) : (
                   <span
                     className={cn(
-                      "shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-[#101014]",
+                      "shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-ink",
                       p.paid ? "bg-[var(--c-lime)]" : "bg-[var(--c-orange)]",
                     )}
                   >
@@ -721,7 +723,7 @@ function Balance({ net }: { net: number }) {
   return (
     <span
       className={cn(
-        "num shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-[#101014]",
+        "num shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-ink",
         net < 0 ? "bg-[var(--c-orange)]" : "bg-[var(--c-lime)]",
       )}
     >
@@ -775,7 +777,7 @@ function WhatsAppSummary({ bill, b }: { bill: Bill; b: Breakdown }) {
       href={`https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`}
       target="_blank"
       rel="noreferrer"
-      className="text-sm font-medium text-primary"
+      className="tap relative inline-flex min-h-6 items-center text-sm font-medium text-primary"
     >
       Send on WhatsApp
     </a>
@@ -857,7 +859,7 @@ function HostActions({ bill }: { bill: Bill }) {
 
       <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete bill?">
         <p className="text-sm text-muted-foreground">
-          {bill.restaurant} will be removed for everyone. This can't be undone.
+          {bill.restaurant} will be removed for everyone. This can’t be undone.
         </p>
         <div className="mt-5 grid grid-cols-2 gap-2">
           <Button variant="secondary" onClick={() => setConfirmDelete(false)}>
@@ -874,7 +876,7 @@ function HostActions({ bill }: { bill: Bill }) {
               }, "Bill deleted")
             }
           >
-            Delete
+            Delete bill
           </button>
         </div>
       </Sheet>
@@ -949,7 +951,7 @@ function PayBar({
               onClick={tellHost}
               className="press ml-1 min-h-12 rounded-full border border-input px-4 font-semibold text-primary"
             >
-              {said ? "Undo" : "I've paid"}
+              {said ? "Undo" : "I’ve paid"}
             </button>
           </p>
         )}
@@ -975,7 +977,7 @@ function ShareRing({ part }: { part: number }) {
             strokeLinecap="round"
             pathLength={100}
             strokeDasharray={`${pct} 100`}
-            className="stroke-[#101014] transition-[stroke-dasharray] duration-500"
+            className="stroke-ink transition-[stroke-dasharray] duration-500"
           />
         )}
       </svg>

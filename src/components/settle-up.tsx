@@ -20,7 +20,7 @@ const run = (p: Promise<unknown>) => p.catch((e) => toast.error(authErrorMessage
 const nameIn = (bill: Bill, uid: string) => (id: string) =>
   id === uid ? "You" : (bill.members[id]?.name ?? "Guest");
 
-/** The host's answer to "who paid at the counter": themselves, one other person, or several. */
+/** The host’s answer to "who paid at the counter": themselves, one other person, or several. */
 export function WhoPaid({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: string }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -93,7 +93,7 @@ export function WhoPaid({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: strin
           <div className="mt-4 space-y-2">
             {picked.map((id) => (
               <label key={id} className="flex items-center gap-3">
-                <span className="min-w-0 flex-1 truncate font-medium">{name(id)}</span>
+                <span className="min-w-0 flex-1 break-words font-medium">{name(id)}</span>
                 <span className="text-muted-foreground">₹</span>
                 <input
                   aria-label={`${name(id)} paid, in rupees`}
@@ -141,7 +141,7 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
   const isHost = bill.hostId === uid;
   const name = nameIn(bill, uid);
   // Whoever paid the bill says when money reaches them. The host speaks for everyone else:
-  // people without a phone, and anyone owed money back who didn't pay at the counter.
+  // people without a phone, and anyone owed money back who didn’t pay at the counter.
   const paid = (id: string) => id in s.paidIn;
   const mayConfirm = (to: string) =>
     (to === uid && (isHost || paid(to))) ||
@@ -157,7 +157,7 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
       <SectionTitle>Settle up</SectionTitle>
       {s.problem === "unclaimed" && (
         <p className="card p-4 text-sm">
-          {inr(b.unclaimed)} isn't picked yet.{" "}
+          {inr(b.unclaimed)} isn’t picked yet.{" "}
           {isHost
             ? "Pick it, or choose for someone, to see who pays whom."
             : "Payments show once everything is picked."}
@@ -190,14 +190,14 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
               }
             >
               <div className="flex items-center gap-2">
-                <p className="flex min-w-0 flex-1 items-center gap-1.5 font-medium">
-                  <span className="min-w-0 break-words">{name(t.from)}</span>
+                <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 font-medium">
+                  <span className="max-w-full break-words">{name(t.from)}</span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-label="pays" />
-                  <span className="min-w-0 break-words">{name(t.to)}</span>
+                  <span className="max-w-full break-words">{name(t.to)}</span>
                 </p>
                 <span className="num text-lg font-bold">{inr(t.amount)}</span>
               </div>
-              {said && !iSend && <p className="text-xs">{name(t.from)} says it's sent.</p>}
+              {said && !iSend && <p className="text-xs">{name(t.from)} says it’s sent.</p>}
               {t.to === uid && !canConfirm && (
                 <p className="text-xs">Ask {bill.hostName} to mark it once it arrives.</p>
               )}
@@ -211,7 +211,7 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
                       variant="secondary"
                       onClick={() => run(setSent(bill.code, uid, t.to, said ? null : t.amount))}
                     >
-                      {said ? "Undo" : "I've paid"}
+                      {said ? "Undo" : "I’ve paid"}
                     </Button>
                   )}
                   {canConfirm && (
@@ -226,7 +226,7 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
                     <p className="w-full text-xs">
                       {upi
                         ? `Or send to ${upi}`
-                        : `${name(t.to)} hasn't added a UPI ID. Pay by hand.`}
+                        : `${name(t.to)} hasn’t added a UPI ID. Pay by hand.`}
                       {said && ` Waiting for ${name(t.to)} to tap Mark received.`}
                     </p>
                   )}
@@ -288,7 +288,7 @@ function UpiAsk({ bill, id, mine, who }: { bill: Bill; id: string; mine: boolean
       }}
     >
       <label className="label" htmlFor={`upi-${id}`}>
-        {mine ? "Your UPI ID, so friends can pay you" : `${who}'s UPI ID`}
+        {mine ? "Your UPI ID, so friends can pay you" : `${who}’s UPI ID`}
       </label>
       <div className="flex gap-2">
         <input
@@ -303,7 +303,7 @@ function UpiAsk({ bill, id, mine, who }: { bill: Bill; id: string; mine: boolean
         />
         <Button type="submit">Save</Button>
       </div>
-      <p className="text-xs text-muted-foreground">Anyone with this bill's code can see it.</p>
+      <p className="text-xs text-muted-foreground">Anyone with this bill’s code can see it.</p>
     </form>
   );
 }

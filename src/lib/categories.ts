@@ -59,7 +59,7 @@ const KEYWORDS: [CategoryId, string[]][] = [
       "reliance smart",
       "more retail",
       "spencer",
-      "nature's basket",
+      "nature’s basket",
       "kirana",
       "vegetable",
       "veggies",

@@ -10,7 +10,7 @@ import {
 
 /**
  * Firebase web config. These values are public by design (they identify the
- * project, they don't grant access) — access is enforced by firestore.rules.
+ * project, they don’t grant access) — access is enforced by firestore.rules.
  * Read with dot access so Vite inlines only these, never the whole env object.
  */
 export const useEmulators = import.meta.env.VITE_FIREBASE_EMULATORS === "true";

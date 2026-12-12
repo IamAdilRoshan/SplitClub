@@ -4,7 +4,7 @@ import { Button } from "@/components/kit";
 import { inr } from "@/lib/split";
 import type { Item } from "@/lib/types";
 
-/** A line's name and price on the new receipt. Tap it to fix a misread. */
+/** A line’s name and price on the new receipt. Tap it to fix a misread. */
 export function ReceiptLine({
   item,
   editing,
@@ -22,15 +22,15 @@ export function ReceiptLine({
       type="button"
       onClick={onEdit}
       aria-label={`Fix ${item.name}, ${inr(item.price)}`}
-      className="flex min-h-12 w-full items-center gap-2 text-left max-[359px]:gap-1"
+      className="flex min-h-12 w-full flex-wrap items-center gap-2 text-left max-[359px]:gap-1"
     >
-      <span className="min-w-0 break-words py-1 font-semibold">{item.name}</span>
+      <span className="max-w-full break-words py-1 font-semibold">{item.name}</span>
       <span
         aria-hidden
         // Narrow phones give the room to the name instead.
-        className="min-w-4 flex-1 border-b-2 border-dotted border-[#101014]/30 max-[359px]:min-w-0"
+        className="min-w-4 flex-1 border-b-2 border-dotted border-ink/30 max-[359px]:min-w-0"
       />
-      <span className="num shrink-0 font-semibold">{inr(item.price)}</span>
+      <span className="num ml-auto shrink-0 font-semibold">{inr(item.price)}</span>
       <Pencil aria-hidden className="h-3.5 w-3.5 shrink-0 opacity-60 max-[359px]:hidden" />
     </button>
   );

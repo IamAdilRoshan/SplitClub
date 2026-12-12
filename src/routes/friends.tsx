@@ -18,7 +18,7 @@ import {
 } from "@/lib/friends";
 import { findUsername, HANDLE_RE } from "@/lib/profile";
 import { inr, r2 } from "@/lib/split";
-import { cn } from "@/lib/utils";
+import { cn, textZoom } from "@/lib/utils";
 
 export const Route = createFileRoute("/friends")({
   head: () => ({ meta: [{ title: "People — SplitClub" }] }),
@@ -74,7 +74,13 @@ function Friends() {
           {outstanding.length > 0 && (
             <section>
               <SectionTitle>Not settled</SectionTitle>
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(7em,1fr))] gap-2.5">
+              <ul
+                className="grid gap-2.5"
+                // Columns widen with the phone’s text size, down to one, so sums never collide.
+                style={{
+                  gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${7 * textZoom()}em), 1fr))`,
+                }}
+              >
                 {outstanding.map((f) => {
                   const owesMe = f.net > 0;
                   const action =
@@ -92,10 +98,12 @@ function Friends() {
                         params={{ key: f.key }}
                         className="press flex flex-col items-center text-center"
                       >
-                        <span className="rounded-full bg-white ring-[3px] ring-[#101014]">
+                        <span className="rounded-full bg-white ring-[3px] ring-ink">
                           <Avatar name={f.name} uid={f.key} size={64} />
                         </span>
-                        <span className="mt-2 w-full truncate font-semibold">{f.name}</span>
+                        <span className="mt-2 line-clamp-2 w-full break-words font-semibold">
+                          {f.name}
+                        </span>
                         <span className="text-xs">{owesMe ? "owes you" : "you owe"}</span>
                         <span className="num text-2xl font-bold leading-tight">
                           {inr(Math.abs(f.net))}
@@ -114,7 +122,7 @@ function Friends() {
             <section>
               <SectionTitle>All clear · {settled.length}</SectionTitle>
               {/* No amounts to show here, so just faces: no cards, no rows. */}
-              <div className="grid grid-cols-4 gap-y-4">
+              <div className="flex flex-wrap gap-y-4 [&>*]:min-w-[25%] [&>*]:flex-1 [&>*]:max-w-[50%]">
                 {settled.map((f) => (
                   <Link
                     key={f.key}
@@ -123,7 +131,7 @@ function Friends() {
                     className="press flex flex-col items-center text-center"
                   >
                     <Avatar name={f.name} uid={f.key} size={56} />
-                    <span className="mt-1.5 w-full truncate px-1 text-xs text-muted-foreground">
+                    <span className="mt-1.5 line-clamp-2 w-full break-words px-1 text-xs text-muted-foreground">
                       {f.name === f.realName ? f.name.split(" ")[0] : f.name}
                     </span>
                   </Link>
@@ -152,7 +160,7 @@ function Friends() {
 const act = (p: Promise<unknown>, done: string) =>
   p.then(() => toast.success(done)).catch((e: unknown) => toast.error(authErrorMessage(e)));
 
-/** People asking to be friends, and the ones I'm still waiting on. */
+/** People asking to be friends, and the ones I’m still waiting on. */
 function Requests({
   incoming,
   outgoing,
@@ -168,11 +176,11 @@ function Requests({
       <SectionTitle>Friend requests</SectionTitle>
       {incoming.map((r) => (
         <div key={r.from} className="pop pop-lav flex flex-wrap items-center gap-3 p-3">
-          <span className="rounded-full bg-white ring-2 ring-[#101014]">
+          <span className="rounded-full bg-white ring-2 ring-ink">
             <Avatar name={r.fromName} uid={r.from} size={44} />
           </span>
           <p className="min-w-0 flex-1">
-            <span className="block truncate font-semibold">{r.fromName}</span>
+            <span className="block break-words font-semibold">{r.fromName}</span>
             <span className="block text-xs">{requestFrom(r)} · wants to be friends</span>
           </p>
           <div className="grid w-full grid-cols-2 gap-2">
@@ -242,9 +250,9 @@ function AddFriend({
     try {
       const found = await findUsername(handle);
       if (!found) return void toast.error(`No one has the username @${handle}.`);
-      if (found.uid === uid) return void toast.error("That's you.");
+      if (found.uid === uid) return void toast.error("That’s you.");
       if (outgoing.some((r) => r.to === found.uid))
-        return void toast.error(`You've already asked ${found.name}.`);
+        return void toast.error(`You’ve already asked ${found.name}.`);
       const theirs = incoming.find((r) => r.from === found.uid);
       if (theirs) await acceptRequest(theirs, myName);
       else await sendRequest(uid, myName, found.uid, found.name, myHandle);
@@ -291,7 +299,7 @@ function AddFriend({
         onClick={() => void inviteFriends()}
         className="pop pop-lav press flex w-full items-center gap-3 p-4 text-left"
       >
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#101014] text-white">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink text-white">
           <Send className="h-5 w-5" />
         </span>
         <span>

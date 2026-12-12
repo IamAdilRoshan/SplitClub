@@ -26,7 +26,7 @@ function Bills() {
   const { bills: all, ready, trips, problem } = useData();
   if (!user) return null;
 
-  // A trip's bills are settled in the trip, so they live there.
+  // A trip’s bills are settled in the trip, so they live there.
   const bills = looseBills(all, trips);
   const open = bills.filter((b) => inFolder(b, "open"));
   const settled = bills.filter((b) => inFolder(b, "settled"));

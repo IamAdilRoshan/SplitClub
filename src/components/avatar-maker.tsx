@@ -35,7 +35,7 @@ export function AvatarMaker({
         <img
           src={avatarSrc(lookCode(look))}
           alt="Your avatar so far"
-          className="h-32 w-32 rounded-full ring-4 ring-[#101014]"
+          className="h-32 w-32 rounded-full ring-4 ring-ink"
         />
         <button
           type="button"
@@ -46,13 +46,12 @@ export function AvatarMaker({
           <Shuffle className="h-5 w-5" />
         </button>
       </div>
-      <div className="no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5" role="tablist">
+      <div className="no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5" role="group">
         {PARTS.map((p) => (
           <button
             key={p.part}
             type="button"
-            role="tab"
-            aria-selected={p.part === tab}
+            aria-pressed={p.part === tab}
             onClick={() => setTab(p.part)}
             className={cn(
               "h-12 shrink-0 rounded-full px-4 text-sm font-medium",
@@ -63,10 +62,7 @@ export function AvatarMaker({
           </button>
         ))}
       </div>
-      <div
-        className="grid h-52 auto-rows-max grid-cols-4 content-start gap-2 overflow-y-auto p-1"
-        role="tabpanel"
-      >
+      <div className="grid h-52 auto-rows-max grid-cols-4 content-start gap-2 overflow-y-auto p-1">
         {current.values.map((v, i) => (
           <button
             key={v || "none"}

@@ -28,13 +28,13 @@ function Join() {
   };
 
   const scan = () => {
-    // The bill's QR holds its link: …/bill/ABC123.
+    // The bill’s QR holds its link: …/bill/ABC123.
     void scanQr()
       .then((text) => {
         if (text === null) return;
         const found = /\/bill\/([A-Z0-9]{6})/i.exec(text)?.[1]?.toUpperCase();
         if (found) void navigate({ to: "/bill/$code", params: { code: found } });
-        else toast.error("That QR isn't a SplitClub bill.");
+        else toast.error("That QR isn’t a SplitClub bill.");
       })
       .catch((e: unknown) => toast.error(authErrorMessage(e)));
   };

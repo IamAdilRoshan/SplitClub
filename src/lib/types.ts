@@ -8,7 +8,7 @@ export type Item = {
   wholeTable?: boolean;
   /** Host pays for it alone. */
   hostOnly?: boolean;
-  /** This item's own GST %, when the bill prints a different rate for it (e.g. 18%). */
+  /** This item’s own GST %, when the bill prints a different rate for it (e.g. 18%). */
   taxRate?: number;
 };
 
@@ -17,7 +17,7 @@ export type Member = {
   joinedAt: number;
   /** Set by the host once the member has paid. */
   paid?: boolean;
-  /** What they paid, frozen when marked paid so later changes don't move it. */
+  /** What they paid, frozen when marked paid so later changes don’t move it. */
   paidAmount?: number;
   /** The amount the member says they paid, waiting for the host to confirm. */
   saidPaid?: number;
@@ -25,7 +25,7 @@ export type Member = {
   claims?: Record<string, number>;
   /** Added by the host for someone without a phone at the table. */
   offline?: boolean;
-  /** Where to pay them, when they paid at the counter. The host's own is `Bill.upi`. */
+  /** Where to pay them, when they paid at the counter. The host’s own is `Bill.upi`. */
   upi?: string;
   /** Money they confirm they received: who sent it → rupees. */
   got?: Record<string, number>;
@@ -55,7 +55,7 @@ export type Bill = {
   items: Item[];
   members: Record<string, Member>;
   memberIds: string[];
-  /** The one person who paid the bill, when it wasn't the host. */
+  /** The one person who paid the bill, when it wasn’t the host. */
   paidBy?: string;
   /** What each of two or more people paid at the counter, in whole rupees. Replaces `paidBy`. */
   payments?: Record<string, number>;
@@ -66,12 +66,12 @@ export type Bill = {
 export type TripMember = {
   name: string;
   joinedAt: number;
-  /** The friend who put them on the trip, when they didn't join by themselves. */
+  /** The friend who put them on the trip, when they didn’t join by themselves. */
   addedBy?: string;
   upi?: string;
   /** Trip money they confirm they received: who sent it → rupees, in total. */
   got?: Record<string, number>;
-  /** Trip money they say they've sent, in total: who to → rupees. Above `got` means waiting. */
+  /** Trip money they say they’ve sent, in total: who to → rupees. Above `got` means waiting. */
   sent?: Record<string, number>;
 };
 
@@ -84,7 +84,7 @@ export type Trip = {
   memberIds: string[];
 };
 
-/** A trip with every bill filed under it, including ones I'm not part of. */
+/** A trip with every bill filed under it, including ones I’m not part of. */
 export type TripView = { trip: Trip; bills: Bill[] };
 
 export type Profile = {

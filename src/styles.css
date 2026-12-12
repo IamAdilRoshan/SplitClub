@@ -20,6 +20,8 @@
  * Motion is short, and switches off under prefers-reduced-motion.
  */
 @theme inline {
+  /* The near-black used on the colour blocks. */
+  --color-ink: #101014;
   /* The sizes beyond Tailwind's own, in rem so they follow the reader's font setting. */
   --text-compact: 0.8125rem;
   --text-body: 0.9375rem;
@@ -178,6 +180,11 @@
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
+  }
+
+  /* Focused only to move a screen reader along. */
+  main:focus {
+    outline: none;
   }
 
   h1,
@@ -440,7 +447,7 @@ body::before {
     transform 120ms ease,
     background-color 150ms ease,
     border-color 150ms ease;
-  &:active {
+  &:active:not(:disabled) {
     transform: scale(0.98);
   }
 }

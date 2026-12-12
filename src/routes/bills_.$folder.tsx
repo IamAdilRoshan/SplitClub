@@ -69,7 +69,7 @@ function FolderPage() {
       {searching && (
         <input
           type="search"
-          // Coming back to a search already typed shouldn't pop the keyboard.
+          // Coming back to a search already typed shouldn’t pop the keyboard.
           autoFocus={!q}
           aria-label="Search bills"
           placeholder="Place, person or code"

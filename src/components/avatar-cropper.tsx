@@ -5,8 +5,8 @@ const VIEW = 260; // px, the round window on screen
 const OUT = 256; // px, saved photo size
 
 /**
- * Round crop for a profile photo: drag to move, pinch (or the slider) to zoom. What's inside
- * the circle is exactly what's saved.
+ * Round crop for a profile photo: drag to move, pinch (or the slider) to zoom. What’s inside
+ * the circle is exactly what’s saved.
  */
 export function AvatarCropper({
   src,
@@ -39,7 +39,7 @@ export function AvatarCropper({
   }, [src]);
 
   if (error)
-    return <p className="text-sm text-destructive">Couldn't open that photo. Try another one.</p>;
+    return <p className="text-sm text-destructive">Couldn’t open that photo. Try another one.</p>;
   if (!img)
     return <div className="mx-auto h-[260px] w-[260px] animate-pulse rounded-full bg-secondary" />;
 

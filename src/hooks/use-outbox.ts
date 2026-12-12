@@ -18,7 +18,7 @@ export function useOnline(): boolean {
   );
 }
 
-/** My trip expenses that haven't reached the server (`waiting`), or never will (`failed`). */
+/** My trip expenses that haven’t reached the server (`waiting`), or never will (`failed`). */
 export function useOutbox(uid: string) {
   const list = useSyncExternalStore(
     onOutbox,
@@ -27,7 +27,7 @@ export function useOutbox(uid: string) {
   );
   const online = useOnline();
   const waiting = stillWaiting(list, Date.now(), online);
-  // One too young to show yet: look again once it isn't.
+  // One too young to show yet: look again once it isn’t.
   const young = list.filter((q) => !q.failed).length > waiting.length;
   const [, setTick] = useState(0);
   useEffect(() => {

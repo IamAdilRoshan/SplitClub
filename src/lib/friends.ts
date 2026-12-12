@@ -1,7 +1,7 @@
 /**
  * Friend requests. Profiles are private, so a request is its own small document both people can
- * see. Accepting puts each in the other's friend list: the receiver writes theirs at once, the
- * sender's app writes theirs when it sees the answer, then clears the request.
+ * see. Accepting puts each in the other’s friend list: the receiver writes theirs at once, the
+ * sender’s app writes theirs when it sees the answer, then clears the request.
  */
 import {
   collection,
@@ -26,7 +26,7 @@ export type FriendRequest = {
   toName?: string;
 };
 
-/** Who's really asking: a name can be anything, a username can't be borrowed. */
+/** Who’s really asking: a name can be anything, a username can’t be borrowed. */
 export const requestFrom = (r: FriendRequest) =>
   r.fromHandle ? `@${r.fromHandle}` : "No username shown";
 
@@ -48,7 +48,7 @@ export function watchRequests(
         else outgoing = list;
         cb(incoming, outgoing);
       },
-      () => cb(incoming, outgoing), // offline, or the new rules aren't live yet: show none
+      () => cb(incoming, outgoing), // offline, or the new rules aren’t live yet: show none
     );
   const stop = [watch("to"), watch("from")];
   return () => stop.forEach((s) => s());

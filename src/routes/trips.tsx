@@ -102,7 +102,7 @@ function NewTrip() {
   return (
     <form onSubmit={make} className="space-y-3">
       <label className="label" htmlFor="trip-name">
-        What's the trip?
+        What’s the trip?
       </label>
       <input
         id="trip-name"

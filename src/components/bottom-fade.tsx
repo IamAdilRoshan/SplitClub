@@ -1,6 +1,6 @@
 /**
  * Backdrop for floating bottom bars; put it first inside the fixed wrapper. A short, light
- * fade: only enough that text passing under the bar doesn't fight with it.
+ * fade: only enough that text passing under the bar doesn’t fight with it.
  */
 export function BottomFade() {
   return (

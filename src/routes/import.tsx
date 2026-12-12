@@ -75,7 +75,7 @@ function Import() {
     } catch (e) {
       if (e instanceof NeedsPassword) setLocked({ file, wrong: e.wrong });
       // Our own messages only; nothing from inside the file is shown or logged.
-      else toast.error(e instanceof Error ? e.message : "Couldn't read that file.");
+      else toast.error(e instanceof Error ? e.message : "Couldn’t read that file.");
     } finally {
       setBusy(false);
     }
@@ -91,7 +91,7 @@ function Import() {
       toast.success(`Added ${chosen.length} payments`);
       void navigate({ to: "/stats" });
     } catch {
-      toast.error("Couldn't save them. Check your connection and try again.");
+      toast.error("Couldn’t save them. Check your connection and try again.");
       setBusy(false);
     }
   };
@@ -142,7 +142,7 @@ function Import() {
               }}
             >
               <label className="label" htmlFor="pdf-pass">
-                {locked.wrong ? "That password didn't work. Try again." : "This PDF is locked"}
+                {locked.wrong ? "That password didn’t work. Try again." : "This PDF is locked"}
               </label>
               <input
                 id="pdf-pass"
@@ -176,7 +176,7 @@ function Import() {
                 )
                   .then(() => toast.success("Imported payments removed"))
                   .catch(() =>
-                    toast.error("Couldn't remove them. Check your connection and try again."),
+                    toast.error("Couldn’t remove them. Check your connection and try again."),
                   )
                   .finally(() => setBusy(false));
               }}
@@ -190,7 +190,7 @@ function Import() {
       {rows && (
         <>
           <p className="card p-4 text-sm">
-            Found {rows.length} payments going out. Untick anything that isn't your own spending,
+            Found {rows.length} payments going out. Untick anything that isn’t your own spending,
             such as money moved between your accounts.
             {since !== null &&
               ` Those from ${day(since)} start unticked, because SplitClub already counts spending from then.`}

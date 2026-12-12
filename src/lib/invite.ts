@@ -2,7 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import { Share } from "@capacitor/share";
 import { PUBLIC_URL } from "./firebase";
 
-/** Hand a friend the link to SplitClub: the phone's share sheet, or WhatsApp where there is none. */
+/** Hand a friend the link to SplitClub: the phone’s share sheet, or WhatsApp where there is none. */
 export async function inviteFriends(
   say = "Split bills with me on SplitClub:",
   path = "",

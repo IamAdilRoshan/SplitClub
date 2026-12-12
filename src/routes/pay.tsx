@@ -1,3 +1,4 @@
+import { fail } from "@/lib/fail";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { HandCoins, ReceiptText, UserPlus, Users, Wallet } from "lucide-react";
@@ -15,7 +16,7 @@ import { friendBalances } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 import { addExpense } from "@/lib/profile";
 import { scanQr } from "@/lib/scan";
-import { inr } from "@/lib/split";
+import { inr, MAX_RUPEES } from "@/lib/split";
 import {
   isPersonal,
   openUpiApp,
@@ -39,7 +40,7 @@ export const Route = createFileRoute("/pay")({
 type Step = "scan" | "amount" | "inapp" | "confirm" | "paid" | "lend";
 
 /**
- * Scan a shop's UPI QR, pay it in the UPI app the user picks, then decide what it was:
+ * Scan a shop’s UPI QR, pay it in the UPI app the user picks, then decide what it was:
  * split equally, split by items, or just my own expense.
  */
 function ScanPay() {
@@ -49,7 +50,7 @@ function ScanPay() {
   const [apps, setApps] = useState<UpiApp[] | null>(null);
   // A payment left unfinished: a call, or Android closing us while the UPI app was open.
   const [pending] = useState(() => loadDraft<PendingPay>(payKey(user?.uid)));
-  // Why we're suggesting paying inside the UPI app, if a payment was just refused.
+  // Why we’re suggesting paying inside the UPI app, if a payment was just refused.
   const [blocked, setBlocked] = useState(false);
   const [step, setStep] = useState<Step>(pending?.value.step ?? "scan");
   const [target, setTarget] = useState<UpiTarget | null>(() =>
@@ -65,7 +66,7 @@ function ScanPay() {
 
   // There is no page of our own before the camera, so leaving it goes where they came from.
   const leave = () => {
-    // The phone's back gesture may already have taken us away: don't go back twice.
+    // The phone’s back gesture may already have taken us away: don’t go back twice.
     if (target || router.state.location.pathname !== "/pay") return;
     if (router.history.canGoBack()) router.history.back();
     else void navigate({ to: "/" });
@@ -79,7 +80,7 @@ function ScanPay() {
       if (text === null) return leave();
       const t = parseUpiQr(text);
       if (!t) {
-        toast.error("That QR isn't a UPI payment code.");
+        toast.error("That QR isn’t a UPI payment code.");
         return leave();
       }
       setTarget(t);
@@ -120,11 +121,12 @@ function ScanPay() {
   };
 
   const pay = async () => {
-    if (!target || !(total > 0)) return void toast.error("Enter the amount to pay.");
+    if (!target || !(total > 0)) return void fail("pay-amount", "Enter the amount to pay.");
+    if (total > MAX_RUPEES) return void fail("pay-amount", "That amount is too big. Check it.");
     setBusy(true);
     remember("confirm");
     try {
-      // A person's QR goes out exactly as scanned (amount typed in the UPI app): the closest
+      // A person’s QR goes out exactly as scanned (amount typed in the UPI app): the closest
       // thing to scanning it there, which UPI apps are less likely to refuse.
       const { status } = await payUpi(
         isPersonal(target) ? target.raw : payLink(target, total, "SplitClub"),
@@ -194,7 +196,7 @@ function ScanPay() {
               value={amount}
               onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
             />
-            {target.am !== null && <p className="mt-1 text-sm">Amount set by the shop's QR.</p>}
+            {target.am !== null && <p className="mt-1 text-sm">Amount set by the shop’s QR.</p>}
           </div>
           {isPersonal(target) ? (
             <>
@@ -275,7 +277,7 @@ function ScanPay() {
             }}
             className="w-full text-center text-sm text-muted-foreground"
           >
-            I've already paid
+            I’ve already paid
           </button>
         </section>
       )}
@@ -476,7 +478,7 @@ function Choice({
       onClick={onClick}
       className={cn("pop press flex flex-col items-start gap-3 p-4 text-left", tone)}
     >
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#101014] text-white">
+      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-ink text-white">
         <Icon className="h-5 w-5" />
       </span>
       <span>

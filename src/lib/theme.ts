@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-/** "system" follows the phone's setting. Stored per device, not in the profile. */
+/** "system" follows the phone’s setting. Stored per device, not in the profile. */
 export type ThemePref = "system" | "dark" | "light";
 
 const KEY = "splitclub-theme";
@@ -30,7 +30,7 @@ function resolve(pref: ThemePref): "dark" | "light" {
   return matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 
-/** The browser and status bar take the theme's colour. */
+/** The browser and status bar take the theme’s colour. */
 function paintBar(theme: "dark" | "light") {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", COLORS[theme]);
 }

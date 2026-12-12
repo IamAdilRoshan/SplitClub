@@ -31,8 +31,8 @@ async function pdfPages(bytes: Uint8Array, password: string | undefined): Promis
   } catch (e) {
     if (e instanceof Error && e.name === "PasswordException")
       throw new NeedsPassword(Boolean(password));
-    // Never pass the reader's own message on: it can quote the file.
-    throw new Error("Couldn't read that PDF. Download it again, or try the CSV.");
+    // Never pass the reader’s own message on: it can quote the file.
+    throw new Error("Couldn’t read that PDF. Download it again, or try the CSV.");
   } finally {
     void task.destroy();
   }

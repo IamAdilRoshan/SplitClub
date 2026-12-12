@@ -58,7 +58,7 @@ function BillPage() {
     );
   }, [user, code]);
 
-  // One code box takes both: a code that isn't a bill may be a trip.
+  // One code box takes both: a code that isn’t a bill may be a trip.
   useEffect(() => {
     if (bill !== null) return;
     void tripExists(code).then(
@@ -69,7 +69,7 @@ function BillPage() {
     );
   }, [bill, code, navigate]);
 
-  // Taking part in a trip's bill puts you on the trip, so everyone adds up the same way.
+  // Taking part in a trip’s bill puts you on the trip, so everyone adds up the same way.
   const joinable =
     user && isMember && profile?.displayName && bill?.trip && bill.memberIds.includes(user.uid)
       ? bill.trip
@@ -85,9 +85,9 @@ function BillPage() {
   let body: React.ReactNode;
   if (!configured)
     body = (
-      <Message title="SplitClub isn't set up yet" body="The app isn't connected to its database." />
+      <Message title="SplitClub isn’t set up yet" body="The app isn’t connected to its database." />
     );
-  else if (error) body = <Message title="Couldn't open this bill" body={error} retry />;
+  else if (error) body = <Message title="Couldn’t open this bill" body={error} retry />;
   else if (!user || bill === undefined) body = <Spinner />;
   else if (bill === null)
     body = (
@@ -95,7 +95,7 @@ function BillPage() {
         title={`No bill with code ${code}`}
         body="Check the code with your host. The bill may also have been deleted."
         icon
-        // Guests can't read trips, so they get a way to sign in for one.
+        // Guests can’t read trips, so they get a way to sign in for one.
         trip={isMember ? undefined : code}
       />
     );
@@ -140,7 +140,7 @@ function JoinPrompt({ bill }: { bill: Bill }) {
     bill.memberIds.some((id) => bill.members[id]?.name.toLowerCase() === value.toLowerCase());
   // Someone with an account already has a name: join with it, no form.
   const own = isMember ? (profile?.displayName ?? "").trim().slice(0, 40) : "";
-  // Looking at a trip bill mustn't charge anyone, so those ask first.
+  // Looking at a trip bill mustn’t charge anyone, so those ask first.
   const auto = Boolean(
     user && own && bill.status === "open" && !bill.trip && !taken(own) && !failed,
   );
@@ -164,7 +164,7 @@ function JoinPrompt({ bill }: { bill: Bill }) {
     return (
       <Message
         title={`${bill.restaurant} is closed`}
-        body={`New people can't join. Ask ${bill.hostName} to allow changes.`}
+        body={`New people can’t join. Ask ${bill.hostName} to allow changes.`}
       />
     );
   }
@@ -215,7 +215,7 @@ function JoinPrompt({ bill }: { bill: Bill }) {
           autoComplete="given-name"
           className="field"
           maxLength={40}
-          placeholder="So friends know it's you"
+          placeholder="So friends know it’s you"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
@@ -251,7 +251,7 @@ function Message({
       <p className="mt-1 max-w-xs text-sm text-muted-foreground">{body}</p>
       {retry && (
         <Button className="mt-6" onClick={() => window.location.reload()}>
-          Retry
+          Try again
         </Button>
       )}
       {trip && (

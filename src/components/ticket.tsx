@@ -40,7 +40,7 @@ export function Ticket({
         <div className={cn("pop ticket-stub relative !rounded-none !shadow-none", tone)}>
           <span
             aria-hidden
-            className="absolute inset-x-5 top-0 border-t-2 border-dashed border-[#101014]/35"
+            className="absolute inset-x-5 top-0 border-t-2 border-dashed border-ink/35"
           />
           {stub}
         </div>
@@ -53,7 +53,7 @@ export function Ticket({
   );
 }
 
-/** Rip the stub off and let it fall. Resolves quickly even if the screen isn't being painted. */
+/** Rip the stub off and let it fall. Resolves quickly even if the screen isn’t being painted. */
 export async function tear(stub: HTMLElement | null): Promise<void> {
   if (!stub || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const fall = stub.animate(

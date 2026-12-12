@@ -21,7 +21,7 @@ export function Notifications() {
     markSeen();
   }, [markSeen]);
   if (!user) return null;
-  // Once I've paid them there is nothing to remind me of; show what is owed now.
+  // Once I’ve paid them there is nothing to remind me of; show what is owed now.
   const owed = new Map(
     friendBalances(bills, user.uid, {}, {}, trips).map((f) => [f.key, -r2(f.net)]),
   );
@@ -42,7 +42,7 @@ export function Notifications() {
       >
         <Bell className="h-5 w-5" />
         {count > 0 && (
-          <span className="num absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-[var(--c-pink)] px-1 text-center text-xs font-semibold leading-5 text-[#101014]">
+          <span className="num absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-[var(--c-pink)] px-1 text-center text-xs font-semibold leading-5 text-ink">
             {count > 9 ? "9+" : count}
           </span>
         )}
@@ -61,7 +61,9 @@ export function Notifications() {
                   onClick={close}
                   className="min-w-0 flex-1"
                 >
-                  <span className="block truncate font-semibold">{r.fromName} sent a reminder</span>
+                  <span className="block break-words font-semibold">
+                    {r.fromName} sent a reminder
+                  </span>
                   <span className="num block text-sm">
                     {inr(owed.get(r.from)!)} to pay · tap to see
                   </span>
@@ -88,7 +90,7 @@ export function Notifications() {
                 >
                   <UserPlus className="h-5 w-5 shrink-0" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">
+                    <span className="block break-words font-semibold">
                       {r.fromName} wants to be friends
                     </span>
                     <span className="block text-sm text-muted-foreground">
@@ -115,7 +117,7 @@ function TripLine({ news, uid, close }: { news: TripNews; uid: string; close: ()
       <Luggage className="h-5 w-5 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="block text-xs text-muted-foreground">{news.tripName}</span>
-        <span className="block truncate font-semibold">{news.title}</span>
+        <span className="block break-words font-semibold">{news.title}</span>
         <span className="num block text-sm text-muted-foreground">{news.detail}</span>
       </span>
     </>
@@ -165,7 +167,7 @@ function TripLine({ news, uid, close }: { news: TripNews; uid: string; close: ()
             onClick={() => setAsking(true)}
             className={cn(choice, "mb-3 ml-11")}
           >
-            I wasn't there
+            I wasn’t there
           </button>
         ))}
     </li>

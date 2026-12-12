@@ -15,7 +15,7 @@ export function useSavedDraft<T>(name: string): T | undefined {
   return useState(() => loadDraft<T>(name)?.value)[0];
 }
 
-/** Today's date, re-checked when the app comes back, so a screen left for days isn't stale. */
+/** Today’s date, re-checked when the app comes back, so a screen left for days isn’t stale. */
 export function useToday(): string {
   const [today, setToday] = useState(() => new Date().toDateString());
   useEffect(() => {

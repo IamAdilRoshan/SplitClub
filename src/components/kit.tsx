@@ -7,7 +7,7 @@ import { avatarSrc } from "@/lib/avatar";
 import { useSharedFace } from "@/lib/faces";
 import { initialsLook } from "@/lib/initials";
 import { inr, r2 } from "@/lib/split";
-import { cn } from "@/lib/utils";
+import { cn, textZoom } from "@/lib/utils";
 import { openSheets } from "@/hooks/use-android-back";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -117,7 +117,11 @@ export function PageHeader({
           <ChevronLeft className="h-5 w-5" />
         </Link>
       )}
-      <h1 className="line-clamp-2 min-w-[min(100%,4.8em)] flex-[1_1_0%] break-words text-2xl font-bold leading-tight">
+      <h1
+        className="flex-[1_1_0%] break-words text-2xl font-bold leading-tight"
+        // Room for a short word at the phone’s text size; past that the action drops below.
+        style={{ minWidth: `min(100%, ${4.8 * textZoom()}em)` }}
+      >
         {title}
       </h1>
       {action}
@@ -155,8 +159,8 @@ export function Avatar({
   return (
     <span
       aria-hidden
-      className="flex shrink-0 items-center justify-center rounded-full font-semibold text-[#101014]"
-      style={{ width: size, height: size, background: tint, fontSize: size * 0.38 }}
+      className="flex shrink-0 items-center justify-center rounded-full font-semibold text-ink"
+      style={{ width: size, height: size, background: tint, fontSize: (size * 0.38) / textZoom() }}
     >
       {initials}
     </span>
@@ -215,7 +219,8 @@ export function Sheet({
     >
       <button
         type="button"
-        aria-label="Close"
+        aria-hidden
+        tabIndex={-1}
         className={cn(
           "absolute inset-0 bg-black/60 backdrop-blur-[2px] duration-200",
           open ? "animate-in fade-in" : "animate-out fade-out fill-mode-forwards",
@@ -290,14 +295,13 @@ export function Segmented<T extends string>({
   return (
     <div
       className="inline-flex max-w-full flex-wrap justify-center rounded-[24px] bg-secondary p-1"
-      role="tablist"
+      role="group"
     >
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
-          role="tab"
-          aria-selected={o.value === value}
+          aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
             "tap relative h-10 min-w-12 rounded-full px-3.5 text-sm transition-colors duration-200 max-[359px]:px-2.5",

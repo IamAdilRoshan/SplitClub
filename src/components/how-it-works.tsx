@@ -38,7 +38,7 @@ export function HowItWorks() {
                 <span className="num">{l.price}</span>
               </p>
               <p className="mt-1 flex items-center gap-2 text-xs">
-                <span className="flex items-center gap-1 rounded-full bg-[#101014] px-2.5 py-1 font-semibold text-white">
+                <span className="flex items-center gap-1 rounded-full bg-ink px-2.5 py-1 font-semibold text-white">
                   <l.icon className="h-3 w-3" /> {l.how}
                 </span>
                 {l.share}

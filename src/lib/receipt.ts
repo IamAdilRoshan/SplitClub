@@ -3,7 +3,7 @@
  *
  * Instead of rules for each restaurant, it leans on what printed bills share:
  * - items sit between the column header ("Item … Amount") and the first summary line
- *   (Sub Total / GST / Total), and each item's amount is the last number on its row;
+ *   (Sub Total / GST / Total), and each item’s amount is the last number on its row;
  * - the item amounts add up to the subtotal (or to the total minus taxes and charges).
  * That last check picks out the real items when stray numbers (phone, licence, notes) get in,
  * and tells the user whether the result can be trusted.
@@ -13,7 +13,7 @@
 
 export type ReadBill = {
   /**
-   * `pieces`: the line's quantity column ("Bun 20.00 × 5"); 1 when it's one dish. A piece count
+   * `pieces`: the line’s quantity column ("Bun 20.00 × 5"); 1 when it’s one dish. A piece count
    * in the name ("Biggest Deal (10 Pcs)") is not a quantity.
    */
   items: { name: string; price: number; pieces: number }[];
@@ -25,11 +25,11 @@ export type ReadBill = {
   discount: number;
   /** The printed prices already include the GST, so none is added on top. */
   taxIncluded: boolean;
-  /** The bill's own grand total, to check our sum against. */
+  /** The bill’s own grand total, to check our sum against. */
   total: number | null;
   /** Restaurant name from the top of the bill, if one was readable. */
   place: string;
-  /** True when the items add up exactly to the bill's own subtotal or total. */
+  /** True when the items add up exactly to the bill’s own subtotal or total. */
   verified: boolean;
   /** The date printed on the bill (midday that day), when one was readable and sensible. */
   date: number | null;
@@ -101,9 +101,9 @@ function fixDigits(row: string): string {
     );
 }
 
-// Header and footer lines that carry numbers but aren't money: licence numbers, phone numbers,
+// Header and footer lines that carry numbers but aren’t money: licence numbers, phone numbers,
 // reference numbers, token numbers, cash tendered. Whole words only, so dishes like
-// "Dates Shake" or "Lichi Juice" aren't mistaken for "Date" or "Lic. No".
+// "Dates Shake" or "Lichi Juice" aren’t mistaken for "Date" or "Lic. No".
 const SKIP =
   /\b(bill\s*no|invoice|ref(\s*no)?|table|tbl|date|time|gstin|gst\s*no|fssai?|lic(ence|ense)?|sac|hsn|phone|ph|tel|mob(ile)?|contact|cashier|captain|waiter|steward|served|server|terminal|kot|order\s*no|token|pax|covers?|particulars|thank|visit|cash|card|upi|paid|change|balance|tender|received|remarks?|name)\b/i;
 
@@ -326,7 +326,7 @@ export function parseReceipt(rows: string[]): ReadBill {
     out.taxIncluded = true;
   }
   // The reader can misread the grand total. When the dishes add up to a figure printed
-  // elsewhere, and the GST is exactly what's inside that figure, the figure is the total.
+  // elsewhere, and the GST is exactly what’s inside that figure, the figure is the total.
   const all = sum(items);
   const inside = [5, 12, 18].some((r) => Math.abs((all * r) / (100 + r) - out.tax) < 0.05);
   const printed = lines.some((x) => x.line && !items.includes(x.line) && close(x.line.amount, all));
@@ -352,7 +352,7 @@ export function parseReceipt(rows: string[]): ReadBill {
     items = match;
     out.verified = true;
   } else {
-    // Couldn't make it add up: keep the most item-like lines and let the user check.
+    // Couldn’t make it add up: keep the most item-like lines and let the user check.
     const strong = items.filter((c) => c.decimals || c.rateQty);
     if (strong.length) items = strong;
   }
@@ -368,7 +368,7 @@ export function parseReceipt(rows: string[]): ReadBill {
   return out;
 }
 
-/** The restaurant's name: the first plain text line at the top (no digits, not a heading). */
+/** The restaurant’s name: the first plain text line at the top (no digits, not a heading). */
 export function placeFrom(rows: string[]): string {
   for (const raw of rows.slice(0, 8)) {
     const row = raw.trim();
@@ -383,8 +383,8 @@ export function placeFrom(rows: string[]): string {
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 /**
- * The bill's date, day first as on Indian bills: "29/11/2026", "29-11-26", "29.11.2026",
- * "29 Nov 2026". Null if none is found or it's in the future or over a year old.
+ * The bill’s date, day first as on Indian bills: "29/11/2026", "29-11-26", "29.11.2026",
+ * "29 Nov 2026". Null if none is found or it’s in the future or over a year old.
  */
 export function dateFrom(rows: string[], now = Date.now()): number | null {
   for (const row of rows) {

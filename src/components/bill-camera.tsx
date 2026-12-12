@@ -23,8 +23,8 @@ const round =
   "press flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/12 text-white";
 
 /**
- * The app's own bill camera. Always starts on the back camera, which the phone's camera app
- * doesn't promise. A photo from the gallery works too, and is the way on if the camera fails.
+ * The app’s own bill camera. Always starts on the back camera, which the phone’s camera app
+ * doesn’t promise. A photo from the gallery works too, and is the way on if the camera fails.
  */
 export function BillCamera({
   onPhoto,
@@ -106,7 +106,7 @@ export function BillCamera({
       const still = await createImageBitmap(await new ImageCapture(track.current!).takePhoto());
       onPhoto(jpeg(still, still.width, still.height));
     } catch {
-      // Not every phone's web view can take stills.
+      // Not every phone’s web view can take stills.
       const v = video.current!;
       onPhoto(jpeg(v, v.videoWidth, v.videoHeight));
     }
@@ -118,7 +118,7 @@ export function BillCamera({
       const picture = await createImageBitmap(file);
       onPhoto(jpeg(picture, picture.width, picture.height));
     } catch {
-      toast.error("Couldn't open that picture. Try another one.");
+      toast.error("Couldn’t open that picture. Try another one.");
     }
   };
 
@@ -158,7 +158,7 @@ export function BillCamera({
       <div className="relative min-h-0 flex-1">
         {failed ? (
           <p className="flex h-full items-center justify-center px-10 text-center text-sm">
-            Allow the camera for SplitClub in your phone's settings, or choose a photo of the bill.
+            Allow the camera for SplitClub in your phone’s settings, or choose a photo of the bill.
           </p>
         ) : (
           // The whole frame shows, so what you see is what gets read.

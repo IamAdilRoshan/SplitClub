@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { BottomFade } from "./bottom-fade";
 
-/** The screen's total and its one button, floating at thumb height on a colour block. */
+/** The screen’s total and its one button, floating at thumb height on a colour block. */
 export function ActionBar({
   label,
   value,

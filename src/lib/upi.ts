@@ -15,7 +15,7 @@ export type UpiTarget = {
 
 export type PayStatus = "success" | "failure" | "submitted" | "unknown";
 
-/** Null if the text isn't a UPI payment QR. */
+/** Null if the text isn’t a UPI payment QR. */
 export function parseUpiQr(text: string): UpiTarget | null {
   const s = text.trim();
   if (!/^upi:\/\/pay\?/i.test(s)) return null;
@@ -59,7 +59,7 @@ export function readReceipt(response: string): { status: PayStatus; txnId: strin
   return { status, txnId: fields.get("txnid") ?? fields.get("txnref") ?? "" };
 }
 
-/** A payment started and not yet sorted out, kept so it's asked about rather than repeated. */
+/** A payment started and not yet sorted out, kept so it’s asked about rather than repeated. */
 export type PendingPay = { raw: string; amount: string; step: "confirm" | "paid" };
 export const payKey = (uid: string | undefined) => `pay:${uid}`;
 
@@ -72,7 +72,7 @@ const Upi = registerPlugin<{
 }>("Upi");
 
 /**
- * A person's UPI ID rather than a shop's. Google Pay often refuses payments to these when
+ * A person’s UPI ID rather than a shop’s. Google Pay often refuses payments to these when
  * another app starts them ("exceeded the bank limit", even for ₹1), so we offer paying inside
  * the UPI app instead. Shops carry a merchant code (mc) other than 0000.
  */
@@ -90,8 +90,8 @@ export async function upiApps(): Promise<UpiApp[]> {
 export const openUpiApp = (id: string) => Upi.open({ id });
 
 /**
- * Open the UPI app picker. In the Android app the payment app's receipt comes back; on the
- * website we can't hear back, so the status is "unknown" and the user confirms it.
+ * Open the UPI app picker. In the Android app the payment app’s receipt comes back; on the
+ * website we can’t hear back, so the status is "unknown" and the user confirms it.
  */
 export async function payUpi(uri: string): Promise<{ status: PayStatus; txnId: string }> {
   if (!Capacitor.isNativePlatform()) {

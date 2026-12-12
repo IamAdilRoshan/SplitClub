@@ -14,14 +14,14 @@ export function TripRow({ view, uid, dot }: { view: TripView; uid: string; dot?:
     <Link
       to="/trips/$code"
       params={{ code: view.trip.code }}
-      className="press flex items-center gap-3 rounded-[22px] bg-card p-3"
+      className="press flex flex-wrap items-center gap-3 rounded-[22px] bg-card p-3"
     >
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary">
         <Luggage className="h-5 w-5" />
       </span>
-      <span className="min-w-0 flex-1">
+      <span className="max-w-full flex-1">
         <span className="flex items-center gap-2">
-          <span className="line-clamp-2 break-words font-semibold">{view.trip.name}</span>
+          <span className="break-words font-semibold">{view.trip.name}</span>
           {dot && (
             <span
               role="img"
@@ -38,14 +38,14 @@ export function TripRow({ view, uid, dot }: { view: TripView; uid: string; dot?:
       {net !== 0 ? (
         <span
           className={cn(
-            "num shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold text-[#101014]",
+            "num ml-auto shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold text-ink",
             net < 0 ? "bg-[var(--c-orange)]" : "bg-[var(--c-lime)]",
           )}
         >
           {net < 0 ? `Owe ${inr(-net)}` : `+${inr(net)}`}
         </span>
       ) : (
-        <span className="shrink-0 text-sm text-muted-foreground">All clear</span>
+        <span className="ml-auto shrink-0 text-sm text-muted-foreground">All clear</span>
       )}
     </Link>
   );

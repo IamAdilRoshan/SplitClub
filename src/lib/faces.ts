@@ -1,7 +1,7 @@
 /**
- * A person's pictures, for others to see: the avatar they made (a short look code, drawn
+ * A person’s pictures, for others to see: the avatar they made (a short look code, drawn
  * through `avatarSrc`'s own list of choices) and the photo they chose to share. Whatever
- * someone else's document says, only an inline image is ever shown, never a web address.
+ * someone else’s document says, only an inline image is ever shown, never a web address.
  */
 import { useEffect, useState } from "react";
 import { deleteDoc, doc, getDoc, setDoc } from "firebase/firestore";
@@ -20,7 +20,7 @@ export function readFace(data: Record<string, unknown> | undefined): Face {
   };
 }
 
-// shortcut: one read per person per app start, so a friend's new picture shows on the next
+// shortcut: one read per person per app start, so a friend’s new picture shows on the next
 // load; switch to a live listener if that ever feels stale.
 const cache = new Map<string, Promise<Face>>();
 /** Pictures on screen, to redraw when I change my own. */
@@ -59,7 +59,7 @@ export async function publishFace(
   redraw.forEach((f) => f());
 }
 
-/** Someone's shared pictures; undefined while loading. People added by name have none. */
+/** Someone’s shared pictures; undefined while loading. People added by name have none. */
 export function useSharedFace(uid: string | undefined): Face | undefined {
   const [found, setFound] = useState<{ uid: string; face: Face }>();
   const [version, setVersion] = useState(0);

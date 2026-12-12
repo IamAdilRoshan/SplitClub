@@ -67,7 +67,7 @@ function TabLink({
           active && "font-semibold",
         )}
       >
-        {/* The current tab's icon climbs into the bubble above the bar. */}
+        {/* The current tab’s icon climbs into the bubble above the bar. */}
         <span
           className={cn("relative transition-transform", FLOW, active && "-translate-y-[19px]")}
         >
@@ -84,7 +84,7 @@ function TabLink({
           />
         </span>
         <span
-          // Tab names grow a little with the phone's text size, then stop: five have to fit.
+          // Tab names grow a little with the phone’s text size, then stop: five have to fit.
           style={textZoom() > 1.15 ? { fontSize: (12 * 1.15) / textZoom() } : undefined}
           className={cn(
             "max-w-full truncate transition-transform",
@@ -114,7 +114,7 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
   const tripsNew = Boolean(user) && tripNews(trips, user!.uid).some((n) => n.open || n.at > seen);
   const [plusOpen, setPlusOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
-  // Frozen at mount: a following read lets the old page's shell start the slide while the next
+  // Frozen at mount: a following read lets the old page’s shell start the slide while the next
   // page is still loading, so the new shell mounts already there and the notch jumps.
   const router = useRouter();
   const [path] = useState(() => router.state.location.pathname);
@@ -321,7 +321,7 @@ export function SignIn({ title = "Split the bill, not the friendship." }: { titl
   const [email, setEmail] = useState(useSavedDraft<string>("signin") ?? "");
   useDraft("signin", email || null);
   const [busy, setBusy] = useState<"google" | "email" | null>(null);
-  // Still "check your inbox" after they've been to their mail app and back.
+  // Still "check your inbox" after they’ve been to their mail app and back.
   const [sentTo, setSentTo] = useState(pendingEmail);
 
   const google = async () => {
@@ -452,7 +452,7 @@ function SetupNotice() {
       <Brand />
       <h1 className="mt-8 text-xl font-semibold">Almost there</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        SplitClub isn't connected to Firebase yet. Add the <code>VITE_FIREBASE_*</code> settings
+        SplitClub isn’t connected to Firebase yet. Add the <code>VITE_FIREBASE_*</code> settings
         from your Firebase project and reload.
       </p>
     </main>

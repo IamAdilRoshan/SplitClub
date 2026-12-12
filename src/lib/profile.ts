@@ -24,7 +24,7 @@ export const DEFAULT_BUDGET = 6000;
 const profileRef = (uid: string) => doc(firebase().db, "users", uid);
 
 const refused = () =>
-  void toast.error("A change you made offline didn't save. Check it and make it again.");
+  void toast.error("A change you made offline didn’t save. Check it and make it again.");
 
 export function watchProfile(uid: string, cb: (p: Profile | null) => void): () => void {
   return onSnapshot(
@@ -74,8 +74,8 @@ export function handleChangesLeft(p: Profile | null, now = new Date()): number {
 }
 
 /**
- * Take a username and save profile fields in one transaction, so two people can't grab the
- * same name at once. Releases the user's previous username. Rules enforce the same pairing.
+ * Take a username and save profile fields in one transaction, so two people can’t grab the
+ * same name at once. Releases the user’s previous username. Rules enforce the same pairing.
  */
 export async function claimUsername(
   uid: string,
@@ -201,8 +201,8 @@ export async function deleteExpense(uid: string, id: string): Promise<void> {
 }
 
 /**
- * Pick a photo in the Android app with the phone's own picker. It hands back a resized JPEG, so
- * photos the web view can't open itself (HEIC, huge camera files) still work. Returns a URL
+ * Pick a photo in the Android app with the phone’s own picker. It hands back a resized JPEG, so
+ * photos the web view can’t open itself (HEIC, huge camera files) still work. Returns a URL
  * the page can show, or null if cancelled. The round crop happens in AvatarCropper.
  */
 export async function pickPhotoNative(): Promise<string | null> {

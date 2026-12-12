@@ -77,7 +77,7 @@ function TripPage() {
   const [attempt, setAttempt] = useState(0);
   const me = view && user ? view.trip.members[user.uid] : undefined;
 
-  // Opening a trip's link or code joins it. Joining twice changes nothing.
+  // Opening a trip’s link or code joins it. Joining twice changes nothing.
   const joining = Boolean(!view && user && profile?.displayName);
   useEffect(() => {
     if (!joining) return;
@@ -101,9 +101,9 @@ function TripPage() {
       {failed ? (
         <EmptyState
           icon="peace"
-          title="Couldn't open this trip"
+          title="Couldn’t open this trip"
           body={failed}
-          action={<Button onClick={() => setAttempt((n) => n + 1)}>Retry</Button>}
+          action={<Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button>}
         />
       ) : (
         <Spinner />
@@ -132,7 +132,7 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
   const paidTotal = paidByMe.reduce((s, x) => s + breakdown(x.bill).grandTotal, 0);
   const { waiting, online } = useOutbox(uid);
   const unsent = new Set(waiting.filter((q) => q.trip === trip.code).map((q) => q.code));
-  // What others will owe me from expenses they can't see yet.
+  // What others will owe me from expenses they can’t see yet.
   const unsentBack = bills
     .filter((b) => unsent.has(b.code))
     .reduce(
@@ -200,7 +200,7 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
           onClick={() => setPanel("settle")}
           className="pop pop-lime press flex-1 basis-[calc(50%-0.3125rem)] p-4 text-left"
         >
-          <span className="block text-xs">You'll get back</span>
+          <span className="block text-xs">You’ll get back</span>
           <span className="num block text-display font-bold leading-tight">
             {inr(Math.max(0, mine))}
           </span>
@@ -242,7 +242,7 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
           </span>
           <span className="mt-2 block h-2 overflow-hidden rounded-full bg-[rgb(16_16_20/0.18)]">
             <span
-              className="block h-full rounded-full bg-[#101014]"
+              className="block h-full rounded-full bg-ink"
               style={{ width: `${(cleared / paidByMe.length) * 100}%` }}
             />
           </span>
@@ -345,11 +345,11 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
                 params={{ code: x.bill.code }}
                 className="press flex items-center gap-3 rounded-[22px] bg-secondary px-4 py-3"
               >
-                <span className="min-w-0 flex-1 truncate font-medium">{x.bill.restaurant}</span>
+                <span className="min-w-0 flex-1 break-words font-medium">{x.bill.restaurant}</span>
                 <span className="num text-sm">{inr(breakdown(x.bill).grandTotal)}</span>
                 <span
                   className={cn(
-                    "rounded-full px-3 py-1 text-xs font-semibold text-[#101014]",
+                    "rounded-full px-3 py-1 text-xs font-semibold text-ink",
                     x.cleared ? "bg-[var(--c-lime)]" : "bg-[var(--c-blue)]",
                   )}
                 >
@@ -367,7 +367,7 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
   );
 }
 
-/** My friends in the app, one tap each; the link is for people who aren't there yet. */
+/** My friends in the app, one tap each; the link is for people who aren’t there yet. */
 function Invite({ view, uid }: { view: TripView; uid: string }) {
   const { profile } = useAuth();
   const [busy, setBusy] = useState<string | null>(null);
@@ -386,7 +386,7 @@ function Invite({ view, uid }: { view: TripView; uid: string }) {
       const refused = (e as { code?: string }).code === "permission-denied";
       toast.error(
         refused
-          ? `Couldn't add ${f.name}. They need to have you as a friend too, or send them the link.`
+          ? `Couldn’t add ${f.name}. They need to have you as a friend too, or send them the link.`
           : authErrorMessage(e),
       );
     } finally {
@@ -398,7 +398,7 @@ function Invite({ view, uid }: { view: TripView; uid: string }) {
       await navigator.clipboard.writeText(`${PUBLIC_URL}${path}`);
       toast.success("Link copied");
     } catch {
-      toast.error(`Couldn't copy. The trip code is ${trip.code}`);
+      toast.error(`Couldn’t copy. The trip code is ${trip.code}`);
     }
   };
 
@@ -417,7 +417,7 @@ function Invite({ view, uid }: { view: TripView; uid: string }) {
           {friends.map((f) => (
             <li key={f.uid} className="flex items-center gap-3 rounded-[22px] bg-secondary p-3">
               <Avatar name={f.name} uid={f.uid} size={40} />
-              <span className="min-w-0 flex-1 truncate font-medium">
+              <span className="min-w-0 flex-1 break-words font-medium">
                 {profile?.nicknames?.[f.uid] || f.name}
               </span>
               {trip.memberIds.includes(f.uid) ? (
@@ -466,7 +466,7 @@ function Unfinished({ unpicked, broken }: { unpicked: Bill[]; broken: Bill[] }) 
       {list.map((b) => (
         <Link key={b.code} to="/bill/$code" params={{ code: b.code }} className="block underline">
           {b.restaurant}:{" "}
-          {broken.includes(b) ? "who paid doesn't add up" : "not everything is picked"}
+          {broken.includes(b) ? "who paid doesn’t add up" : "not everything is picked"}
         </Link>
       ))}
     </div>
@@ -501,9 +501,9 @@ function ExpenseRow({
   );
   const inner = (
     <>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">{bill.restaurant}</span>
-        <span className="block truncate text-xs text-muted-foreground">
+      <span className="max-w-full flex-1">
+        <span className="block break-words font-semibold">{bill.restaurant}</span>
+        <span className="block text-xs text-muted-foreground">
           {queued ? "Queued · " : ""}
           {who} paid ·{" "}
           {sharers === 0
@@ -511,7 +511,7 @@ function ExpenseRow({
             : `${sharers} ${sharers === 1 ? "person" : "people"}`}
         </span>
       </span>
-      <span className="text-right">
+      <span className="ml-auto text-right">
         <span className="num block font-semibold">{inr(b.grandTotal)}</span>
         <span className="num block text-xs text-muted-foreground">yours {inr(mine)}</span>
       </span>
@@ -585,7 +585,7 @@ function AddExpense({
             discount: off,
             sharers: sharing.map((id) => ({ uid: id, name: tripName(view, id).slice(0, 40) })),
           }),
-          (err) => toast.error(`Changes to ${name} weren't saved. ${authErrorMessage(err)}`),
+          (err) => toast.error(`Changes to ${name} weren’t saved. ${authErrorMessage(err)}`),
         );
         patchQueued(uid, editing.code, { note: name, amount: rupees, sharers: sharing });
         toast.success(navigator.onLine ? "Saved" : "Saved here. It sends when signal is back.");
@@ -605,7 +605,7 @@ function AddExpense({
       });
       saveDraft(draftKey, null);
       const name = note.trim().slice(0, 80);
-      sent.catch((err: unknown) => toast.error(`${name} didn't send. ${authErrorMessage(err)}`));
+      sent.catch((err: unknown) => toast.error(`${name} didn’t send. ${authErrorMessage(err)}`));
       toast.success(navigator.onLine ? "Added" : "Saved here. It sends when signal is back.");
       done();
     } catch (err) {
@@ -617,10 +617,10 @@ function AddExpense({
   const remove = async () => {
     setBusy(true);
     try {
-      // Dropped first: a removed expense mustn't be reported as one that didn't send.
+      // Dropped first: a removed expense mustn’t be reported as one that didn’t send.
       dropQueued(uid, editing!.code);
       await queued(deleteBill(editing!.code), (err) =>
-        toast.error(`${editing!.restaurant} wasn't removed. ${authErrorMessage(err)}`),
+        toast.error(`${editing!.restaurant} wasn’t removed. ${authErrorMessage(err)}`),
       );
       toast.success(navigator.onLine ? "Removed" : "Removed here. It sends when signal is back.");
       done();
@@ -704,12 +704,14 @@ function AddExpense({
               <span className="relative">
                 <Avatar name={tripName(view, id)} uid={id} size={48} />
                 {on && (
-                  <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--c-lav)] text-[#101014]">
+                  <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--c-lav)] text-ink">
                     <Check className="h-3 w-3" strokeWidth={3} />
                   </span>
                 )}
               </span>
-              <span className="w-full truncate text-center text-xs">{name.split(" ")[0]}</span>
+              <span className="line-clamp-2 w-full break-words text-center text-xs">
+                {name.split(" ")[0]}
+              </span>
             </button>
           );
         })}
@@ -731,7 +733,7 @@ function AddExpense({
       {editing &&
         (removing ? (
           <div className="space-y-2 rounded-[22px] bg-secondary p-3 text-sm">
-            <p>Remove {editing.restaurant} for everyone? It can't be brought back yet.</p>
+            <p>Remove {editing.restaurant} for everyone? It can’t be brought back yet.</p>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" onClick={() => setRemoving(false)}>
                 Keep it
@@ -810,8 +812,8 @@ function Settle({ view, uid }: { view: TripView; uid: string }) {
         >
           {tripName(view, r.to)} marked {inr(r.amount)} as received
           {r.counted
-            ? ", more than they've put in for others. Check it with them."
-            : " but hasn't paid for anyone on this trip, so it isn't counted."}
+            ? ", more than they’ve put in for others. Check it with them."
+            : " but hasn’t paid for anyone on this trip, so it isn’t counted."}
         </p>
       ))}
       {undoable && (
@@ -852,10 +854,10 @@ function Settle({ view, uid }: { view: TripView; uid: string }) {
               </p>
               <span className="num font-bold">{inr(t.amount)}</span>
             </div>
-            {/* Someone added by hand on one bill can't confirm anything here. */}
+            {/* Someone added by hand on one bill can’t confirm anything here. */}
             {t.from === uid && !trip.members[t.to] && (
               <p className="text-sm text-muted-foreground">
-                {name(t.to)} was added by hand, so the app can't record this one. Pay them directly.
+                {name(t.to)} was added by hand, so the app can’t record this one. Pay them directly.
               </p>
             )}
             {t.from === uid &&
@@ -880,7 +882,7 @@ function Settle({ view, uid }: { view: TripView; uid: string }) {
                     <UpiPay upi={to} amount={t.amount} name={name(t.to)} />
                   ) : (
                     <p className="w-full text-sm text-muted-foreground">
-                      {name(t.to)} hasn't added a UPI ID. Ask them, or pay in cash.
+                      {name(t.to)} hasn’t added a UPI ID. Ask them, or pay in cash.
                     </p>
                   )}
                   <Button
@@ -888,7 +890,7 @@ function Settle({ view, uid }: { view: TripView; uid: string }) {
                     disabled={busy}
                     onClick={() => void run(setTripSent(trip.code, uid, t.to, got + t.amount))}
                   >
-                    I've paid
+                    I’ve paid
                   </Button>
                 </div>
               ))}

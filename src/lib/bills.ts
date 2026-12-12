@@ -38,7 +38,7 @@ export type NewBill = {
   discount?: number;
   /** When the meal was, if not just now. */
   date?: number | undefined;
-  /** File it under a trip I'm on. */
+  /** File it under a trip I’m on. */
   trip?: string | undefined;
   /** Ids are made up here unless one is given (to refer to the item right after). */
   items: (Omit<Item, "id"> & { id?: string | undefined })[];
@@ -78,7 +78,7 @@ export async function createBill(hostId: string, input: NewBill): Promise<string
     });
     if (created) return code;
   }
-  throw new Error("Couldn't create a bill code. Please try again.");
+  throw new Error("Couldn’t create a bill code. Try again.");
 }
 
 /** A code no bill saved on this phone has. Works with no signal. */
@@ -92,10 +92,10 @@ async function unusedHereCode(): Promise<string> {
     );
     if (!seen) return code;
   }
-  throw new Error("Couldn't create a bill code. Please try again.");
+  throw new Error("Couldn’t create a bill code. Try again.");
 }
 
-/** Live bill. `cb(null)` means it doesn't exist (or was deleted). */
+/** Live bill. `cb(null)` means it doesn’t exist (or was deleted). */
 export function watchBill(
   code: string,
   cb: (bill: Bill | null) => void,
@@ -106,9 +106,9 @@ export function watchBill(
     // Without this, the server confirming "no such bill" never arrives after a saved "none".
     { includeMetadataChanges: true },
     (snap) => {
-      // Not on this phone and no server to ask: that isn't the same as no such bill.
+      // Not on this phone and no server to ask: that isn’t the same as no such bill.
       if (!snap.exists() && snap.metadata.fromCache)
-        return onError(new Error("Can't reach SplitClub. Check your connection and try again."));
+        return onError(new Error("Can’t reach SplitClub. Check your connection and try again."));
       cb(snap.exists() && isSound(snap.data() as Bill) ? (snap.data() as Bill) : null);
     },
     onError,
@@ -118,14 +118,14 @@ export function watchBill(
 /** Live list of every bill the user hosts or joined. */
 export function watchMyBills(
   uid: string,
-  /** `unconfirmed`: nothing saved on this phone and the server hasn't answered yet. */
+  /** `unconfirmed`: nothing saved on this phone and the server hasn’t answered yet. */
   cb: (bills: Bill[], unconfirmed: boolean) => void,
   onError: (e: Error) => void,
 ): () => void {
   const q = query(collection(firebase().db, "bills"), where("memberIds", "array-contains", uid));
   return onSnapshot(
     q,
-    // So the server's "yes, really none" arrives after an empty local copy did.
+    // So the server’s "yes, really none" arrives after an empty local copy did.
     { includeMetadataChanges: true },
     (snap) =>
       cb(
@@ -148,7 +148,7 @@ export async function joinBill(code: string, uid: string, name: string): Promise
 
 /**
  * Set how many portions `memberId` has of an item (0 removes the claim).
- * Runs in a transaction so two people can't grab the last quarter at once.
+ * Runs in a transaction so two people can’t grab the last quarter at once.
  */
 export async function setClaim(
   code: string,
@@ -174,7 +174,7 @@ export async function setClaim(
   });
 }
 
-/** A guest telling the host they've paid (null takes it back). Only the host can confirm it. */
+/** A guest telling the host they’ve paid (null takes it back). Only the host can confirm it. */
 export async function setSaidPaid(code: string, uid: string, amount: number | null): Promise<void> {
   await updateDoc(billRef(code), { [`members.${uid}.saidPaid`]: amount ?? deleteField() });
 }
@@ -223,7 +223,7 @@ type Joiner = {
   payer?: boolean;
 };
 
-/** `joinPeople`, taking the bill back out if they can't be added: half of it would charge me. */
+/** `joinPeople`, taking the bill back out if they can’t be added: half of it would charge me. */
 async function addPeople(code: string, people: Joiner[]): Promise<string[]> {
   try {
     return await joinPeople(code, people);
@@ -290,10 +290,10 @@ async function joinPeople(code: string, people: Joiner[]): Promise<string[]> {
 }
 
 /**
- * A typed trip expense: I paid it, and the people I choose share it equally. It's a one-item
+ * A typed trip expense: I paid it, and the people I choose share it equally. It’s a one-item
  * bill with their ticks already on, so anyone wrongly added can simply untick it.
  *
- * Works with no signal: it's saved on the phone at once and sent when it can be. `sent` settles
+ * Works with no signal: it’s saved on the phone at once and sent when it can be. `sent` settles
  * when the server answers. If another phone already has the code, the rules refuse the write.
  */
 export async function createTripExpense(
@@ -332,7 +332,7 @@ export async function createTripExpense(
   for (const f of input.others)
     update[`members.${f.uid}`] = { name: f.name, joinedAt: Date.now(), claims: { [itemId]: 1 } };
   if (input.others.length) update["memberIds"] = arrayUnion(...input.others.map((f) => f.uid));
-  // Without its sharers it would charge the wrong people, so don't leave half of it behind.
+  // Without its sharers it would charge the wrong people, so don’t leave half of it behind.
   const filled = updateDoc(ref, update).catch(async (e: unknown) => {
     await deleteDoc(ref).catch(() => {});
     throw e;
@@ -382,7 +382,7 @@ export function watchOutbox(uid: string): () => void {
           billRef(q.code),
           { includeMetadataChanges: true },
           (snap) => {
-            // Only the server's word counts, with nothing of mine still on its way.
+            // Only the server’s word counts, with nothing of mine still on its way.
             if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
             answer(q, snap.exists() ? (snap.data() as Bill) : null);
           },
@@ -495,7 +495,7 @@ export async function setStatus(code: string, status: BillStatus): Promise<void>
 
 /**
  * Mark someone paid and freeze the amount they paid, so a late joiner or a changed pick
- * can't move a share that's already settled. Unmarking unfreezes it.
+ * can’t move a share that’s already settled. Unmarking unfreezes it.
  */
 export async function setPaid(
   code: string,
@@ -512,7 +512,7 @@ export async function setPaid(
 
 /**
  * Say who paid at the counter: one person (the whole bill) or several with their amounts.
- * "Mark paid" ticks meant "paid the previous payer", so they're kept as that person's receipts.
+ * "Mark paid" ticks meant "paid the previous payer", so they’re kept as that person’s receipts.
  */
 export async function setPayers(code: string, paid: Record<string, number>): Promise<void> {
   const { db } = firebase();
@@ -543,7 +543,7 @@ export async function setPayers(code: string, paid: Record<string, number>): Pro
   });
 }
 
-/** The receiver's "Got it" (or the host's, for them). Checked again, so it can't count twice. */
+/** The receiver’s "Got it" (or the host’s, for them). Checked again, so it can’t count twice. */
 export async function confirmReceived(
   code: string,
   t: { from: string; to: string; amount: number },
@@ -568,7 +568,7 @@ export async function undoReceived(code: string, from: string, to: string): Prom
   await updateDoc(billRef(code), { [`members.${to}.got.${from}`]: deleteField() });
 }
 
-/** "I've paid" towards one receiver (null takes it back). */
+/** "I’ve paid" towards one receiver (null takes it back). */
 export async function setSent(code: string, from: string, to: string, amount: number | null) {
   await updateDoc(billRef(code), { [`members.${from}.sent.${to}`]: amount ?? deleteField() });
 }

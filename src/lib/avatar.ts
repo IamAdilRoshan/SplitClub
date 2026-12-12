@@ -184,7 +184,7 @@ const cache = new Map<string, string>();
 
 /** The picture for a code, as a data URL that carries the code with it. */
 export function avatarSrc(raw: string): string {
-  // A code can come from someone else's document, so only its cleaned form goes in the picture.
+  // A code can come from someone else’s document, so only its cleaned form goes in the picture.
   const l = readLook(raw);
   const code = lookCode(l);
   let src = cache.get(code);

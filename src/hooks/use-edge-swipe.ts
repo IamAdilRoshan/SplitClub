@@ -6,7 +6,7 @@ const COMMIT = 90; // px of travel that counts as "go back"
 
 /**
  * iOS-style back gesture: start a touch at the left edge, drag right, and the page follows
- * your finger; let go past COMMIT and it goes back. `fallback` is used when there's no
+ * your finger; let go past COMMIT and it goes back. `fallback` is used when there’s no
  * history (e.g. the page was opened from a link). Pass undefined to switch it off.
  */
 export function useEdgeSwipeBack(fallback: string | undefined) {

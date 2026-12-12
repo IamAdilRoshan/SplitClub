@@ -74,7 +74,7 @@ const MORE = [
     lines: [
       "Profile, then Delete account, removes your profile, username, expenses, photo, avatar, friends and the bills only you are on.",
       "Bills shared with other people stay, with your name and what you chose, because they may still need them to settle up.",
-      "Bills you made with other people can't be changed or marked paid after your account is gone.",
+      "Bills you made with other people can’t be changed or marked paid after your account is gone.",
       "Before that, you can delete a bill you made, for everyone on it.",
     ],
   },
@@ -84,7 +84,7 @@ function Mark({ yes }: { yes: boolean }) {
   return (
     <span className="flex justify-center">
       {yes ? (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--c-lime)] text-[#101014]">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--c-lime)] text-ink">
           <Check className="h-3.5 w-3.5" strokeWidth={3} aria-label="Yes" />
         </span>
       ) : (
@@ -99,7 +99,7 @@ function Privacy() {
     <main className="mx-auto w-full max-w-md space-y-5 px-4 pb-12 pt-[max(0.5rem,env(safe-area-inset-top))]">
       <PageHeader title="Privacy" back="/" />
 
-      <section className="pop pop-lav relative !mt-10 p-5 pr-28 max-[359px]:pr-5 max-[359px]:pt-12">
+      <section className="pop pop-lav relative !mt-10 p-5 pr-32 max-[359px]:pr-5 max-[359px]:pt-12">
         <img
           src="/seal/peace.webp"
           alt=""
@@ -153,7 +153,7 @@ function Privacy() {
           </table>
         </div>
         <p className="mt-2 px-1 text-xs text-muted-foreground">
-          Others means signed-in people who have the bill's code or link (guests included), or who
+          Others means signed-in people who have the bill’s code or link (guests included), or who
           have an account and look up your username.
         </p>
       </section>
@@ -163,7 +163,7 @@ function Privacy() {
           <details key={m.title} className="group rounded-[24px] bg-card">
             <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-3 [&::-webkit-details-marker]:hidden">
               <span
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-[#101014]"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-ink"
                 style={{ background: m.tone }}
               >
                 <m.icon className="h-[18px] w-[18px]" />
@@ -192,7 +192,7 @@ function Privacy() {
           Open my profile
         </Link>
         <p className="mt-3 text-xs">
-          A contact address for privacy questions hasn't been added yet.
+          A contact address for privacy questions hasn’t been added yet.
         </p>
       </section>
     </main>

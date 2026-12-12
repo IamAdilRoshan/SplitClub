@@ -25,7 +25,7 @@ export function Remind({ friend }: { friend: FriendBalance }) {
       setSent(true);
       toast.success(`${friend.name} will see it when they open SplitClub`);
     } catch {
-      toast.error(`Couldn't send it. ${friend.name} has to be your friend in the app.`);
+      toast.error(`Couldn’t send it. ${friend.name} has to be your friend in the app.`);
     }
   };
 
