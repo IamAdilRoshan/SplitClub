@@ -192,6 +192,7 @@ function CreateBill() {
   };
   /** Fill the form from the photo, once the replay is over. */
   const applyScan = (r: ReadBill) => {
+    toast.dismiss(UNDO);
     // A new photo of a different bill replaces the old place along with the old items.
     setRestaurant((v) => (items.length ? r.place || v : v || r.place));
     setItems(

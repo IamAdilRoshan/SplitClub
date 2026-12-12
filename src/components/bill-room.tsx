@@ -43,7 +43,7 @@ import {
   type PersonShare,
 } from "@/lib/split";
 import type { Bill, Item } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, textZoom } from "@/lib/utils";
 import { Avatar, Button, buttonClass, SectionTitle, Sheet } from "./kit";
 import { SettleUp, WhoPaid } from "./settle-up";
 import { Ticket } from "./ticket";
@@ -981,7 +981,11 @@ function ShareRing({ part }: { part: number }) {
           />
         )}
       </svg>
-      <span className="num absolute inset-0 flex items-center justify-center text-xs font-semibold">
+      <span
+        className="num absolute inset-0 flex items-center justify-center font-semibold"
+        // The ring is a fixed size, so its figure mustn’t grow past it.
+        style={{ fontSize: 12 / Math.max(1, textZoom() / 1.2) }}
+      >
         {pct}%
       </span>
     </span>

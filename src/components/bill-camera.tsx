@@ -187,7 +187,7 @@ export function BillCamera({
             <span
               key={corner}
               aria-hidden
-              className={cn("pointer-events-none absolute h-7 w-7 !border-primary", corner)}
+              className={cn("pointer-events-none absolute h-7 w-7 !border-[#b79bef]", corner)}
             />
           ))}
       </div>

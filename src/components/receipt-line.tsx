@@ -30,8 +30,11 @@ export function ReceiptLine({
         // Narrow phones give the room to the name instead.
         className="min-w-4 flex-1 border-b-2 border-dotted border-ink/30 max-[359px]:min-w-0"
       />
-      <span className="num ml-auto shrink-0 font-semibold">{inr(item.price)}</span>
-      <Pencil aria-hidden className="h-3.5 w-3.5 shrink-0 opacity-60 max-[359px]:hidden" />
+      {/* Price and pencil move together when the name needs the line. */}
+      <span className="ml-auto flex shrink-0 items-center gap-2">
+        <span className="num shrink-0 font-semibold">{inr(item.price)}</span>
+        <Pencil aria-hidden className="h-3.5 w-3.5 shrink-0 opacity-60 max-[359px]:hidden" />
+      </span>
     </button>
   );
 }
