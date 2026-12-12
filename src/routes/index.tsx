@@ -208,7 +208,7 @@ function Home() {
               className="num whitespace-nowrap font-bold leading-tight tracking-tight"
               // Sized to the ring’s own width, so a lakh or a crore still sits inside it.
               style={{
-                fontSize: `min(${1.875}rem, ${(150 / inr(spent).length / textZoom()).toFixed(2)}cqw)`,
+                fontSize: `min(${1.875}rem, ${(165 / inr(spent).length / textZoom()).toFixed(2)}cqw)`,
               }}
             >
               {inr(spent)}

@@ -15,7 +15,7 @@ import { saveDraft } from "@/lib/draft";
 import { payKey } from "@/lib/upi";
 import { friendBalances } from "@/lib/insights";
 import { inr, isUpi, MAX_RUPEES } from "@/lib/split";
-import { cn } from "@/lib/utils";
+import { cn, textZoom } from "@/lib/utils";
 
 const text = (v: unknown) =>
   typeof v === "string" || typeof v === "number" ? String(v) : undefined;
@@ -203,7 +203,13 @@ function QuickSplit() {
 
       <section>
         <SectionTitle>Split with</SectionTitle>
-        <div className="grid grid-cols-4 gap-y-3">
+        <div
+          className="grid gap-y-3"
+          // Fewer to a row as the phone's text grows, so names stay whole.
+          style={{
+            gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${4.2 * textZoom()}em), 1fr))`,
+          }}
+        >
           {[
             ...friends.map((f) => ({
               key: f.key,

@@ -1,3 +1,4 @@
+import { textZoom } from "@/lib/utils";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Camera, Check, ChevronDown, Database, Minus, Smartphone, Trash2 } from "lucide-react";
 import { PageHeader, SectionTitle } from "@/components/kit";
@@ -109,7 +110,12 @@ function Privacy() {
         <p className="mt-2 text-xs">For people aged 18 and over. Last updated {UPDATED}</p>
       </section>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div
+        className="grid gap-2"
+        style={{
+          gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${6 * textZoom()}em), 1fr))`,
+        }}
+      >
         {GLANCE.map((g) => (
           <div key={g.title} className={`pop ${g.tone} p-3`}>
             <p className="text-sm font-bold">{g.title}</p>

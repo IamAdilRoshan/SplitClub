@@ -57,7 +57,7 @@ import {
 } from "@/lib/trips";
 import type { Bill, TripView } from "@/lib/types";
 import { canScan } from "@/lib/scan";
-import { cn } from "@/lib/utils";
+import { cn, textZoom } from "@/lib/utils";
 
 export const Route = createFileRoute("/trips_/$code")({
   head: () => ({ meta: [{ title: "Trip — SplitClub" }] }),
@@ -689,7 +689,12 @@ function AddExpense({
           Everyone
         </button>
       </div>
-      <div className="grid grid-cols-5 gap-y-3">
+      <div
+        className="grid gap-y-3"
+        style={{
+          gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${3.4 * textZoom()}em), 1fr))`,
+        }}
+      >
         {ids.map((id) => {
           const on = !skip.includes(id);
           const name = id === uid ? "You" : tripName(view, id);

@@ -86,7 +86,9 @@ function FriendPage() {
           <p className="text-xs">{together.size === 1 ? "bill" : "bills"} together</p>
         </div>
         <div className="pop pop-lav p-4">
-          <p className="num text-title font-bold leading-tight">{inr(splitTotal)}</p>
+          <p className="num text-title font-bold leading-tight [overflow-wrap:anywhere]">
+            {inr(splitTotal)}
+          </p>
           <p className="text-xs">split between everyone</p>
         </div>
       </div>
