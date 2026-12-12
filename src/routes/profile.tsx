@@ -104,7 +104,7 @@ function ProfilePage() {
             onClick={() => setRenaming(true)}
           />
         )}
-        {user.email && <Row icon={Mail} tone="var(--c-pink)" label="Email" value={user.email} />}
+        {user.email && <Row icon={Mail} tone="var(--c-lime)" label="Email" value={user.email} />}
       </Group>
 
       <Group title="Look">
@@ -135,7 +135,7 @@ function ProfilePage() {
         />
         <Row icon={Hash} tone="var(--c-blue)" label="Join a bill" to="/join" />
         <Row icon={Download} tone="var(--c-orange)" label="Export spending" to="/stats" />
-        <Row icon={FileUp} tone="var(--c-pink)" label="Import a bank statement" to="/import" />
+        <Row icon={FileUp} tone="#5fe0cf" label="Import a bank statement" to="/import" />
       </Group>
 
       <Group title="Privacy and about">
