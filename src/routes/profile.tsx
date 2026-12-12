@@ -84,7 +84,7 @@ function ProfilePage() {
           onClick={() => setEditing(true)}
         />
         <Block
-          tone="pop-orange"
+          tone="pop-lav"
           icon={IndianRupee}
           label="Monthly budget"
           value={inr(budget)}

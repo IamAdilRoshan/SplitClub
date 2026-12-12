@@ -59,7 +59,7 @@ const KEYWORDS: [CategoryId, string[]][] = [
       "reliance smart",
       "more retail",
       "spencer",
-      "nature’s basket",
+      "nature's basket",
       "kirana",
       "vegetable",
       "veggies",
@@ -164,7 +164,11 @@ const KEYWORDS: [CategoryId, string[]][] = [
 ];
 
 export function categorize(name: string): CategoryId {
-  const s = ` ${name.toLowerCase().replace(/[^a-z0-9' ]+/g, " ")} `;
+  // Statements print either apostrophe.
+  const s = ` ${name
+    .toLowerCase()
+    .replace(/’/g, "'")
+    .replace(/[^a-z0-9' ]+/g, " ")} `;
   for (const [id, words] of KEYWORDS) {
     if (words.some((w) => s.includes(` ${w}`))) return id;
   }

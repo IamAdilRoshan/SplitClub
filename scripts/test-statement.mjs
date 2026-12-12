@@ -57,6 +57,7 @@ const ids = withIds(csv).map((r) => r.id);
 assert.equal(new Set(ids).size, 2);
 assert.deepEqual(withIds(await fromSheet(file("bank.csv"))).map((r) => r.id), ids);
 assert.equal(categorize("Swiggy"), "food");
+for (const n of ["Nature's Basket", "Nature’s Basket"]) assert.equal(categorize(n), "groceries");
 assert.equal(categorize("Iocl Petrol Pump"), "fuel");
 
 console.log("statement ok");
