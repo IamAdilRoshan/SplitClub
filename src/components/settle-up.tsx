@@ -92,8 +92,8 @@ export function WhoPaid({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: strin
         {several && (
           <div className="mt-4 space-y-2">
             {picked.map((id) => (
-              <label key={id} className="flex items-center gap-3">
-                <span className="min-w-0 flex-1 break-words font-medium">{name(id)}</span>
+              <label key={id} className="flex flex-wrap items-center justify-end gap-3">
+                <span className="max-w-full flex-1 break-words font-medium">{name(id)}</span>
                 <span className="text-muted-foreground">₹</span>
                 <input
                   aria-label={`${name(id)} paid, in rupees`}

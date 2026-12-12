@@ -13,7 +13,7 @@ import { avatarSrc } from "@/lib/avatar";
 import { useSharedFace } from "@/lib/faces";
 import { setFriend, setNickname } from "@/lib/profile";
 import { breakdown, inr, r2 } from "@/lib/split";
-import { cn } from "@/lib/utils";
+import { cn, textZoom } from "@/lib/utils";
 
 export const Route = createFileRoute("/friends_/$key")({
   head: () => ({ meta: [{ title: "Friend — SplitClub" }] }),
@@ -80,13 +80,19 @@ function FriendPage() {
         </Link>
       )}
 
-      <div className="flex flex-wrap gap-2.5 [&>*]:flex-1">
+      <div className="flex flex-wrap gap-2.5 [&>*]:flex-1 [&>*]:basis-32">
         <div className="pop pop-blue p-4">
           <p className="num text-title font-bold leading-tight">{together.size}</p>
           <p className="text-xs">{together.size === 1 ? "bill" : "bills"} together</p>
         </div>
-        <div className="pop pop-lav p-4">
-          <p className="num text-title font-bold leading-tight [overflow-wrap:anywhere]">
+        <div className="pop pop-lav p-4 [container-type:inline-size]">
+          {/* Sized to the block, so a crore stays on one line. */}
+          <p
+            className="num whitespace-nowrap text-title font-bold leading-tight"
+            style={{
+              fontSize: `min(1.625rem, ${(165 / inr(splitTotal).length / textZoom()).toFixed(2)}cqw)`,
+            }}
+          >
             {inr(splitTotal)}
           </p>
           <p className="text-xs">split between everyone</p>

@@ -918,9 +918,9 @@ function PayBar({
           paid ? "pop-lime" : "pop-orange",
         )}
       >
-        <div className="flex items-center gap-3 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-end gap-3 px-4 py-3">
           <ShareRing part={total > 0 ? amount / total : 0} />
-          <div className="min-w-0 flex-1">
+          <div className="max-w-full flex-1">
             <p className="text-xs">Your share</p>
             <p className="num text-2xl font-bold leading-tight">{inr(amount)}</p>
           </div>

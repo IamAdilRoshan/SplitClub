@@ -66,9 +66,9 @@ export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => 
                 type="button"
                 disabled={saving}
                 onClick={() => void save(u.amount, u.note)}
-                className="pop pop-lav press flex min-h-14 items-center justify-between gap-2 px-4 py-2 text-left disabled:opacity-60"
+                className="pop pop-lav press flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-2 text-left disabled:opacity-60"
               >
-                <span className="min-w-0 truncate text-sm font-semibold">{u.note}</span>
+                <span className="max-w-full break-words text-sm font-semibold">{u.note}</span>
                 <span className="num font-bold">₹{u.amount}</span>
               </button>
             ))}

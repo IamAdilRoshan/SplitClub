@@ -448,11 +448,13 @@ function CategoryHero({ group, total }: { group: Group; total: number }) {
   ];
   return (
     <div className="pop mb-3 p-4" style={{ "--block": group.cat.color } as React.CSSProperties}>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ink text-white">
           <Icon className="h-6 w-6" />
         </span>
-        <p className="num text-display font-bold leading-none">{inr(group.total)}</p>
+        <p className="num text-display font-bold leading-none [overflow-wrap:anywhere]">
+          {inr(group.total)}
+        </p>
       </div>
       <dl className="mt-4 flex flex-wrap gap-2">
         {stats.map((x) => (
@@ -491,7 +493,10 @@ function ItemList({ lines, uid, color }: { lines: SpendLine[]; uid: string; colo
       {[...lines]
         .sort((a, b) => b.createdAt - a.createdAt)
         .map((l) => (
-          <li key={l.id} className="flex items-center gap-3 rounded-[20px] bg-secondary p-2.5">
+          <li
+            key={l.id}
+            className="flex flex-wrap items-center gap-3 rounded-[20px] bg-secondary p-2.5"
+          >
             {/* The date as a small calendar leaf in the category colour. */}
             <span
               className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-[14px] text-ink"
@@ -504,19 +509,19 @@ function ItemList({ lines, uid, color }: { lines: SpendLine[]; uid: string; colo
               </span>
             </span>
             {l.kind === "bill" && l.code ? (
-              <Link to="/bill/$code" params={{ code: l.code }} className="min-w-0 flex-1">
+              <Link to="/bill/$code" params={{ code: l.code }} className="max-w-full flex-1">
                 <span className="line-clamp-3 break-words font-medium">{l.title}</span>
                 <span className="block text-sm text-muted-foreground">
                   {day(l.createdAt)} · Bill share
                 </span>
               </Link>
             ) : (
-              <span className="min-w-0 flex-1">
+              <span className="max-w-full flex-1">
                 <span className="line-clamp-3 break-words font-medium">{l.title}</span>
                 <span className="block text-sm text-muted-foreground">{day(l.createdAt)}</span>
               </span>
             )}
-            <span className="num">{inr(l.amount)}</span>
+            <span className="num ml-auto">{inr(l.amount)}</span>
             {l.kind === "expense" && (
               <button
                 type="button"

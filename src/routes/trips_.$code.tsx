@@ -415,13 +415,16 @@ function Invite({ view, uid }: { view: TripView; uid: string }) {
       ) : (
         <ul className="space-y-2">
           {friends.map((f) => (
-            <li key={f.uid} className="flex items-center gap-3 rounded-[22px] bg-secondary p-3">
+            <li
+              key={f.uid}
+              className="flex flex-wrap items-center gap-3 rounded-[22px] bg-secondary p-3"
+            >
               <Avatar name={f.name} uid={f.uid} size={40} />
-              <span className="min-w-0 flex-1 break-words font-medium">
+              <span className="max-w-full flex-1 break-words font-medium">
                 {profile?.nicknames?.[f.uid] || f.name}
               </span>
               {trip.memberIds.includes(f.uid) ? (
-                <span className="flex items-center gap-1 px-2 text-sm text-muted-foreground">
+                <span className="ml-auto flex items-center gap-1 px-2 text-sm text-muted-foreground">
                   <Check className="h-4 w-4" /> On the trip
                 </span>
               ) : (
@@ -848,16 +851,16 @@ function Settle({ view, uid }: { view: TripView; uid: string }) {
         const friend = friends.find((f) => f.key === t.from);
         return (
           <div key={`${t.from}-${t.to}`} className="space-y-2 rounded-[22px] bg-secondary p-3">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <Avatar
                 name={tripName(view, t.from === uid ? t.to : t.from)}
                 uid={t.from === uid ? t.to : t.from}
                 size={40}
               />
-              <p className="min-w-0 flex-1 font-semibold">
+              <p className="max-w-full flex-1 break-words font-semibold">
                 {name(t.from)} {t.from === uid ? "pay" : "pays"} {t.to === uid ? "you" : name(t.to)}
               </p>
-              <span className="num font-bold">{inr(t.amount)}</span>
+              <span className="num ml-auto font-bold">{inr(t.amount)}</span>
             </div>
             {/* Someone added by hand on one bill can’t confirm anything here. */}
             {t.from === uid && !trip.members[t.to] && (
