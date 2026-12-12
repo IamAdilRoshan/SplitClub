@@ -41,7 +41,8 @@ assert.deepEqual(c.items, [
   { name: "Bun", price: 100, pieces: 5 },
   { name: "Garlic Paste (40 Grm)", price: 75, pieces: 3 },
 ]);
-assert.equal(c.tax, 38.7);
+// 38.70 printed; the 30 paise round-off goes with it, so the sum is the 813 paid.
+assert.equal(c.tax, 39);
 assert.equal(c.total, 813);
 assert.equal(c.place, "Chicking");
 assert.equal(c.verified, true); // 599 + 100 + 75 = Sub Total 774
@@ -157,3 +158,80 @@ assert.deepEqual(
 }
 
 console.log("receipt reader OK");
+
+// Mufeeda, Kavilpadi (2026-12-09): numbered names with the figures on the row below, and
+// prices that already include GST. It read as no items, or only the chicken.
+const mufeeda = [
+  "MUFEEDA",
+  "FAMILY RESTAURANT",
+  "Date: 09/12/26 13:02:16",
+  "ITEM NAME QTY UPRICE TOTAL",
+  "1. HYDERBADI CHICKEN",
+  "2.00 110.00 220.00",
+  "2. HYDERBADI KUTTAN",
+  "3.00 120.00 360.00",
+  "Net Qty :5",
+  "Total Amount :580",
+  "GST @5% :27.62",
+  "Grand Total : 580.00",
+];
+// The reader also returned "1." as "J.", and put "Net Qty" on the total's row.
+for (const rows of [
+  mufeeda,
+  mufeeda.map((r) => r.replace("1. H", "J. H")),
+  mufeeda.toSpliced(8, 2, "Net Qty :5 Total Amount :580"),
+]) {
+  const m = parseReceipt(rows);
+  assert.deepEqual(m.items, [
+    { name: "HYDERBADI CHICKEN", price: 220, pieces: 2 },
+    { name: "HYDERBADI KUTTAN", price: 360, pieces: 3 },
+  ]);
+  assert.equal(m.tax, 0);
+  assert.equal(m.taxIncluded, true);
+  assert.equal(m.total, 580);
+  assert.equal(m.verified, true);
+}
+
+// Coffee Cream, Tirur (2026-10-23): names run on below the figures, smudged figures, and a
+// rounded total.
+const coffee = parseReceipt([
+  "Coffee Cream",
+  "Item Qty. Price Amount",
+  "Signature 1 320.00 320.00",
+  "Loaded Fries",
+  "Cream Of 1 320. C0 320.00",
+  "Seafood Soup",
+  "Beef Steak With 1 420.00 420.00",
+  "Mashed",
+  "Potatoes",
+  "Sizzling Browni 1 320.00 320.00",
+  "Affogato 1 160.00 160.00",
+  "Walnut Brownie 1 220.00 220.00",
+  "Shake",
+  "Belgium 1 210.CG0 210.00",
+  "Chocolate",
+  "Shake",
+  "Total Qty: 7 Sub Total 1970.00",
+  "SGST 2.5% 49.25",
+  "CGST 2.5% 50.25",
+  "Round off +0.50",
+  "Grand Total ₹ 2069.00",
+]);
+assert.deepEqual(
+  coffee.items.map((i) => i.name),
+  [
+    "Signature Loaded Fries",
+    "Cream Of Seafood Soup",
+    "Beef Steak With Mashed Potatoes",
+    "Sizzling Browni",
+    "Affogato",
+    "Walnut Brownie Shake",
+    "Belgium Chocolate Shake",
+  ],
+);
+// GST plus round-off comes to exactly what was paid, even with one GST line misread.
+assert.equal(coffee.tax, 99);
+assert.equal(coffee.total, 2069);
+assert.equal(coffee.verified, true);
+
+console.log("receipt reader: real bills OK");

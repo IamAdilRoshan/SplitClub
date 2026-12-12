@@ -196,7 +196,7 @@ function Nickname({ friend, uid }: { friend: FriendBalance; uid: string }) {
   return (
     <>
       <div className="mt-3 flex max-w-full items-center justify-center gap-1 pl-11">
-        <h1 className="truncate text-2xl font-bold">{friend.name}</h1>
+        <h1 className="min-w-0 break-words text-center text-2xl font-bold">{friend.name}</h1>
         <button
           type="button"
           aria-label="Change nickname"

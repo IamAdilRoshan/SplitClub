@@ -25,7 +25,7 @@ import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { MemberShell } from "@/components/app-shell";
 import { HowItWorks } from "@/components/how-it-works";
-import { Button, PageHeader, SectionTitle, Segmented, Sheet } from "@/components/kit";
+import { Button, InstallHint, PageHeader, SectionTitle, Segmented, Sheet } from "@/components/kit";
 import { AvatarCropper } from "@/components/avatar-cropper";
 import { AvatarMaker } from "@/components/avatar-maker";
 import { FaceFlip } from "@/components/face-flip";
@@ -123,6 +123,7 @@ function ProfilePage() {
         </div>
       </Group>
 
+      <InstallHint />
       {Capacitor.isNativePlatform() && <LockSetting />}
 
       <Group title="App">
@@ -631,9 +632,12 @@ function Row({
   const body = (
     <>
       <Tile icon={icon} tone={tone} />
-      <span className="shrink-0 font-medium">{label}</span>
-      <span className="min-w-0 flex-1 truncate text-right text-sm text-muted-foreground">
-        {value}
+      {/* The value drops under the label when both don't fit; money is never cut. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
+        <span className="font-medium">{label}</span>
+        <span className="ml-auto min-w-0 text-right text-sm text-muted-foreground [overflow-wrap:anywhere]">
+          {value}
+        </span>
       </span>
       {(to || onClick) && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
     </>

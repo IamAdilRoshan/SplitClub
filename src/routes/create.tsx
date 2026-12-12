@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   Camera,
@@ -18,6 +18,7 @@ import { ActionBar } from "@/components/action-bar";
 import { MemberShell } from "@/components/app-shell";
 import { Button, PageHeader, Sheet } from "@/components/kit";
 import { ReceiptLine } from "@/components/receipt-line";
+import { BillCamera } from "@/components/bill-camera";
 import { ScanReplay } from "@/components/scan-replay";
 import { tear, Ticket } from "@/components/ticket";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
@@ -133,7 +134,10 @@ type BillDraft = {
   price: string;
 };
 
-type Scanned = NonNullable<Awaited<ReturnType<typeof scanBill>>>;
+/** One Undo at a time on this screen. */
+const UNDO = "undo-bill";
+
+type Scanned = Awaited<ReturnType<typeof scanBill>>;
 
 /** A typed receipt line, cleaned up; or what's wrong with it. */
 function parseLine(name: string, price: string): { name: string; price: number } | string {
@@ -172,16 +176,14 @@ function CreateBill() {
   // What the bill photo said, to compare with what's typed in.
   const [read, setRead] = useState<ReadBill | null>(null);
 
-  const scanPhoto = async () => {
-    setScan({});
+  const scanPhoto = () => setScan({});
+  const closeCamera = useCallback(() => setScan(null), []);
+  const readPhoto = async (photo: string) => {
+    setScan({ photo });
     try {
-      const result = await scanBill((src) => setScan({ photo: src }));
-      if (result?.bill.items.length) return setScan((s) => ({ ...s, result }));
-      if (result) {
-        toast.error(
-          "Couldn't find any items on that photo. Try again in better light, or type it out.",
-        );
-      }
+      const result = await scanBill(photo);
+      if (result.bill.items.length) return setScan({ photo, result });
+      toast.error("Couldn't find any items on that photo. Try again, or type it out.");
     } catch (e) {
       toast.error(authErrorMessage(e));
     }
@@ -264,6 +266,30 @@ function CreateBill() {
       : null,
   );
   const startOver = () => {
+    const was = { restaurant, items, name, price, gst, service, tip, fees, discount };
+    const also = { perItemGst, date, read, photo };
+    toast("Bill cleared", {
+      id: UNDO,
+      duration: 8000,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          setRestaurant(was.restaurant);
+          setItems(was.items);
+          setName(was.name);
+          setPrice(was.price);
+          setGst(was.gst);
+          setService(was.service);
+          setTip(was.tip);
+          setFees(was.fees);
+          setDiscount(was.discount);
+          setPerItemGst(also.perItemGst);
+          setDate(also.date);
+          setRead(also.read);
+          setPhoto(also.photo);
+        },
+      },
+    });
     setRestaurant(search.place ?? "");
     setItems([]);
     for (const clear of [setName, setPrice, setGst, setService, setTip, setFees, setDiscount])
@@ -337,6 +363,20 @@ function CreateBill() {
     );
   };
 
+  const removeItem = (item: Item, at: number) => {
+    setItems((prev) => prev.filter((i) => i.id !== item.id));
+    toast(`Removed ${item.name}`, {
+      id: UNDO,
+      duration: 6000,
+      action: {
+        label: "Undo",
+        onClick: () => setItems((prev) => [...prev.slice(0, at), item, ...prev.slice(at)]),
+      },
+    });
+  };
+  // An Undo left on screen after leaving would do nothing.
+  useEffect(() => () => void toast.dismiss(UNDO), []);
+
   // Derived, so a deleted or replaced line can't stay "being fixed".
   const editing = items.some((i) => i.id === editingId);
   const saveLine = (id: string, name: string, price: string) => {
@@ -368,6 +408,14 @@ function CreateBill() {
   const [torn, setTorn] = useState(false);
   const [help, setHelp] = useState(false);
 
+  // The field a toast is complaining about: marked and focused, so it can be found.
+  const [bad, setBad] = useState("");
+  const fail = (field: string, message: string) => {
+    toast.error(message);
+    setBad(field);
+    document.getElementById(field)?.focus();
+  };
+
   const launch = async () => {
     if (!user) return;
     if (editing) {
@@ -375,15 +423,15 @@ function CreateBill() {
       return;
     }
     if (!restaurant.trim()) {
-      toast.error("Where did you eat?");
+      fail("restaurant", "Where did you eat?");
       return;
     }
     if (!hostName.trim()) {
-      toast.error("Enter your name.");
+      fail("host", "Enter your name.");
       return;
     }
     if (!isUpi(upi)) {
-      toast.error("Enter a valid UPI ID, like name@okhdfcbank.");
+      fail("upi", "Enter a valid UPI ID, like name@okhdfcbank.");
       return;
     }
     if (items.length === 0) {
@@ -426,13 +474,17 @@ function CreateBill() {
   };
 
   // Both screens show it: with a half-typed bill saved, the camera opens over the form.
-  const replay = scan?.photo && (
-    <ScanReplay
-      photo={scan.photo}
-      boxes={scan.result?.boxes ?? null}
-      onDone={() => scan.result && applyScan(scan.result.bill)}
-    />
-  );
+  const replay =
+    scan &&
+    (scan.photo ? (
+      <ScanReplay
+        photo={scan.photo}
+        boxes={scan.result?.boxes ?? null}
+        onDone={() => scan.result && applyScan(scan.result.bill)}
+      />
+    ) : (
+      <BillCamera onPhoto={(p) => void readPhoto(p)} onClose={closeCamera} />
+    ));
 
   if (!typing)
     return (
@@ -469,7 +521,7 @@ function CreateBill() {
           <button
             type="button"
             disabled={scanning}
-            onClick={() => void scanPhoto()}
+            onClick={scanPhoto}
             className="press relative block min-h-64 w-full p-5 text-left disabled:opacity-60"
           >
             <img
@@ -503,7 +555,8 @@ function CreateBill() {
           )
         }
       />
-      {read && <ReadStamp read={read} total={total} />}
+      {/* Always there, so screen readers hear the result when it lands. */}
+      <div role="status">{read && <ReadStamp read={read} total={total} />}</div>
       {paid > 0 && (
         <Stamp good={Math.abs(total - paid) < 1}>
           You paid {inr(paid, { decimals: paid % 1 !== 0 })}.{" "}
@@ -613,6 +666,7 @@ function CreateBill() {
                 </label>
                 <input
                   id="host"
+                  aria-invalid={bad === "host" && !hostName.trim()}
                   className="field"
                   maxLength={40}
                   value={hostName}
@@ -625,6 +679,7 @@ function CreateBill() {
                 </label>
                 <input
                   id="upi"
+                  aria-invalid={bad === "upi" && !isUpi(upi)}
                   className="field"
                   placeholder="name@okhdfcbank"
                   autoCapitalize="none"
@@ -646,7 +701,6 @@ function CreateBill() {
             <button
               type="button"
               onClick={() => setViewPhoto(true)}
-              aria-label="See the bill photo"
               className="press mx-auto mb-3 block pop"
             >
               <img src={photo} alt="" className="h-24 rounded-[12px] border-2 border-[#101014]" />
@@ -658,6 +712,7 @@ function CreateBill() {
           </p>
           <input
             id="restaurant"
+            aria-invalid={bad === "restaurant" && !restaurant.trim()}
             aria-label="Place"
             className={cn("big-amount mt-2 min-h-12 !text-2xl !leading-10", read && "printed")}
             placeholder="Place name"
@@ -736,7 +791,7 @@ function CreateBill() {
                         <span className="sr-only">GST % for {item.name}</span>
                         <input
                           aria-label={`GST % for ${item.name}`}
-                          className="field num w-[4.5rem] pl-2.5 pr-6 text-sm"
+                          className="field num w-[4.5rem] pl-2.5 pr-6"
                           inputMode="decimal"
                           // Empty means "use the general GST above".
                           placeholder={
@@ -759,7 +814,7 @@ function CreateBill() {
                     <button
                       type="button"
                       aria-label={`Remove ${item.name}`}
-                      onClick={() => setItems((prev) => prev.filter((i) => i.id !== item.id))}
+                      onClick={() => removeItem(item, index)}
                       className="-mr-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-full"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -828,6 +883,7 @@ function ReadStamp({ read, total }: { read: ReadBill; total: number }) {
     <Stamp good={read.total ? !off : read.verified}>
       Read {read.items.length} {read.items.length === 1 ? "item" : "items"} from your photo.{" "}
       {verdict}
+      {read.taxIncluded && " The prices already include GST."}
     </Stamp>
   );
 }

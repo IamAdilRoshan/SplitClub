@@ -23,6 +23,8 @@ export type ReadBill = {
   /** Delivery, packing, platform fees. */
   fees: number;
   discount: number;
+  /** The printed prices already include the GST, so none is added on top. */
+  taxIncluded: boolean;
   /** The bill's own grand total, to check our sum against. */
   total: number | null;
   /** Restaurant name from the top of the bill, if one was readable. */
@@ -141,7 +143,8 @@ function classify(label: string): Kind {
 /** Item name: drop the rate / qty columns and currency signs, keep numbers inside the name. */
 const cleanName = (label: string) =>
   label
-    .replace(/(\s+(rs\.?|₹|inr)?\s*[\d.,]+)+$/i, "")
+    // Rate and quantity columns, smudged ones too ("320. C0", "210.CG0").
+    .replace(/(\s+(rs\.?|₹|inr|(?=\S*\d)[\dOoCcGg.,]+))+$/i, "")
     .replace(/(rs\.?|₹)\s*$/i, "")
     .replace(/[^a-z0-9 &()'/.%+-]/gi, " ")
     .replace(/\s+/g, " ")
@@ -199,6 +202,11 @@ function matchTotal(cands: Line[], target: number): Line[] | null {
   return null;
 }
 
+/** "1." before a dish (also read as "J." or "l."): not part of the name or a figure. */
+const SERIAL = /^\s*(\d{1,2}|[JIl|])[.)]\s*(?=[a-z]{2})/i;
+/** "Net Qty :5": a count of dishes, not money. */
+const COUNT = /\b(net|total)\s*(qty|quantity|items)\b\s*[:.]?\s*\d+(\.\d+)?/i;
+
 export function parseReceipt(rows: string[]): ReadBill {
   const out: ReadBill = {
     items: [],
@@ -206,6 +214,7 @@ export function parseReceipt(rows: string[]): ReadBill {
     service: 0,
     fees: 0,
     discount: 0,
+    taxIncluded: false,
     total: null,
     place: placeFrom(rows),
     verified: false,
@@ -216,7 +225,8 @@ export function parseReceipt(rows: string[]): ReadBill {
   // by a row with just an amount, or by the rest of the name when the first row clearly
   // breaks off ("Paneer Butter Masala with" / "Butter Naan Combo 340.00").
   const joined: string[] = [];
-  for (const raw of rows) {
+  for (const row of rows) {
+    const raw = row.replace(SERIAL, "").replace(COUNT, "").trim();
     const prev = joined.at(-1);
     const amountOnly = !/[a-z]{3}/i.test(raw.replace(/\b(rs|inr)\b/gi, ""));
     const brokenOff = /(\bwith|\band|\bof|\bin|[&,/(+-])\s*$/i.test(prev ?? "");
@@ -246,8 +256,18 @@ export function parseReceipt(rows: string[]): ReadBill {
   let taxParts = 0;
   let taxTotal: number | null = null;
   const cands: Line[] = [];
+  // The dish the next row of bare words belongs to ("Signature 320.00" / "Loaded Fries").
+  let above: Line | null = null;
   for (const { i, line } of lines) {
-    if (!line) continue;
+    const text = joined[i]!;
+    if (!line) {
+      // Only under a column header: without one, shop details look the same as names.
+      if (above && /[a-z]{3}/i.test(text) && !/\d/.test(text) && classify(text) === "item")
+        above.name = `${above.name} ${cleanName(text)}`;
+      else above = null;
+      continue;
+    }
+    above = null;
     switch (line.kind) {
       case "subtotal":
         subtotal ??= line.amount;
@@ -272,7 +292,10 @@ export function parseReceipt(rows: string[]): ReadBill {
         break;
       case "item": {
         const inArea = i > headerAt && (firstSummary === undefined || i < firstSummary);
-        if (inArea && (line.name.match(/[a-z]/gi) ?? []).length >= 2) cands.push(line);
+        if (inArea && (line.name.match(/[a-z]/gi) ?? []).length >= 2) {
+          cands.push(line);
+          if (headerAt >= 0) above = line;
+        }
       }
     }
   }
@@ -290,7 +313,14 @@ export function parseReceipt(rows: string[]): ReadBill {
     out.total !== null ? out.total - out.tax - out.service - out.fees + out.discount : null,
   ].filter((t): t is number => t !== null && t > 0);
   let match: Line[] | null = null;
-  for (const t of targets) {
+  // Every dish adds up to the total although GST is printed: the prices already include it.
+  const gross = out.total !== null ? out.total - out.service - out.fees + out.discount : null;
+  if (out.tax > 1 && gross !== null && close(sum(items), gross)) {
+    match = items;
+    out.tax = 0;
+    out.taxIncluded = true;
+  }
+  for (const t of match ? [] : targets) {
     match = matchTotal(items, t);
     if (match) break;
     // The total is often rounded (₹812.70 printed as ₹813).
@@ -309,6 +339,11 @@ export function parseReceipt(rows: string[]): ReadBill {
     // Couldn't make it add up: keep the most item-like lines and let the user check.
     const strong = items.filter((c) => c.decimals || c.rateQty);
     if (strong.length) items = strong;
+  }
+  // Round-off (or a slightly misread GST line) goes into GST, so the sum is what was paid.
+  if (match && out.tax > 0 && out.total !== null) {
+    const due = r2(out.total - (sum(items) + out.service + out.fees - out.discount));
+    if (due > 0 && Math.abs(due - out.tax) <= 1.01) out.tax = due;
   }
   out.items = items.map((c) => {
     // Several of something (5 buns) is split by pieces; 20 at most.

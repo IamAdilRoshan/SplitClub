@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { BarcodeFormat, BarcodeScanner } from "@capacitor-mlkit/barcode-scanning";
-import { Camera } from "@capacitor/camera";
+import { Directory, Filesystem } from "@capacitor/filesystem";
 import { TextRecognition } from "@capacitor-mlkit/text-recognition";
 import { parseReceipt, rowsFromBoxes, type Box, type ReadBill } from "./receipt";
 
@@ -24,24 +24,14 @@ export async function scanQr(): Promise<string | null> {
   }
 }
 
-/**
- * Take a photo of a printed bill and read its lines, with where each one sits on the photo.
- * Null if the user backs out.
- */
-export async function scanBill(
-  onPhoto?: (src: string) => void,
-): Promise<{ bill: ReadBill; boxes: Box[] } | null> {
-  let uri: string | undefined;
-  try {
-    ({ uri } = await Camera.takePhoto({ quality: 90, correctOrientation: true }));
-  } catch (e) {
-    if (/cancel/i.test(String(e))) return null;
-    throw e;
-  }
-  if (!uri) return null;
-  // The camera returns a bare file path; the reader only opens file:// or content:// links.
-  const path = /^[a-z]+:\/\//i.test(uri) ? uri : `file://${uri}`;
-  onPhoto?.(Capacitor.convertFileSrc(path));
+/** Read a photo of a printed bill: its lines, and where each one sits on the photo. */
+export async function scanBill(jpegDataUrl: string): Promise<{ bill: ReadBill; boxes: Box[] }> {
+  // The reader only opens files, so the photo is written to the app's cache first.
+  const { uri: path } = await Filesystem.writeFile({
+    path: "bill.jpg",
+    data: jpegDataUrl.slice(jpegDataUrl.indexOf(",") + 1),
+    directory: Directory.Cache,
+  });
   const { blocks } = await TextRecognition.processImage({ path });
   const boxes = blocks.flatMap((b) =>
     b.lines.flatMap((l) => {

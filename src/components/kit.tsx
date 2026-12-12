@@ -1,7 +1,8 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useRouter } from "@tanstack/react-router";
-import { ChevronLeft, Loader2, X } from "lucide-react";
+import { Share, ChevronLeft, Loader2, X } from "lucide-react";
+import { useModalFocus } from "@/hooks/use-modal-focus";
 import { avatarSrc } from "@/lib/avatar";
 import { useSharedFace } from "@/lib/faces";
 import { initialsLook } from "@/lib/initials";
@@ -55,6 +56,24 @@ export function Button({
       {loading && <Loader2 className="h-4 w-4 animate-spin" />}
       {children}
     </button>
+  );
+}
+
+/** iPhone has no install button, so a friend in Safari has to be told. Nothing elsewhere. */
+export function InstallHint() {
+  // Only iPhone and iPad browsers have `standalone`; false means not opened from the Home Screen.
+  const inSafari =
+    typeof navigator !== "undefined" &&
+    (navigator as Navigator & { standalone?: boolean }).standalone === false;
+  if (!inSafari) return null;
+  return (
+    <p className="card flex items-center gap-3 p-4 text-sm">
+      <Share className="h-5 w-5 shrink-0 text-primary" />
+      <span>
+        Use it like an app: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>,
+        and sign in there.
+      </span>
+    </p>
   );
 }
 
@@ -158,36 +177,63 @@ export function Sheet({
 }) {
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
     // Android back closes the sheet instead of leaving the screen.
     openSheets.push(onClose);
     return () => {
-      window.removeEventListener("keydown", onKey);
       const i = openSheets.lastIndexOf(onClose);
       if (i >= 0) openSheets.splice(i, 1);
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  const panel = useRef<HTMLDivElement>(null);
+  useModalFocus(open, panel, onClose);
+
+  // Stays up for the slide out, showing what it last held: callers often clear that on close.
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
+  const last = useRef({ title, children });
+  if (open) last.current = { title, children };
+  useEffect(() => {
+    if (open || !mounted) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = setTimeout(() => setMounted(false), reduced ? 0 : 200);
+    return () => clearTimeout(timer);
+  }, [open, mounted]);
+
+  if (!mounted) return null;
   // Portal to <body>: a sheet inside an animated section would otherwise be trapped under
   // the tab bar (animations create their own stacking layer).
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+      className={cn(
+        "fixed inset-0 z-50 flex items-end justify-center sm:items-center",
+        !open && "pointer-events-none",
+      )}
       role="dialog"
       aria-modal
-      aria-label={title}
+      aria-label={last.current.title}
     >
       <button
         type="button"
         aria-label="Close"
-        className="absolute inset-0 bg-black/60 backdrop-blur-[2px] animate-in fade-in duration-200"
+        className={cn(
+          "absolute inset-0 bg-black/60 backdrop-blur-[2px] duration-200",
+          open ? "animate-in fade-in" : "animate-out fade-out fill-mode-forwards",
+        )}
         onClick={onClose}
       />
-      <div className="hero relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] animate-in fade-in slide-in-from-bottom-10 duration-300 ease-out sm:rounded-b-[24px]">
+      <div
+        ref={panel}
+        tabIndex={-1}
+        className={cn(
+          "hero relative outline-none max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-b-[24px]",
+          open
+            ? "animate-in fade-in slide-in-from-bottom-10 duration-300 ease-out"
+            : "animate-out slide-out-to-bottom duration-200 ease-[cubic-bezier(0.2,0.7,0.2,1)] fill-mode-forwards",
+        )}
+      >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <h2 className="text-lg font-semibold">{last.current.title}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -197,7 +243,7 @@ export function Sheet({
             <X className="h-5 w-5" />
           </button>
         </div>
-        {children}
+        {last.current.children}
       </div>
     </div>,
     document.body,

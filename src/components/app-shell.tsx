@@ -35,7 +35,7 @@ import { BottomFade } from "./bottom-fade";
 import { ExpenseSheet } from "./expense-sheet";
 import { LoadProblem } from "./load-problem";
 import { hasSeenWelcome, Welcome } from "./welcome";
-import { Button, Sheet, Spinner } from "./kit";
+import { InstallHint, Button, Sheet, Spinner } from "./kit";
 
 // Profile lives behind the avatar and Money behind the spend card on Home; the middle slot is +.
 const TABS = [
@@ -137,7 +137,7 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
 
   // Art may hang off a card, never off the screen.
   return (
-    <div className="min-h-screen overflow-x-clip" {...swipe.handlers}>
+    <div className="min-h-dvh overflow-x-clip" {...swipe.handlers}>
       <main
         className={cn(
           "stagger relative mx-auto w-full max-w-md px-4 pt-[max(0.5rem,env(safe-area-inset-top))]",
@@ -345,7 +345,7 @@ export function SignIn({ title = "Split the bill, not the friendship." }: { titl
   };
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-sm flex-col px-4 pb-8 pt-[max(1rem,env(safe-area-inset-top))]">
+    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col px-4 pb-8 pt-[max(1rem,env(safe-area-inset-top))]">
       <Brand />
       <section className="pop pop-lav relative mt-24 px-5 pb-6 pt-24 text-center">
         <img
@@ -363,6 +363,7 @@ export function SignIn({ title = "Split the bill, not the friendship." }: { titl
       </section>
 
       <div className="mt-6 space-y-3">
+        <InstallHint />
         {useEmulators && (
           <Button
             block
@@ -438,7 +439,7 @@ export function SignIn({ title = "Split the bill, not the friendship." }: { titl
 
 function SetupNotice() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-sm flex-col justify-center px-5">
+    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-5">
       <Brand />
       <h1 className="mt-8 text-xl font-semibold">Almost there</h1>
       <p className="mt-2 text-sm text-muted-foreground">

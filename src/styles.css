@@ -155,6 +155,22 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
+    /* No pull-to-refresh or rubber band: it scrolls like an app, not a web page. */
+    overscroll-behavior: none;
+  }
+
+  /* Holding a control mustn't select its label or open the browser's menu. Text stays selectable. */
+  button,
+  a,
+  label,
+  summary,
+  img,
+  [role="button"],
+  [role="tab"] {
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
 
   h1,
@@ -248,8 +264,9 @@ body::before {
   --card: rgb(255 255 255 / 0.55);
   --secondary: rgb(255 255 255 / 0.4);
   --border: rgb(16 16 20 / 0.16);
-  --input: rgb(16 16 20 / 0.22);
+  --input: rgb(16 16 20 / 0.58); /* 3:1 on every block */
   --ring: #101014;
+  color-scheme: light; /* the blocks are pale: dark-mode date icons would vanish */
 }
 
 @utility pop-lav {
@@ -427,7 +444,8 @@ body::before {
   border: 1px solid var(--input);
   background-color: var(--card);
   padding: 0 0.875rem;
-  font-size: 0.9375rem;
+  /* Under 16px, iPhone zooms the page on focus. */
+  font-size: 1rem;
   color: var(--foreground);
   outline: none;
   transition: border-color 120ms;
@@ -439,6 +457,11 @@ body::before {
   &:focus {
     border-color: var(--primary);
     box-shadow: 0 0 0 3px rgb(var(--glow) / 0.14);
+  }
+
+  &[aria-invalid="true"] {
+    border-color: var(--destructive);
+    box-shadow: 0 0 0 2px var(--destructive);
   }
 }
 
@@ -484,6 +507,9 @@ body::before {
   }
   &:focus {
     border-bottom-color: #101014;
+  }
+  &[aria-invalid="true"] {
+    border-bottom: 3px dashed #101014;
   }
 }
 

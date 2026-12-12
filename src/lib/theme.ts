@@ -30,10 +30,15 @@ function resolve(pref: ThemePref): "dark" | "light" {
   return matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 
+/** The browser and status bar take the theme's colour. */
+function paintBar(theme: "dark" | "light") {
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", COLORS[theme]);
+}
+
 function apply() {
   const theme = resolve(read());
   document.documentElement.dataset["theme"] = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", COLORS[theme]);
+  paintBar(theme);
   listeners.forEach((l) => l());
 }
 
@@ -50,6 +55,8 @@ export function setThemePref(pref: ThemePref) {
 
 function subscribe(cb: () => void) {
   listeners.add(cb);
+  // The boot script runs before the tag exists, so light mode needs painting here.
+  paintBar(resolve(read()));
   const mq = matchMedia("(prefers-color-scheme: light)");
   mq.addEventListener("change", apply);
   return () => {

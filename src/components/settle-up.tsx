@@ -265,7 +265,9 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
         ))}
       </div>
       {!s.problem && s.transfers.length === 0 && (
-        <p className="mt-2 px-1 text-sm text-muted-foreground">All settled.</p>
+        <p className="mt-2 flex items-center gap-1.5 px-1 text-sm text-muted-foreground animate-in fade-in slide-in-from-bottom-2 duration-300">
+          <Check className="h-4 w-4 animate-in zoom-in-90 duration-300" /> All settled.
+        </p>
       )}
     </section>
   );

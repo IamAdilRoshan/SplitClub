@@ -49,6 +49,9 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The bill camera. Not required, so phones without one can still install. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- App lock: fingerprint, face or passcode, asked by Android itself. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Android 11+ only lets the app see UPI apps it declares interest in. -->

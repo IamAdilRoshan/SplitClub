@@ -22,12 +22,16 @@ export function ReceiptLine({
       type="button"
       onClick={onEdit}
       aria-label={`Fix ${item.name}, ${inr(item.price)}`}
-      className="flex min-h-12 w-full items-center gap-2 text-left"
+      className="flex min-h-12 w-full items-center gap-2 text-left max-[359px]:gap-1"
     >
-      <span className="truncate font-semibold">{item.name}</span>
-      <span aria-hidden className="min-w-4 flex-1 border-b-2 border-dotted border-[#101014]/30" />
-      <span className="num font-semibold">{inr(item.price)}</span>
-      <Pencil aria-hidden className="h-3.5 w-3.5 shrink-0 opacity-60" />
+      <span className="min-w-0 break-words py-1 font-semibold">{item.name}</span>
+      <span
+        aria-hidden
+        // Narrow phones give the room to the name instead.
+        className="min-w-4 flex-1 border-b-2 border-dotted border-[#101014]/30 max-[359px]:min-w-0"
+      />
+      <span className="num shrink-0 font-semibold">{inr(item.price)}</span>
+      <Pencil aria-hidden className="h-3.5 w-3.5 shrink-0 opacity-60 max-[359px]:hidden" />
     </button>
   );
 }

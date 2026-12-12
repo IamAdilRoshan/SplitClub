@@ -178,8 +178,8 @@ function ScanPay() {
               className="float pointer-events-none absolute -right-4 -top-9 h-24 w-24"
             />
             <p className="text-sm">Paying</p>
-            <p className="truncate px-8 text-xl font-bold">{shop}</p>
-            <p className="truncate font-mono text-xs">{target.pa}</p>
+            <p className="break-words px-8 text-xl font-bold">{shop}</p>
+            <p className="break-all font-mono text-xs">{target.pa}</p>
             <label className="mt-4 block text-sm" htmlFor="pay-amount">
               Amount (₹)
             </label>

@@ -517,12 +517,12 @@ function ItemRow({
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="truncate font-medium">{item.name}</p>
+          <p className="min-w-0 break-words font-medium">{item.name}</p>
           <span className="num shrink-0 text-sm text-muted-foreground">
             {inr(item.price, { decimals: item.price % 1 !== 0 })}
           </span>
         </div>
-        <p className="mt-0.5 truncate text-sm text-muted-foreground">{detail}</p>
+        <p className="mt-0.5 break-words text-sm text-muted-foreground">{detail}</p>
       </div>
       {claimable &&
         (item.portions > 1 ? (
@@ -536,7 +536,10 @@ function ItemRow({
             >
               <Minus className="h-4 w-4" />
             </button>
-            <span className="num w-5 text-center font-medium" aria-label={`${mine} ${mine === 1 ? "piece" : "pieces"}`}>
+            <span
+              className="num w-5 text-center font-medium"
+              aria-label={`${mine} ${mine === 1 ? "piece" : "pieces"}`}
+            >
               {mine}
             </span>
             <button
@@ -644,10 +647,10 @@ function People({
       </SectionTitle>
       <div className="card divide-y divide-border overflow-hidden">
         {b.people.map((p) => (
-          <div key={p.uid} className="flex items-center gap-3 px-4 py-3">
+          <div key={p.uid} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <Who bill={bill} id={p.uid} name={p.name} size={44} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">
+            <div className="min-w-[6.5rem] flex-1">
+              <p className="break-words font-medium">
                 {p.name}
                 {p.uid === uid && <span className="font-normal text-muted-foreground"> (you)</span>}
               </p>
@@ -665,38 +668,42 @@ function People({
                         : shareParts(p)}
               </p>
             </div>
-            <span className="num font-medium">{inr(p.total)}</span>
-            {!inTrip && b.settle && !b.settle.problem && <Balance net={b.settle.net[p.uid] ?? 0} />}
-            {!inTrip &&
-              !b.settle &&
-              !p.isPayer &&
-              (p.total === 0 && !p.frozen ? (
-                <span className="shrink-0 text-sm text-muted-foreground">Nothing to pay</span>
-              ) : isHost ? (
-                <button
-                  type="button"
-                  onClick={() => toggle(p.uid, !p.paid, p.total)}
-                  aria-pressed={p.paid}
-                  className={cn(
-                    "press flex min-h-12 shrink-0 items-center gap-1 rounded-full border px-3.5 text-sm font-medium transition-colors",
-                    p.paid
-                      ? "border-[var(--c-lime)] bg-[var(--c-lime)] text-[#101014]"
-                      : "border-input",
-                  )}
-                >
-                  {p.paid && <Check className="h-4 w-4" />}
-                  {p.paid ? "Paid" : "Mark paid"}
-                </button>
-              ) : (
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-[#101014]",
-                    p.paid ? "bg-[var(--c-lime)]" : "bg-[var(--c-orange)]",
-                  )}
-                >
-                  {p.paid ? "Paid" : "Not yet"}
-                </span>
-              ))}
+            <div className="ml-auto flex items-center gap-3">
+              <span className="num font-medium">{inr(p.total)}</span>
+              {!inTrip && b.settle && !b.settle.problem && (
+                <Balance net={b.settle.net[p.uid] ?? 0} />
+              )}
+              {!inTrip &&
+                !b.settle &&
+                !p.isPayer &&
+                (p.total === 0 && !p.frozen ? (
+                  <span className="shrink-0 text-sm text-muted-foreground">Nothing to pay</span>
+                ) : isHost ? (
+                  <button
+                    type="button"
+                    onClick={() => toggle(p.uid, !p.paid, p.total)}
+                    aria-pressed={p.paid}
+                    className={cn(
+                      "press flex min-h-12 shrink-0 items-center gap-1 rounded-full border px-3.5 text-sm font-medium transition-colors",
+                      p.paid
+                        ? "border-[var(--c-lime)] bg-[var(--c-lime)] text-[#101014]"
+                        : "border-input",
+                    )}
+                  >
+                    {p.paid && <Check className="h-4 w-4" />}
+                    {p.paid ? "Paid" : "Mark paid"}
+                  </button>
+                ) : (
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-full px-3 py-1 text-xs font-semibold text-[#101014]",
+                      p.paid ? "bg-[var(--c-lime)]" : "bg-[var(--c-orange)]",
+                    )}
+                  >
+                    {p.paid ? "Paid" : "Not yet"}
+                  </span>
+                ))}
+            </div>
           </div>
         ))}
       </div>
@@ -905,7 +912,7 @@ function PayBar({
       <BottomFade />
       <div
         className={cn(
-          "pop relative mx-auto max-w-md py-1 shadow-[0_16px_32px_-12px_var(--shadow)]",
+          "pop relative mx-auto max-w-md py-1 shadow-[0_16px_32px_-12px_var(--shadow)] transition-colors duration-250",
           paid ? "pop-lime" : "pop-orange",
         )}
       >
@@ -920,7 +927,7 @@ function PayBar({
               {bill.status === "open" ? "Choose what you had" : "Nothing to pay"}
             </span>
           ) : paid ? (
-            <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-primary-soft px-4 font-medium text-primary">
+            <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-primary-soft px-4 font-medium text-primary animate-in fade-in zoom-in-95 duration-250">
               <Check className="h-4 w-4" /> Paid
             </span>
           ) : !upi ? (
