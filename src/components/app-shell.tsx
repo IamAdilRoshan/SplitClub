@@ -99,6 +99,9 @@ function TabLink({
   );
 }
 
+/** Screens that have made their entrance since the app opened. */
+const entered = new Set<string>();
+
 /**
  * Page frame for signed-in members. Pass `back` for a drill-in page: no tab bar,
  * and swiping in from the left edge goes back (to the previous page, or to `back`).
@@ -115,6 +118,9 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
   // page is still loading, so the new shell mounts already there and the notch jumps.
   const router = useRouter();
   const [path] = useState(() => router.state.location.pathname);
+  // A screen rises in the first time only: replayed on every tab switch it felt like loading.
+  const [fresh] = useState(() => !entered.has(path));
+  useEffect(() => void entered.add(path), [path]);
   // Slot 2 is the + button; -1 means no tab is current (e.g. Profile), so no notch.
   const tab = TABS.findIndex((t) => (t.to === "/" ? path === "/" : path.startsWith(t.to)));
   const target = tab < 0 ? -1 : tab < 2 ? tab : tab + 1;
@@ -142,7 +148,8 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
     <div className="min-h-dvh overflow-x-clip" {...swipe.handlers}>
       <main
         className={cn(
-          "stagger relative mx-auto w-full max-w-md px-4 pt-[max(0.5rem,env(safe-area-inset-top))]",
+          "relative mx-auto w-full max-w-md px-4 pt-[max(0.5rem,env(safe-area-inset-top))]",
+          fresh && "stagger",
           nav ? "pb-32" : "pb-12",
         )}
         style={swipe.style}

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRight, Hash, Keyboard, ScanLine } from "lucide-react";
 import bagArt from "@/assets/3d/bag.webp";
@@ -67,7 +68,11 @@ export const Route = createFileRoute("/")({
   ),
 });
 
+/** The ring draws itself once per app open; after that only changes move it. */
+let ringDrawn = false;
+
 function Home() {
+  const [drawRing] = useState(() => !ringDrawn);
   const { user, profile } = useAuth();
   const { bills, expenses, ready, trips, problem } = useData();
   useToday(); // redraws the date and this month after time away
@@ -189,7 +194,11 @@ function Home() {
                 strokeLinecap="round"
                 pathLength={100}
                 strokeDasharray={`${pct * 0.75} 100`}
-                className="ring-fill stroke-[#101014]"
+                className={cn(
+                  "stroke-[#101014]",
+                  drawRing ? "ring-fill" : "transition-[stroke-dasharray] duration-500",
+                )}
+                onAnimationEnd={() => (ringDrawn = true)}
               />
             )}
           </svg>
