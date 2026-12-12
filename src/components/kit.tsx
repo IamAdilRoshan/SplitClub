@@ -288,7 +288,10 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="inline-flex rounded-full bg-secondary p-1" role="tablist">
+    <div
+      className="inline-flex max-w-full flex-wrap justify-center rounded-[24px] bg-secondary p-1"
+      role="tablist"
+    >
       {options.map((o) => (
         <button
           key={o.value}

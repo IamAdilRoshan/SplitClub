@@ -328,13 +328,13 @@ function HostPanel({ bill, b, inTrip }: { bill: Bill; b: Breakdown; inTrip: bool
     >
       <div className="p-4 pb-5">
         {bill.status === "open" ? (
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <div className="h-28 w-28 shrink-0 rounded-[14px] bg-white p-1.5 max-[359px]:h-24 max-[359px]:w-24">
               {qr ? (
                 <img src={qr} alt={`QR code for bill ${bill.code}`} className="h-full w-full" />
               ) : null}
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[9rem] flex-1">
               <p className="text-sm text-muted-foreground">Friends scan this, or type</p>
               <p className="mt-0.5 font-mono text-2xl font-medium tracking-[0.2em]">{bill.code}</p>
               <div className="mt-3 flex flex-wrap gap-2">

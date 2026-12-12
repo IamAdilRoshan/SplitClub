@@ -307,7 +307,10 @@ function Faces() {
           {slides[at]!.action}
         </Button>
       </div>
-      <div className="mt-3 inline-flex rounded-full bg-white/50 p-1" role="tablist">
+      <div
+        className="mt-3 inline-flex max-w-full flex-wrap justify-center rounded-[24px] bg-white/50 p-1"
+        role="tablist"
+      >
         {slides.map((s, i) => (
           <button
             key={s.key}

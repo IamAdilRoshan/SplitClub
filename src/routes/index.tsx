@@ -30,7 +30,7 @@ import { inFolder } from "@/lib/folders";
 import { DEFAULT_BUDGET } from "@/lib/profile";
 import { inr, r2 } from "@/lib/split";
 import { canScan } from "@/lib/scan";
-import { cn } from "@/lib/utils";
+import { cn, textZoom } from "@/lib/utils";
 
 /** "just now", "5 min ago", "3 h ago", "2 d ago", then a date. */
 function ago(at: number) {
@@ -154,7 +154,9 @@ function Home() {
         </span>
         {/* Sized in em, so the ring grows with the phone's text size and stays centred. */}
         <div
-          className="relative mx-auto grid aspect-square w-[min(100%,12em)] place-items-center"
+          className="relative mx-auto grid aspect-square place-items-center"
+          // Grows with the phone's text size, so the figures stay inside the ring.
+          style={{ width: `min(100%, ${12 * textZoom()}em)` }}
           role="meter"
           aria-valuemin={0}
           aria-valuemax={budget}
@@ -324,11 +326,11 @@ function Home() {
                     to="/bill/$code"
                     params={{ code: b.code }}
                     viewTransition
-                    className="press flex items-center gap-3 rounded-[22px] bg-card p-3"
+                    className="press flex flex-wrap items-center gap-3 rounded-[22px] bg-card p-3"
                     style={{ viewTransitionName: `bill-${b.code}` }}
                   >
                     <img src={receiptArt} alt="" aria-hidden className="h-10 w-10" />
-                    <span className="min-w-0 flex-1">
+                    <span className="max-w-full flex-1">
                       <span className="line-clamp-2 break-words font-semibold">{b.restaurant}</span>
                       <span className="block text-xs text-muted-foreground">
                         {net < 0 ? "You owe" : "They owe you"} · {ago(b.createdAt)}
@@ -336,7 +338,7 @@ function Home() {
                     </span>
                     <span
                       className={cn(
-                        "num shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold",
+                        "num ml-auto shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold",
                         net < 0
                           ? "bg-[var(--c-orange)] text-[#101014]"
                           : "bg-[var(--c-lime)] text-[#101014]",

@@ -19,15 +19,16 @@ export function ActionBar({
       <BottomFade />
       <div
         className={cn(
-          "pop relative mx-auto flex max-w-md items-center gap-3 !rounded-full py-2 pl-6 pr-2 shadow-[0_16px_32px_-12px_var(--shadow)]",
+          "pop relative mx-auto flex max-w-md flex-wrap items-center gap-x-3 gap-y-1 !rounded-[32px] py-2 pl-6 pr-2 shadow-[0_16px_32px_-12px_var(--shadow)]",
           tone,
         )}
       >
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-xs">{label}</p>
+        {/* No min-w-0: when large text needs the room, the button drops below the total. */}
+        <div className="max-w-full flex-1">
+          <p className="text-xs">{label}</p>
           <p className="num text-2xl font-bold leading-tight">{value}</p>
         </div>
-        {children}
+        <div className="ml-auto flex gap-2">{children}</div>
       </div>
     </div>
   );

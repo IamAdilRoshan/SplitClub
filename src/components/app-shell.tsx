@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
-import { cn } from "@/lib/utils";
+import { cn, textZoom } from "@/lib/utils";
 import {
   ArrowLeftRight,
   Luggage,
@@ -84,6 +84,8 @@ function TabLink({
           />
         </span>
         <span
+          // Tab names grow a little with the phone's text size, then stop: five have to fit.
+          style={textZoom() > 1.15 ? { fontSize: (12 * 1.15) / textZoom() } : undefined}
           className={cn(
             "max-w-full truncate transition-transform",
             FLOW,

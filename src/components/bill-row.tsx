@@ -24,7 +24,7 @@ export function BillRow({ bill, uid }: { bill: Bill; uid: string }) {
       to="/bill/$code"
       params={{ code: bill.code }}
       viewTransition
-      className="press flex items-center gap-3 rounded-[22px] bg-card p-3"
+      className="press flex flex-wrap items-center gap-3 rounded-[22px] bg-card p-3"
       style={{ viewTransitionName: `bill-${bill.code}` }}
     >
       <span
@@ -40,13 +40,13 @@ export function BillRow({ bill, uid }: { bill: Bill; uid: string }) {
       >
         <Icon className="h-5 w-5" strokeWidth={2.5} />
       </span>
-      <span className="min-w-0 flex-1">
+      <span className="max-w-full flex-1">
         <span className="line-clamp-2 break-words font-semibold">{bill.restaurant}</span>
         <span className="block text-xs text-muted-foreground">
           {dateFmt(bill.createdAt)} · {who} · {people} {people === 1 ? "person" : "people"}
         </span>
       </span>
-      <span className="shrink-0 text-right">
+      <span className="ml-auto shrink-0 text-right">
         <span
           className={cn(
             "num block font-bold",
