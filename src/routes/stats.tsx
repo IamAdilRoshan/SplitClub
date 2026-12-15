@@ -5,6 +5,7 @@ import {
   Download,
   FileUp,
   Fuel,
+  MessageCircleQuestion,
   PartyPopper,
   Receipt,
   Shapes,
@@ -27,7 +28,7 @@ import {
   Segmented,
   Sheet,
 } from "@/components/kit";
-import { CATEGORIES, categorize, type Category, type CategoryId } from "@/lib/categories";
+import { CATEGORIES, categoryOf, type Category, type CategoryId } from "@/lib/categories";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { useKept } from "@/hooks/use-kept";
@@ -217,15 +218,29 @@ function Stats() {
             />
           </section>
 
-          <Link to="/import" className="press flex items-center gap-3 rounded-[22px] bg-card p-3.5">
-            <FileUp className="h-5 w-5 shrink-0" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold">Import a bank statement</span>
-              <span className="block text-xs text-muted-foreground">
-                Bring in past months to see your pattern
+          <div className="space-y-2">
+            <Link to="/ask" className="press flex items-center gap-3 rounded-[22px] bg-card p-3.5">
+              <MessageCircleQuestion className="h-5 w-5 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">Ask about your money</span>
+                <span className="block text-xs text-muted-foreground">
+                  Where it goes, who owes you, what’s left
+                </span>
               </span>
-            </span>
-          </Link>
+            </Link>
+            <Link
+              to="/import"
+              className="press flex items-center gap-3 rounded-[22px] bg-card p-3.5"
+            >
+              <FileUp className="h-5 w-5 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">Import a bank statement</span>
+                <span className="block text-xs text-muted-foreground">
+                  Bring in past months to see your pattern
+                </span>
+              </span>
+            </Link>
+          </div>
 
           <section>
             <SectionTitle
@@ -347,7 +362,6 @@ function MonthBars({
 type Group = { cat: Category; total: number; lines: SpendLine[] };
 
 /** Bill shares are food; expenses are sorted by their name. */
-const categoryOf = (l: SpendLine): CategoryId => (l.kind === "bill" ? "food" : categorize(l.title));
 
 /**
  * Where the month’s money went: a colour block per category, biggest first. Tapping one opens

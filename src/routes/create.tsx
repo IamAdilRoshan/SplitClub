@@ -5,6 +5,7 @@ import {
   Check,
   Hand,
   Keyboard,
+  Mic,
   Pizza,
   Plus,
   Trash2,
@@ -24,12 +25,14 @@ import { tear, Ticket } from "@/components/ticket";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { createBill } from "@/lib/bills";
 import { useDraft, useSavedDraft } from "@/hooks/use-draft";
+import { takeShared } from "@/hooks/use-shared-image";
 import { saveDraft } from "@/lib/draft";
 import { payKey } from "@/lib/upi";
 import { inr, isUpi, newId, r2, MAX_RUPEES } from "@/lib/split";
 import type { Item } from "@/lib/types";
 import type { ReadBill } from "@/lib/receipt";
 import { canScan, scanBill } from "@/lib/scan";
+import { itemsFromText } from "@/lib/typed-items";
 import { cn } from "@/lib/utils";
 
 const text = (v: unknown) =>
@@ -45,6 +48,7 @@ export const Route = createFileRoute("/create")({
     mode?: string | undefined;
     scan?: string | undefined;
     trip?: string | undefined;
+    shared?: string | undefined;
   } => ({
     // From Home’s "Scan the bill": open the camera straight away.
     scan: text(s["scan"]),
@@ -54,6 +58,8 @@ export const Route = createFileRoute("/create")({
     mode: text(s["mode"]),
     // The trip room it was started from.
     trip: text(s["trip"]),
+    // A picture shared from another app is waiting (see useSharedImage).
+    shared: text(s["shared"]),
   }),
   head: () => ({ meta: [{ title: "New bill — SplitClub" }] }),
   component: () => (
@@ -179,12 +185,24 @@ function CreateBill() {
 
   const scanPhoto = () => setScan({});
   const closeCamera = useCallback(() => setScan(null), []);
-  const readPhoto = async (photo: string) => {
+  const readPhoto = async (photo: string, shared = false) => {
     setScan({ photo });
     try {
       const result = await scanBill(photo);
+      // A payment screenshot: it’s paid, so on to what it was (split, lent, just me). Checked
+      // first, as its lone amount also reads as one nameless line.
+      if (result.payment) {
+        setScan(null);
+        const { amount, to } = result.payment;
+        return void navigate({ to: "/pay", search: { paid: String(amount), to }, replace: true });
+      }
       if (result.bill.items.length) return setScan({ photo, result });
-      toast.error("Couldn’t find any items on that photo. Try again, or type it out.");
+      if (shared) {
+        // Sent here on purpose: keep the picture by the form, to type the items from.
+        setPhoto(photo);
+        showForm();
+        toast("Couldn’t read items in that picture. Type or say them below.");
+      } else toast.error("Couldn’t find any items on that photo. Try again, or type it out.");
     } catch (e) {
       toast.error(authErrorMessage(e));
     }
@@ -215,6 +233,16 @@ function CreateBill() {
     autoScanned.current = true;
     // Drop ?scan first, so Back doesn’t reopen the camera.
     void navigate({ to: "/create", search: { trip }, replace: true }).then(scanPhoto);
+  });
+  // Each share has its own value, so one arriving while this screen is open is read too.
+  const tookShare = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!search.shared || tookShare.current === search.shared) return;
+    tookShare.current = search.shared;
+    const picture = takeShared();
+    void navigate({ to: "/create", search: { trip }, replace: true }).then(() => {
+      if (picture) void readPhoto(picture, true);
+    });
   });
   const [hostName, setHostName] = useState(saved?.hostName ?? "");
   const [upi, setUpi] = useState(saved?.upi ?? "");
@@ -368,7 +396,7 @@ function CreateBill() {
 
   const removeItem = (item: Item, at: number) => {
     setItems((prev) => prev.filter((i) => i.id !== item.id));
-    toast(`Removed ${item.name}`, {
+    toast(`Removed ${item.name || "the line"}`, {
       id: UNDO,
       duration: Infinity,
       closeButton: true,
@@ -387,25 +415,67 @@ function CreateBill() {
     const line = parseLine(name, price);
     if (typeof line === "string") return void toast.error(line);
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...line } : i)));
-    setEditingId(null);
+    // Lines the photo had no readable name for are named one after another.
+    setEditingId(items.find((i) => i.id !== id && !i.name)?.id ?? null);
   };
 
+  const nameBox = useRef<HTMLInputElement>(null);
+  const priceBox = useRef<HTMLInputElement>(null);
   const addItem = (e: React.FormEvent) => {
     e.preventDefault();
-    const line = parseLine(name, price);
-    if (typeof line === "string") return void toast.error(line);
+    // No price typed: the name box may hold several lines, typed or said: "salad 140, tea 60".
+    const said = price.trim() ? null : itemsFromText(name);
+    const several = said && (said.items.length > 1 || (said.items.length === 1 && said.rest));
+    if (said?.items.length === 1 && !several) {
+      // One line could be a dish like "Chicken 65": show the guess in the boxes to confirm.
+      const [guess] = said.items;
+      setName(guess!.name);
+      setPrice(String(guess!.price));
+      return void (guess!.name ? priceBox : nameBox).current?.focus();
+    }
+    let lines: { name: string; price: number }[];
+    if (said && several) {
+      const wrong = said.items.find((l) => !(l.price > 0) || l.price > MAX_RUPEES);
+      if (wrong) return void toast.error(`Check the price ${wrong.price}.`);
+      lines = said.items.map((l) => ({ name: l.name.slice(0, 60), price: r2(l.price) }));
+    } else {
+      const line = parseLine(name, price);
+      if (typeof line === "string") return void toast.error(line);
+      lines = [line];
+    }
     const count = mode === "pieces" ? parseInt(pieces, 10) : 1;
+    if (mode === "pieces" && lines.length > 1) {
+      toast.error("Add a dish by pieces on its own.");
+      return;
+    }
     if (mode === "pieces" && !(count >= 2 && count <= MAX_PIECES)) {
       toast.error(`How many pieces? Enter 2 to ${MAX_PIECES}.`);
       return;
     }
-    const item: Item = { id: newId(), ...line, portions: count };
-    if (mode === "table") item.wholeTable = true;
-    setItems((prev) => [...prev, item]);
-    setName("");
+    const added = lines.map((line) => {
+      const item: Item = { id: newId(), ...line, portions: count };
+      if (mode === "table") item.wholeTable = true;
+      return item;
+    });
+    setItems((prev) => [...prev, ...added]);
+    if (added.length > 1) {
+      const ids = new Set(added.map((i) => i.id));
+      toast(`Added ${added.length} items`, {
+        id: UNDO,
+        duration: 10_000,
+        closeButton: true,
+        action: {
+          label: "Undo",
+          onClick: () => setItems((prev) => prev.filter((i) => !ids.has(i.id))),
+        },
+      });
+    }
+    // Words without a price stay, so the price can be added.
+    setName(said?.rest ?? "");
     setPrice("");
     setPieces("");
     setMode("shared");
+    nameBox.current?.focus();
   };
 
   const stub = useRef<HTMLDivElement>(null);
@@ -440,6 +510,13 @@ function CreateBill() {
     }
     if (items.length === 0) {
       toast.error("Add at least one item.");
+      return;
+    }
+    // Friends pick lines by name, so a price the photo had no readable name for needs one.
+    const unnamed = items.find((i) => !i.name.trim());
+    if (unnamed) {
+      toast.error("Type a name for each line first.");
+      setEditingId(unnamed.id);
       return;
     }
     if (total > MAX_RUPEES) {
@@ -767,7 +844,7 @@ function CreateBill() {
                       <button
                         type="button"
                         onClick={() => flip(item.id)}
-                        aria-label={`${item.name}: ${item.portions > 1 ? `${item.portions} pieces` : item.wholeTable ? "everyone pays" : "shared"}. Tap to change`}
+                        aria-label={`${item.name || inr(item.price)}: ${item.portions > 1 ? `${item.portions} pieces` : item.wholeTable ? "everyone pays" : "shared"}. Tap to change`}
                         className="press flex min-h-12 items-center"
                       >
                         <span
@@ -796,9 +873,9 @@ function CreateBill() {
                     </div>
                     {perItemGst && (
                       <label className="relative shrink-0">
-                        <span className="sr-only">GST % for {item.name}</span>
+                        <span className="sr-only">GST % for {item.name || inr(item.price)}</span>
                         <input
-                          aria-label={`GST % for ${item.name}`}
+                          aria-label={`GST % for ${item.name || inr(item.price)}`}
                           className="field num w-[4.5rem] pl-2.5 pr-6"
                           inputMode="decimal"
                           // Empty means "use the general GST above".
@@ -821,7 +898,7 @@ function CreateBill() {
                     )}
                     <button
                       type="button"
-                      aria-label={`Remove ${item.name}`}
+                      aria-label={`Remove ${item.name || inr(item.price)}`}
                       onClick={() => removeItem(item, index)}
                       className="-mr-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-full"
                     >
@@ -834,16 +911,19 @@ function CreateBill() {
           )}
 
           <form onSubmit={addItem} className="mt-4 space-y-3 rounded-[20px] bg-white/35 p-3">
-            <div className="grid grid-cols-[2fr_1fr] gap-2">
+            <div className="grid grid-cols-[2fr_1fr_auto] gap-2">
               <input
+                ref={nameBox}
                 aria-label="Item name"
                 className="field"
-                placeholder="Chicken mandi"
-                maxLength={60}
+                placeholder="Item name"
+                // Room for several lines said at once.
+                maxLength={400}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
               <input
+                ref={priceBox}
                 aria-label="Price in rupees"
                 className="field num"
                 inputMode="decimal"
@@ -851,11 +931,18 @@ function CreateBill() {
                 value={price}
                 onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ""))}
               />
+              <Button type="submit" aria-label="Add item" className="w-12 px-0">
+                <Plus className="h-5 w-5" />
+              </Button>
             </div>
             <SplitPicker mode={mode} onMode={setMode} pieces={pieces} onPieces={setPieces} />
-            <Button type="submit" block>
-              <Plus className="h-4 w-4" /> Add item
-            </Button>
+            <p className="flex items-start justify-center gap-1.5 text-center text-xs">
+              <Mic aria-hidden className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Several at once? Type or say “salad 140, tea 60” in the name box, using your
+                keyboard’s mic.
+              </span>
+            </p>
           </form>
         </div>
       </Ticket>
@@ -887,11 +974,15 @@ function ReadStamp({ read, total }: { read: ReadBill; total: number }) {
   } else {
     verdict = "Check each line against the bill, and tap one to fix it.";
   }
+  // Handwritten bills: the price was clear, the name wasn’t.
+  const unnamed = read.items.filter((i) => !i.name).length;
   return (
     <Stamp good={read.total ? !off : read.verified}>
       Read {read.items.length} {read.items.length === 1 ? "item" : "items"} from your photo.{" "}
       {verdict}
       {read.taxIncluded && " The prices already include GST."}
+      {unnamed > 0 &&
+        ` ${unnamed === 1 ? "One name" : `${unnamed} names`} couldn’t be read: tap ${unnamed === 1 ? "that line" : "those lines"} to type ${unnamed === 1 ? "it" : "them"}.`}
     </Stamp>
   );
 }
@@ -941,7 +1032,7 @@ function SplitPicker({
           aria-label="How many pieces"
           className="field num"
           inputMode="numeric"
-          placeholder="How many pieces? (a full mandi: 4)"
+          placeholder="How many pieces?"
           value={pieces}
           onChange={(e) => onPieces(e.target.value.replace(/\D/g, "").slice(0, 2))}
         />

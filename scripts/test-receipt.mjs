@@ -1,7 +1,13 @@
 // Checks the bill-photo reader on real bills: npm run test:receipt
 // Rows are the lines as the phone's text reader returned them.
 import assert from "node:assert/strict";
-import { dateFrom, parseReceipt, rowsFromBoxes } from "../src/lib/receipt.ts";
+import {
+  dateFrom,
+  parseReceipt,
+  paymentFrom,
+  paymentShot,
+  rowsFromBoxes,
+} from "../src/lib/receipt.ts";
 
 // Chicking, Edappal (2026-12-01). The first version read licence, SAC, ref and mobile
 // numbers as items, and "Chicken -Spicy 10" / "Pav Bun 6" notes as ₹10 and ₹6 items.
@@ -268,3 +274,108 @@ assert.equal(realCoffee.total, 2069);
 assert.equal(realCoffee.verified, true);
 
 console.log("receipt reader: phone readings OK");
+
+// MADE UP, not a real reading: a handwritten bill whose dish names (Malayalam) the reader
+// can't read. Only the figures and the date come through; the bottom figure is the total.
+const hand = parseReceipt(["12/12/26", "60", "~ 30", "120", ". 45", "255"]);
+assert.deepEqual(
+  hand.items.map((i) => [i.name, i.price]),
+  [
+    ["", 60],
+    ["", 30],
+    ["", 120],
+    ["", 45],
+  ],
+);
+assert.equal(hand.total, 255);
+assert.equal(hand.verified, true);
+// The shop's printed name above the first price stays the place, not that dish's name.
+const pad = parseReceipt(["Hotel Sagar", "60", "~ 30", "90"]);
+assert.equal(pad.place, "Hotel Sagar");
+assert.deepEqual(
+  pad.items.map((i) => [i.name, i.price]),
+  [
+    ["", 60],
+    ["", 30],
+  ],
+);
+
+// MADE UP: one name read, one not, and a printed total that both are needed for.
+const mixed = parseReceipt(["Tea 30", "~~ 60", "Total 90"]);
+assert.deepEqual(
+  mixed.items.map((i) => [i.name, i.price]),
+  [
+    ["Tea", 30],
+    ["", 60],
+  ],
+);
+assert.equal(mixed.verified, true);
+
+// MADE UP: prices only, nothing to check them against: shown, unchecked, to be named.
+const loose = parseReceipt(["40", "70"]);
+assert.deepEqual(
+  loose.items.map((i) => [i.name, i.price]),
+  [
+    ["", 40],
+    ["", 70],
+  ],
+);
+assert.equal(loose.verified, false);
+
+// MADE UP: a printed bill that adds up leaves stray figures (a table count) out.
+const printed = parseReceipt([
+  "Item Qty Amount",
+  "Porotta 2 30.00",
+  "Beef Fry 1 180.00",
+  "4",
+  "Sub Total 210.00",
+]);
+assert.deepEqual(
+  printed.items.map((i) => [i.name, i.price]),
+  [
+    ["Porotta", 30],
+    ["Beef Fry", 180],
+  ],
+);
+
+// MADE UP, from how GPay, PhonePe and Paytm word a finished payment; no real screenshot yet.
+assert.deepEqual(
+  paymentFrom([
+    "₹450",
+    "Paid to",
+    "Hotel Sagar",
+    "hotelsagar@okaxis",
+    "UPI transaction ID",
+    "123456789012",
+  ]),
+  { to: "Hotel Sagar", amount: 450 },
+);
+assert.deepEqual(
+  paymentFrom(["Payment Successful", "₹ 1,250.00", "Paid to Arya Bhavan (aryabhavan@ybl)"]),
+  { to: "Arya Bhavan", amount: 1250 },
+);
+assert.deepEqual(paymentFrom(["Paid Successfully to", "MANDI HOUSE", "Rs. 780"]), {
+  to: "MANDI HOUSE",
+  amount: 780,
+});
+assert.equal(paymentFrom(["Hotel Sagar", "Menu", "Biryani 180"]), null);
+assert.equal(paymentFrom(["Payment Successful", "Paid to Ravi"]), null); // no amount
+
+// A payment screen is not read as a one-line bill; a bill that says "paid" stays a bill. MADE UP.
+const shot = (rows) => paymentShot(rows, parseReceipt(rows));
+assert.deepEqual(
+  shot(["₹450", "Paid to", "Hotel Sagar", "hotelsagar@okaxis", "UPI transaction ID", "123456789012"]),
+  { to: "Hotel Sagar", amount: 450 },
+);
+assert.deepEqual(shot(["Payment Successful", "₹ 1,250.00", "Paid to Arya Bhavan (aryabhavan@ybl)"]), {
+  to: "Arya Bhavan",
+  amount: 1250,
+});
+assert.deepEqual(shot(["Paid Successfully to", "MANDI HOUSE", "Rs. 780"]), {
+  to: "MANDI HOUSE",
+  amount: 780,
+});
+assert.equal(shot(["Hotel Sagar", "Tea 30", "Vada 40", "Total 70", "Amount paid Rs 70"]), null);
+assert.equal(shot(["Hotel Sagar", "Tea 30", "Vada 40", "Paid Rs 75"]), null);
+
+console.log("receipt reader: handwriting and payments (made-up cases) OK");

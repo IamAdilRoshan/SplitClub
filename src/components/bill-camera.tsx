@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 const MAX = 3200;
 
 /** A frame or picture as a JPEG data URL. */
-function jpeg(source: HTMLVideoElement | ImageBitmap, w: number, h: number) {
+export function jpeg(source: HTMLVideoElement | ImageBitmap, w: number, h: number) {
   const scale = Math.min(1, MAX / Math.max(w, h));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(w * scale);

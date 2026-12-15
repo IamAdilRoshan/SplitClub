@@ -33,6 +33,13 @@
                 <data android:scheme="https" android:host="splitclub-68c14.web.app" android:pathPrefix="/trips/" />
             </intent-filter>
 
+            <!-- Share a bill photo or a payment screenshot to SplitClub: it opens a new bill. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+
         </activity>
 
         <provider

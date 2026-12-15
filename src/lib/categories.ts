@@ -4,6 +4,8 @@
  * shortcut: plain keyword lists; misses unusual names (they fall into Other). Upgrade to a
  * model or a per-expense override when the native app records merchant names from UPI.
  */
+import type { SpendLine } from "./insights";
+
 export type CategoryId =
   "food" | "groceries" | "transport" | "fuel" | "fun" | "shopping" | "bills" | "other";
 
@@ -162,6 +164,10 @@ const KEYWORDS: [CategoryId, string[]][] = [
     ],
   ],
 ];
+
+/** A spend line’s category: bill shares are always Food, expenses go by their note. */
+export const categoryOf = (l: SpendLine): CategoryId =>
+  l.kind === "bill" ? "food" : categorize(l.title);
 
 export function categorize(name: string): CategoryId {
   // Statements print either apostrophe.

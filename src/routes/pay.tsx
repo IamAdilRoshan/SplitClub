@@ -28,7 +28,17 @@ import {
   type UpiTarget,
 } from "@/lib/upi";
 
+const text = (v: unknown) =>
+  typeof v === "string" || typeof v === "number" ? String(v) : undefined;
+
 export const Route = createFileRoute("/pay")({
+  // From a payment screenshot that was read: already paid, how much and to whom.
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { paid?: string | undefined; to?: string | undefined } => ({
+    paid: text(s["paid"]),
+    to: text(s["to"]),
+  }),
   head: () => ({ meta: [{ title: "Scan & pay — SplitClub" }] }),
   component: () => (
     <MemberShell back="/">
@@ -47,22 +57,36 @@ function ScanPay() {
   const navigate = useNavigate();
   const router = useRouter();
   const { user } = useAuth();
+  const search = Route.useSearch();
+  // A payment screenshot shared in: it’s paid already, so straight to what it was.
+  const [shot] = useState(() => ({
+    paid: parseFloat(search.paid ?? "") || 0,
+    to: search.to ?? "",
+  }));
+  // Kept in state, and off the URL: Back must not open this payment again to save it twice.
+  useEffect(() => {
+    if (search.paid !== undefined) void navigate({ to: "/pay", search: {}, replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [apps, setApps] = useState<UpiApp[] | null>(null);
   // A payment left unfinished: a call, or Android closing us while the UPI app was open.
-  const [pending] = useState(() => loadDraft<PendingPay>(payKey(user?.uid)));
+  const [pending] = useState(() => (shot.paid ? null : loadDraft<PendingPay>(payKey(user?.uid))));
   // Why we’re suggesting paying inside the UPI app, if a payment was just refused.
   const [blocked, setBlocked] = useState(false);
-  const [step, setStep] = useState<Step>(pending?.value.step ?? "scan");
+  const [step, setStep] = useState<Step>(shot.paid ? "paid" : (pending?.value.step ?? "scan"));
   const [target, setTarget] = useState<UpiTarget | null>(() =>
     pending ? parseUpiQr(pending.value.raw) : null,
   );
-  const [amount, setAmount] = useState(pending?.value.amount ?? "");
+  const [amount, setAmount] = useState(
+    shot.paid ? String(shot.paid) : (pending?.value.amount ?? ""),
+  );
   const [busy, setBusy] = useState(false);
   const total = target?.am ?? Math.round((parseFloat(amount) || 0) * 100) / 100;
-  const shop = target?.pn ?? "";
+  const shop = target?.pn ?? shot.to;
   const remember = (at: PendingPay["step"]) =>
     target && saveDraft<PendingPay>(payKey(user?.uid), { raw: target.raw, amount, step: at });
-  const forget = () => saveDraft(payKey(user?.uid), null);
+  // Only a QR payment is remembered, so a screenshot must not wipe one that’s unfinished.
+  const forget = () => !shot.paid && saveDraft(payKey(user?.uid), null);
 
   // There is no page of our own before the camera, so leaving it goes where they came from.
   const leave = () => {
@@ -94,8 +118,8 @@ function ScanPay() {
     }
   };
 
-  // Straight into the camera: this page is only ever opened to scan.
-  const started = useRef(Boolean(pending));
+  // Straight into the camera: this page is opened to scan, unless a screenshot was read.
+  const started = useRef(Boolean(pending) || shot.paid > 0);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
@@ -168,7 +192,7 @@ function ScanPay() {
 
   return (
     <div className="space-y-6">
-      {step !== "scan" && <PageHeader title="Scan & pay" back="/" />}
+      {step !== "scan" && <PageHeader title={shot.paid ? "Payment" : "Scan & pay"} back="/" />}
 
       {step === "amount" && target && (
         <section className="space-y-4">

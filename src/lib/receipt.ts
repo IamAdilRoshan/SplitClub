@@ -237,6 +237,8 @@ export function parseReceipt(rows: string[]): ReadBill {
     const brokenOff = /(\bwith|\band|\bof|\bin|[&,/(+-])\s*$/i.test(prev ?? "");
     if (
       prev !== undefined &&
+      // The shop’s name over a handwritten price isn’t that dish’s name.
+      prev !== out.place &&
       !NUM.test(prev) &&
       /[a-z]{3}/i.test(prev) &&
       !HEADER.test(prev) &&
@@ -261,6 +263,10 @@ export function parseReceipt(rows: string[]): ReadBill {
   let taxParts = 0;
   let taxTotal: number | null = null;
   const cands: Line[] = [];
+  // Prices in the item area with no readable name: handwriting, or a script the reader
+  // doesn't know. Kept apart, in row order, and only used when they make the bill add up.
+  const bare: Line[] = [];
+  const rowOf = new Map<Line, number>();
   // The dish the next row of bare words belongs to ("Signature 320.00" / "Loaded Fries").
   let above: Line | null = null;
   for (const { i, line } of lines) {
@@ -297,10 +303,14 @@ export function parseReceipt(rows: string[]): ReadBill {
         break;
       case "item": {
         const inArea = i > headerAt && (firstSummary === undefined || i < firstSummary);
-        if (inArea && (line.name.match(/[a-z]/gi) ?? []).length >= 2) {
+        if (!inArea) break;
+        rowOf.set(line, i);
+        if ((line.name.match(/[a-z]/gi) ?? []).length >= 2) {
           cands.push(line);
           if (headerAt >= 0) above = line;
         }
+        // A date or a time is not a price.
+        else if (!/\d{1,2}:\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/.test(text)) bare.push(line);
       }
     }
   }
@@ -348,10 +358,39 @@ export function parseReceipt(rows: string[]): ReadBill {
       if (match) break;
     }
   }
+  // Handwritten bills: the prices often read where the names don't. Lines without a name count
+  // when they make the bill add up, or when no line had a readable name at all.
+  let pricesOnly = false;
+  if (!match && bare.length) {
+    const withBare = [...items, ...bare.filter((b) => !out.total || b.amount <= out.total)].sort(
+      (a, b) => rowOf.get(a)! - rowOf.get(b)!,
+    );
+    const last = withBare.at(-1)!;
+    const rest = withBare.slice(0, -1);
+    if (
+      out.total === null &&
+      subtotal === null &&
+      rest.length >= 2 &&
+      close(sum(rest), last.amount)
+    ) {
+      // The bottom figure is the sum of those above it: the total, written without a word.
+      match = rest;
+      out.total = r2(last.amount);
+    } else {
+      for (const t of targets) {
+        match = matchTotal(withBare, t);
+        if (match) break;
+      }
+    }
+    if (!match && !items.length) {
+      items = withBare;
+      pricesOnly = true;
+    }
+  }
   if (match) {
     items = match;
     out.verified = true;
-  } else {
+  } else if (!pricesOnly) {
     // Couldn’t make it add up: keep the most item-like lines and let the user check.
     const strong = items.filter((c) => c.decimals || c.rateQty);
     if (strong.length) items = strong;
@@ -362,10 +401,56 @@ export function parseReceipt(rows: string[]): ReadBill {
     if (due > 0 && Math.abs(due - out.tax) <= 1.01) out.tax = due;
   }
   out.items = items.map((c) => {
-    // Several of something (5 buns) is split by pieces; 20 at most.
-    return { name: c.name.slice(0, 60), price: r2(c.amount), pieces: Math.min(20, c.qty) };
+    // Several of something (5 buns) is split by pieces; 20 at most. A price read without its
+    // name gets an empty one, for the user to type.
+    const name = bare.includes(c) ? "" : c.name.slice(0, 60);
+    return { name, price: r2(c.amount), pieces: Math.min(20, c.qty) };
   });
   return out;
+}
+
+/**
+ * A UPI payment screenshot (GPay, PhonePe, Paytm…): who was paid and how much. Used when a
+ * photo has no bill lines. Null unless it reads as a payment with a rupee amount.
+ * shortcut: written from how these apps word their success screens, not from real
+ * screenshots; check it against real ones and adjust.
+ */
+export function paymentFrom(rows: string[]): { to: string; amount: number } | null {
+  const text = rows.join("\n");
+  if (!/\b(paid|payment\s+success\w*|successful(ly)?|completed|sent|debited)\b/i.test(text))
+    return null;
+  // The amount carries a rupee sign: "₹450", "₹ 1,250.00", "Rs. 450".
+  const money = /(?:₹|\brs\.?|\binr)\s*(\d[\d,]*(?:\.\d{1,2})?)/i.exec(text);
+  const amount = money ? toNum(money[1]!) : NaN;
+  if (!(amount > 0) || !isMoney(money![1]!)) return null;
+  let to = "";
+  for (const [i, row] of rows.entries()) {
+    // "Paid to", "Paid successfully to", "Sent to", "Payment to", "To: …", name on the same row
+    // or the next one.
+    const m = /^(?:paid\s+(?:successfully\s+)?to|sent\s+to|payment\s+to|to)\b[\s:]*(.*)$/i.exec(
+      row.trim(),
+    );
+    if (!m) continue;
+    to = m[1] || rows[i + 1] || "";
+    break;
+  }
+  to = to
+    .replace(/\S+@\S+/g, " ") // a UPI ID beside the name
+    .replace(/[^\p{L}\p{N} &'.-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60);
+  return { to, amount: Math.round(amount * 100) / 100 };
+}
+
+/**
+ * The photo is a payment screenshot rather than a bill: it reads as a payment, says who was paid
+ * or holds just one amount, and doesn’t add up the way a bill does. A bill that says "Amount paid
+ * Rs 780" under its items stays a bill.
+ */
+export function paymentShot(rows: string[], bill: ReadBill) {
+  const payment = paymentFrom(rows);
+  return payment && !bill.verified && (payment.to || bill.items.length <= 1) ? payment : null;
 }
 
 /** The restaurant’s name: the first plain text line at the top (no digits, not a heading). */

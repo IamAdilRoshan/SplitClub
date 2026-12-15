@@ -127,6 +127,7 @@ import { DataProvider } from "@/context/DataContext";
 import { THEME_BOOT, useTheme } from "@/lib/theme";
 import { useAndroidBack } from "@/hooks/use-android-back";
 import { useAppLinks } from "@/hooks/use-app-links";
+import { useSharedImage } from "@/hooks/use-shared-image";
 import { useUpdateNotice } from "@/hooks/use-update-notice";
 import { AppLock } from "@/components/app-lock";
 
@@ -135,6 +136,7 @@ function RootComponent() {
   useAndroidBack();
   useUpdateNotice();
   useAppLinks();
+  useSharedImage();
   const router = useRouter();
 
   // Screen readers and keyboards follow to the new screen, unless it took focus itself.

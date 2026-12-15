@@ -21,10 +21,21 @@ export function ReceiptLine({
     <button
       type="button"
       onClick={onEdit}
-      aria-label={`Fix ${item.name}, ${inr(item.price)}`}
+      aria-label={
+        item.name
+          ? `Fix ${item.name}, ${inr(item.price)}`
+          : `Type a name for the ${inr(item.price)} line`
+      }
       className="flex min-h-12 w-full flex-wrap items-center gap-2 text-left max-[359px]:gap-1"
     >
-      <span className="max-w-full break-words py-1 font-semibold">{item.name}</span>
+      {item.name ? (
+        <span className="max-w-full break-words py-1 font-semibold">{item.name}</span>
+      ) : (
+        // A price read without its name (handwriting): plainly asking to be filled in.
+        <span className="rounded-full border-2 border-dashed border-ink px-3 py-1 text-sm font-semibold">
+          Add a name
+        </span>
+      )}
       <span
         aria-hidden
         // Narrow phones give the room to the name instead.
@@ -51,6 +62,7 @@ function LineForm({ item, onSave }: { item: Item; onSave: (name: string, price: 
       <input
         aria-label="Item name"
         className="field"
+        placeholder="Item name"
         maxLength={60}
         autoFocus
         value={name}
