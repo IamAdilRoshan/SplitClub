@@ -1,22 +1,35 @@
 import { MAX_RUPEES } from "@/lib/split";
 import { fail } from "@/lib/fail";
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { usualExpenses } from "@/lib/insights";
-import { addExpense, deleteExpense } from "@/lib/profile";
+import { addExpense, deleteExpense, removeExpense, updateExpense } from "@/lib/profile";
+import type { Expense } from "@/lib/types";
 import { Button, Sheet } from "./kit";
 
-/** Log personal spend that didn’t come from a shared bill. */
-export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+/**
+ * Log personal spend that didn’t come from a shared bill, or, given `editing`, fix one that was
+ * added wrong: its amount and what it was for, or delete it.
+ */
+export function ExpenseSheet({
+  open,
+  onClose,
+  editing,
+}: {
+  open: boolean;
+  onClose: () => void;
+  editing?: Expense | undefined;
+}) {
   const { user } = useAuth();
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
+  const [amount, setAmount] = useState(editing ? String(editing.amount) : "");
+  const [note, setNote] = useState(editing?.note ?? "");
   const [saving, setSaving] = useState(false);
   const { expenses } = useData();
   // From my own habits only: see usualExpenses.
-  const usual = usualExpenses(expenses);
+  const usual = editing ? [] : usualExpenses(expenses);
 
   const save = async (value: number, label: string) => {
     if (!user) return;
@@ -26,12 +39,15 @@ export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => 
     }
     if (value > MAX_RUPEES) return void fail("exp-amount", "That amount is too big. Check it.");
     setSaving(true);
+    const fixed = { amount: Math.round(value * 100) / 100, note: label.trim().slice(0, 80) };
     try {
-      const id = await addExpense(
-        user.uid,
-        Math.round(value * 100) / 100,
-        label.trim().slice(0, 80),
-      );
+      if (editing) {
+        await updateExpense(user.uid, editing.id, fixed);
+        toast.success("Expense saved");
+        onClose();
+        return;
+      }
+      const id = await addExpense(user.uid, fixed.amount, fixed.note);
       // One tap can add from "Your usual", so a slip is one tap to take back.
       toast.success(`Added ₹${value} ${label ? `· ${label}` : ""}`, {
         duration: 10_000,
@@ -54,8 +70,30 @@ export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => 
     }
   };
 
+  const remove = async () => {
+    if (!user || !editing) return;
+    setSaving(true);
+    try {
+      const undo = await removeExpense(user.uid, editing.id);
+      onClose();
+      toast.success("Expense deleted", {
+        duration: Infinity,
+        closeButton: true,
+        action: {
+          label: "Undo",
+          onClick: () =>
+            void undo().catch(() => toast.error("Couldn’t bring it back. Add it again.")),
+        },
+      });
+    } catch {
+      toast.error("Couldn’t delete that expense. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <Sheet open={open} onClose={onClose} title="Add an expense">
+    <Sheet open={open} onClose={onClose} title={editing ? "Edit expense" : "Add an expense"}>
       {usual.length > 0 && (
         <div className="mb-4">
           <p className="label">Your usual · tap to add</p>
@@ -110,8 +148,13 @@ export function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => 
           />
         </div>
         <Button type="submit" block loading={saving}>
-          Add expense
+          {editing ? "Save" : "Add expense"}
         </Button>
+        {editing && (
+          <Button variant="danger" block disabled={saving} onClick={() => void remove()}>
+            <Trash2 className="h-4 w-4" /> Delete expense
+          </Button>
+        )}
       </form>
     </Sheet>
   );

@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Hash, Plus } from "lucide-react";
+import { ChevronDown, Hash, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { MemberShell } from "@/components/app-shell";
 import { Button, buttonClass, EmptyState, PageHeader, SectionTitle, Sheet } from "@/components/kit";
@@ -8,9 +8,10 @@ import { Notifications } from "@/components/reminders";
 import { TripRow } from "@/components/trip-row";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
-import { tripNews, tripSettle } from "@/lib/insights";
+import { isHiddenTrip, tripNews, tripSettle } from "@/lib/insights";
 import { createTrip } from "@/lib/trips";
 import type { TripView } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/trips")({
   head: () => ({ meta: [{ title: "Trips — SplitClub" }] }),
@@ -22,21 +23,24 @@ export const Route = createFileRoute("/trips")({
 });
 
 function Trips() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { trips, seen, ready, problem } = useData();
   const [making, setMaking] = useState(false);
+  const [showHidden, setShowHidden] = useState(false);
   const close = useCallback(() => setMaking(false), []);
   if (!user) return null;
 
   const fresh = new Set(
-    tripNews(trips, user.uid)
+    tripNews(trips, user.uid, profile?.hiddenTrips)
       .filter((n) => n.open || n.at > seen)
       .map((n) => n.trip),
   );
   const settled = (v: TripView) => v.bills.length > 0 && tripSettle(v).transfers.length === 0;
+  const hidden = trips.filter((v) => isHiddenTrip(v, user.uid, profile?.hiddenTrips));
+  const shown = trips.filter((v) => !hidden.includes(v));
   const groups = [
-    ["Going on", trips.filter((v) => !settled(v))],
-    ["Settled", trips.filter(settled)],
+    ["Going on", shown.filter((v) => !settled(v))],
+    ["Settled", shown.filter(settled)],
   ] as const;
 
   return (
@@ -69,6 +73,28 @@ function Trips() {
               </div>
             </section>
           ),
+      )}
+      {hidden.length > 0 && (
+        <section>
+          <button
+            type="button"
+            aria-expanded={showHidden}
+            onClick={() => setShowHidden((s) => !s)}
+            className="press flex min-h-12 w-full items-center justify-between gap-3 rounded-[22px] bg-card px-4 text-left text-sm font-semibold"
+          >
+            Hidden trips · {hidden.length}
+            <ChevronDown
+              className={cn("h-4 w-4 shrink-0 transition-transform", showHidden && "rotate-180")}
+            />
+          </button>
+          {showHidden && (
+            <div className="mt-2 space-y-2">
+              {hidden.map((v) => (
+                <TripRow key={v.trip.code} view={v} uid={user.uid} dot={false} />
+              ))}
+            </div>
+          )}
+        </section>
       )}
       <Sheet open={making} onClose={close} title="New trip">
         <NewTrip />

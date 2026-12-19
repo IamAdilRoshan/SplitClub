@@ -9,6 +9,7 @@ import { Notifications } from "@/components/reminders";
 import { Tour } from "@/components/tour";
 import { Waiting } from "@/components/waiting";
 import { MemberShell } from "@/components/app-shell";
+import { ExpenseSheet } from "@/components/expense-sheet";
 import { BillList } from "@/components/bill-row";
 import { TripRow } from "@/components/trip-row";
 import { Avatar, EmptyState, SectionTitle } from "@/components/kit";
@@ -19,6 +20,7 @@ import { loadDraft } from "@/lib/draft";
 import { parseUpiQr, payKey, type PendingPay } from "@/lib/upi";
 import {
   friendBalances,
+  isHiddenTrip,
   looseBills,
   myBalanceOn,
   recentActivity,
@@ -31,6 +33,7 @@ import { inFolder } from "@/lib/folders";
 import { DEFAULT_BUDGET } from "@/lib/profile";
 import { inr, r2 } from "@/lib/split";
 import { canScan } from "@/lib/scan";
+import type { Expense } from "@/lib/types";
 import { cn, textZoom } from "@/lib/utils";
 
 /** "just now", "5 min ago", "3 h ago", "2 d ago", then a date. */
@@ -76,6 +79,9 @@ function Home() {
   const { user, profile } = useAuth();
   const { bills, expenses, ready, trips, problem } = useData();
   useToday(); // redraws the date and this month after time away
+  // The expense being fixed; kept while the sheet slides away, so it doesn’t change under it.
+  // `n` counts openings, so a sheet closed without saving opens fresh next time.
+  const [fixing, setFixing] = useState<{ expense: Expense; open: boolean; n: number } | null>(null);
   if (!user) return null;
   const unfinished = loadDraft<PendingPay>(payKey(user.uid))?.value;
 
@@ -88,7 +94,8 @@ function Home() {
   const { owedToMe, iOwe } = totals(friends);
   const open = looseBills(bills, trips).filter((b) => inFolder(b, "open"));
   // The newest trip that still has money to move.
-  const trip = trips.find((v) => tripSettle(v).transfers.length > 0) ?? trips[0];
+  const listed = trips.filter((v) => !isHiddenTrip(v, user.uid, profile?.hiddenTrips));
+  const trip = listed.find((v) => tripSettle(v).transfers.length > 0) ?? listed[0];
   // Open bills where money still has to move between me and someone.
   const needsMe = open.filter((b) => r2(myBalanceOn(b, user.uid)) !== 0).slice(0, 3);
   const activity = recentActivity(bills, expenses, user.uid);
@@ -402,6 +409,18 @@ function Home() {
                     >
                       {row}
                     </Link>
+                  ) : a.id.startsWith("e-") ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const expense = expenses.find((e) => `e-${e.id}` === a.id);
+                        if (expense)
+                          setFixing((f) => ({ expense, open: true, n: (f?.n ?? 0) + 1 }));
+                      }}
+                      className="-mx-2 flex w-[calc(100%+1rem)] flex-wrap items-center gap-x-3 rounded-[14px] px-2 py-3 text-left active:bg-secondary"
+                    >
+                      {row}
+                    </button>
                   ) : (
                     <div className="flex flex-wrap items-center gap-x-3 py-3">{row}</div>
                   )}
@@ -410,6 +429,14 @@ function Home() {
             })}
           </ul>
         </section>
+      )}
+      {fixing && (
+        <ExpenseSheet
+          key={fixing.n}
+          open={fixing.open}
+          onClose={() => setFixing((f) => f && { ...f, open: false })}
+          editing={fixing.expense}
+        />
       )}
     </div>
   );

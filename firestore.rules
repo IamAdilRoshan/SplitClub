@@ -139,7 +139,7 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['displayName', 'upi', 'monthlyBudget', 'avatar', 'username', 'nicknames', 'friends', 'handleMonth', 'handleCount'])
+        && request.resource.data.keys().hasOnly(['displayName', 'upi', 'monthlyBudget', 'avatar', 'username', 'nicknames', 'friends', 'handleMonth', 'handleCount', 'hiddenTrips'])
         && handleChangeAllowed()
         && (!('avatar' in request.resource.data) || request.resource.data.avatar.size() < 200000)
         // Private nicknames for friends; capped so the profile doc stays small.
@@ -147,16 +147,34 @@ service cloud.firestore {
           || (request.resource.data.nicknames is map && request.resource.data.nicknames.size() <= 500))
         && (!('friends' in request.resource.data)
           || (request.resource.data.friends is map && request.resource.data.friends.size() <= 500))
+        // Trips I hid from my own list.
+        && (!('hiddenTrips' in request.resource.data)
+          || (request.resource.data.hiddenTrips is map && request.resource.data.hiddenTrips.size() <= 500))
         && usernameUnchangedOrOwned(uid);
 
       match /expenses/{expenseId} {
+        function validCategory(d) {
+          return !('category' in d)
+            || d.category in ['food', 'groceries', 'transport', 'fuel', 'fun', 'shopping', 'bills', 'other'];
+        }
+
         allow read, delete: if signedIn() && request.auth.uid == uid;
+        // A category comes with it only when Undo puts back one that had been moved by hand.
         allow create: if signedIn() && request.auth.uid == uid
-          && request.resource.data.keys().hasOnly(['amount', 'note', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['amount', 'note', 'createdAt', 'category'])
           && request.resource.data.amount is number
           && request.resource.data.amount > 0
           && request.resource.data.note is string
-          && request.resource.data.note.size() <= 80;
+          && request.resource.data.note.size() <= 80
+          && validCategory(request.resource.data);
+        // Fixed by hand: the amount, what it was for, or its category. When it was spent stays.
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amount', 'note', 'category'])
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.note is string
+          && request.resource.data.note.size() <= 80
+          && validCategory(request.resource.data);
       }
     }
 
@@ -221,6 +239,31 @@ service cloud.firestore {
           == resource.data.members.get(request.auth.uid, {}).get('addedBy', '');
       }
 
+      // Leaving: anyone but the trip's maker takes themselves off it, entry and all, and nothing
+      // else changes. The app offers it only to someone on none of the trip's expenses.
+      function leaves() {
+        let uid = request.auth.uid;
+        let before = resource.data;
+        let after = request.resource.data;
+        return uid in before.memberIds
+          && before.hostId != uid
+          && after.diff(before).affectedKeys().hasOnly(['members', 'memberIds'])
+          && after.memberIds == before.memberIds.removeAll([uid])
+          && after.members.diff(before.members).affectedKeys().hasOnly([uid])
+          && !(uid in after.members);
+      }
+
+      // The trip's maker renames it; nothing else changes with the name.
+      function renames() {
+        return resource.data.hostId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 40;
+      }
+
+      allow update: if member() && leaves();
+      allow update: if member() && renames();
       allow update: if member() && addsFriend();
       allow update: if member() && ownEntry()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds'])

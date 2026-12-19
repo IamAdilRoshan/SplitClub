@@ -19,6 +19,7 @@ import { Capacitor } from "@capacitor/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { MemberShell } from "@/components/app-shell";
+import { ExpenseSheet } from "@/components/expense-sheet";
 import coinArt from "@/assets/3d/coin.webp";
 import {
   buttonClass,
@@ -41,7 +42,7 @@ import {
   startOfMonth,
   type SpendLine,
 } from "@/lib/insights";
-import { DEFAULT_BUDGET, removeExpense } from "@/lib/profile";
+import { DEFAULT_BUDGET, removeExpense, setExpenseCategory } from "@/lib/profile";
 import { inr } from "@/lib/split";
 import type { Bill, Expense } from "@/lib/types";
 import { cn, shortInr } from "@/lib/utils";
@@ -377,6 +378,17 @@ function CategoryBreakdown({
   uid: string;
 }) {
   const [open, setOpen] = useState<CategoryId | null>(null);
+  const { expenses } = useData();
+  // Kept while the sheet slides away, so its title doesn’t change under it.
+  // `n` counts openings, so a sheet closed without saving opens fresh next time.
+  const [fixing, setFixing] = useState<{ expense: Expense; open: boolean; n: number } | null>(null);
+  // One sheet at a time: the category list closes, then the expense opens.
+  const edit = (id: string) => {
+    const expense = expenses.find((e) => e.id === id);
+    if (!expense) return;
+    setOpen(null);
+    setFixing((f) => ({ expense, open: true, n: (f?.n ?? 0) + 1 }));
+  };
   const map = new Map<CategoryId, Group>();
   for (const l of lines) {
     const id = categoryOf(l);
@@ -443,10 +455,18 @@ function CategoryBreakdown({
         {shown && (
           <>
             <CategoryHero group={shown} total={total} />
-            <ItemList lines={shown.lines} uid={uid} color={shown.cat.color} />
+            <ItemList lines={shown.lines} uid={uid} color={shown.cat.color} onEdit={edit} />
           </>
         )}
       </Sheet>
+      {fixing && (
+        <ExpenseSheet
+          key={fixing.n}
+          open={fixing.open}
+          onClose={() => setFixing((f) => f && { ...f, open: false })}
+          editing={fixing.expense}
+        />
+      )}
     </>
   );
 }
@@ -483,7 +503,17 @@ function CategoryHero({ group, total }: { group: Group; total: number }) {
 }
 
 /** The items inside one category, newest first. Your own expenses can be removed. */
-function ItemList({ lines, uid, color }: { lines: SpendLine[]; uid: string; color: string }) {
+function ItemList({
+  lines,
+  uid,
+  color,
+  onEdit,
+}: {
+  lines: SpendLine[];
+  uid: string;
+  color: string;
+  onEdit: (id: string) => void;
+}) {
   const remove = async (id: string) => {
     try {
       const undo = await removeExpense(uid, id);
@@ -499,6 +529,20 @@ function ItemList({ lines, uid, color }: { lines: SpendLine[]; uid: string; colo
     } catch {
       toast.error("Couldn’t remove that expense. Check your connection and try again.");
     }
+  };
+  // Not awaited: with no signal it moves on the phone at once and is sent later.
+  const move = (l: SpendLine, to: CategoryId) => {
+    const from = categoryOf(l);
+    if (to === from) return;
+    const failed = () => toast.error("Couldn’t move that expense. Try again.");
+    setExpenseCategory(uid, l.id, to).catch(failed);
+    toast.success(`${l.title} moved to ${CATEGORIES[to].label}`, {
+      duration: 8000,
+      action: {
+        label: "Undo",
+        onClick: () => void setExpenseCategory(uid, l.id, from).catch(failed),
+      },
+    });
   };
   const day = (t: number) =>
     new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
@@ -531,8 +575,28 @@ function ItemList({ lines, uid, color }: { lines: SpendLine[]; uid: string; colo
               </Link>
             ) : (
               <span className="max-w-full flex-1">
-                <span className="line-clamp-3 break-words font-medium">{l.title}</span>
+                <button
+                  type="button"
+                  aria-label={`Edit ${l.title}`}
+                  onClick={() => onEdit(l.id)}
+                  className="line-clamp-3 min-h-8 break-words text-left font-medium underline decoration-dotted underline-offset-4"
+                >
+                  {l.title}
+                </button>
                 <span className="block text-sm text-muted-foreground">{day(l.createdAt)}</span>
+                {/* Guessed from the note; picked here when the guess is wrong. */}
+                <select
+                  aria-label={`Category of ${l.title}`}
+                  value={categoryOf(l)}
+                  onChange={(e) => move(l, e.target.value as CategoryId)}
+                  className="mt-1.5 min-h-12 max-w-full rounded-full border border-input bg-card px-3 text-sm font-medium"
+                >
+                  {Object.values(CATEGORIES).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
               </span>
             )}
             <span className="num ml-auto">{inr(l.amount)}</span>

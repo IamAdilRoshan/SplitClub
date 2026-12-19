@@ -111,7 +111,9 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
   const swipe = useEdgeSwipeBack(back);
   const { configured, loading, isMember, profile, user } = useAuth();
   const { incoming, trips, seen } = useData();
-  const tripsNew = Boolean(user) && tripNews(trips, user!.uid).some((n) => n.open || n.at > seen);
+  const tripsNew =
+    Boolean(user) &&
+    tripNews(trips, user!.uid, profile?.hiddenTrips).some((n) => n.open || n.at > seen);
   const [plusOpen, setPlusOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
   // Frozen at mount: a following read lets the old page’s shell start the slide while the next

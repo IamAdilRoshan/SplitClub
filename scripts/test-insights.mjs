@@ -1,5 +1,6 @@
 import assert from "node:assert";
-import { recentActivity, usualExpenses } from "../src/lib/insights.ts";
+import { categoryOf } from "../src/lib/categories.ts";
+import { recentActivity, spendLines, usualExpenses } from "../src/lib/insights.ts";
 
 const now = new Date(2026, 11, 3, 10).getTime();
 const day = 86_400_000;
@@ -45,4 +46,11 @@ assert.ok(
   act.every((a) => !/joined|paid you/.test(a.title)),
   "no joins or payments",
 );
+// A category picked by hand wins over the guess from the note; bill shares stay Food.
+const petrol = (category) => ({ id: "p", amount: 300, note: "Petrol", createdAt: now, category });
+assert.equal(spendLines([], [petrol("fun")], "me", 0, Infinity)[0].category, "fun");
+assert.equal(categoryOf(spendLines([], [petrol("fun")], "me", 0, Infinity)[0]), "fun");
+assert.equal(categoryOf(spendLines([], [petrol(undefined)], "me", 0, Infinity)[0]), "fuel");
+assert.equal(categoryOf({ kind: "expense", title: "Petrol", category: "toString" }), "fuel");
+assert.equal(categoryOf({ kind: "bill", title: "Cafe", category: "fun" }), "food");
 console.log("insights ok");

@@ -17,6 +17,7 @@ import { Camera } from "@capacitor/camera";
 import { toast } from "sonner";
 import { firebase } from "./firebase";
 import { queued } from "./queued";
+import type { CategoryId } from "./categories";
 import type { Expense, Profile } from "./types";
 
 export const DEFAULT_BUDGET = 6000;
@@ -125,6 +126,18 @@ export async function setFriend(
   await setDoc(profileRef(uid), { friends: { [key]: friend ?? deleteField() } }, { merge: true });
 }
 
+/** Hide a trip from my list, or show it again. */
+export async function setTripHidden(uid: string, code: string, hidden: boolean): Promise<void> {
+  await queued(
+    setDoc(
+      profileRef(uid),
+      { hiddenTrips: { [code]: hidden ? true : deleteField() } },
+      { merge: true },
+    ),
+    refused,
+  );
+}
+
 /** Set (or with an empty string, remove) my private nickname for a friend. */
 export async function setNickname(uid: string, friendKey: string, nickname: string): Promise<void> {
   const value = nickname.trim().slice(0, 30);
@@ -194,6 +207,24 @@ export async function removeExpense(uid: string, id: string): Promise<() => Prom
   return async () => {
     if (data) await setDoc(ref, data);
   };
+}
+
+/** Fix an expense added wrong: its amount and what it was for. */
+export async function updateExpense(
+  uid: string,
+  id: string,
+  fix: { amount: number; note: string },
+): Promise<void> {
+  await queued(updateDoc(doc(expensesCol(uid), id), fix), refused);
+}
+
+/** Move an expense to another category, by hand. */
+export async function setExpenseCategory(
+  uid: string,
+  id: string,
+  category: CategoryId,
+): Promise<void> {
+  await updateDoc(doc(expensesCol(uid), id), { category });
 }
 
 export async function deleteExpense(uid: string, id: string): Promise<void> {

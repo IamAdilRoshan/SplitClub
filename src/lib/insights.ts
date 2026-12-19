@@ -1,5 +1,6 @@
 import { breakdown, claimOf, inr, matchUp, monthLabel, payerOf, r2, startOfMonth } from "./split";
-import type { Bill, Expense, TripView } from "./types";
+import type { CategoryId } from "./categories";
+import type { Bill, Expense, Profile, TripView } from "./types";
 
 /** What I actually consumed on a bill (my share), in rupees. */
 export function myShare(bill: Bill, uid: string): number {
@@ -144,6 +145,56 @@ export function tripName({ trip, bills }: TripView, id: string): string {
   return trip.members[id]?.name ?? bills.find((b) => b.members[id])?.members[id]!.name ?? "Guest";
 }
 
+/**
+ * Why I can't leave this trip, or null when I can. Leaving takes my entry and payment notes with
+ * it, so only someone on none of its expenses may leave; for the trip's maker, leaving means
+ * deleting it, which needs them alone on it. `waiting` holds my expenses not sent yet.
+ */
+export function leaveProblem(
+  { trip, bills }: TripView,
+  uid: string,
+  waiting: ReadonlySet<string> = new Set(),
+): string | null {
+  const on = new Set(waiting);
+  for (const b of bills)
+    if (b.hostId === uid || b.memberIds.includes(uid) || b.members[uid]) on.add(b.code);
+  const host = trip.hostId === uid;
+  const alone = trip.memberIds.every((id) => id === uid);
+  const many = on.size === 1 ? "1 expense" : `${on.size} expenses`;
+  if (on.size && host && alone) return `Delete its ${many} first, then you can delete the trip.`;
+  if (on.size)
+    return `You’re on ${many} here, so you stay on the trip to keep everyone’s sums right.`;
+  if (host && !alone) return "You made this trip, so you stay on it while friends are on it.";
+  return null;
+}
+
+/** None of the trip’s money is waiting on me: I owe nothing and am owed nothing there. */
+const clearForMe = (view: TripView, uid: string) =>
+  tripSettle(view).transfers.every((t) => t.from !== uid && t.to !== uid);
+
+/**
+ * A trip I hid from my list. It comes back by itself if money involving me turns up in it
+ * again, such as a new expense I share.
+ */
+export function isHiddenTrip(
+  view: TripView,
+  uid: string,
+  hidden?: Profile["hiddenTrips"],
+): boolean {
+  return Boolean(hidden?.[view.trip.code]) && clearForMe(view, uid);
+}
+
+/** Why I can’t hide this trip yet, or null when I can: only once I’m settled up in it. */
+export function hideProblem(
+  view: TripView,
+  uid: string,
+  waiting: ReadonlySet<string> = new Set(),
+): string | null {
+  if (waiting.size || !clearForMe(view, uid))
+    return "Once you’re settled up here, you can hide this trip from your list.";
+  return null;
+}
+
 /** A typed trip expense is a one-item bill; a scanned or itemised one has more to pick. */
 export const isTypedExpense = (bill: Bill) => Boolean(bill.trip) && bill.items.length === 1;
 
@@ -174,9 +225,14 @@ export type TripNews = {
 };
 
 /** What my trips want me to know, newest first. Worked out from the bills; nothing is sent. */
-export function tripNews(trips: TripView[], uid: string): TripNews[] {
+export function tripNews(
+  trips: TripView[],
+  uid: string,
+  hidden?: Profile["hiddenTrips"],
+): TripNews[] {
   const out: TripNews[] = [];
   for (const view of trips) {
+    if (isHiddenTrip(view, uid, hidden)) continue;
     const { trip, bills } = view;
     const base = { trip: trip.code, tripName: trip.name };
     for (const t of tripSettle(view).transfers)
@@ -453,6 +509,8 @@ export type SpendLine = {
   createdAt: number;
   kind: "bill" | "expense";
   code?: string;
+  /** An expense’s hand-picked category. */
+  category?: CategoryId;
 };
 
 /** Every spend line in a period, biggest first. */
@@ -485,6 +543,7 @@ export function spendLines(
         amount: e.amount,
         createdAt: e.createdAt,
         kind: "expense",
+        ...(e.category ? { category: e.category } : {}),
       });
     }
   }

@@ -23,6 +23,8 @@ import { useAuth } from "./AuthContext";
 type Data = {
   bills: Bill[];
   expenses: Expense[];
+  /** The first list of my expenses has arrived, so an empty one means none. */
+  expensesIn: boolean;
   ready: boolean;
   /** Something didn’t load: what’s on screen may be missing things. */
   problem: "failed" | "unreachable" | null;
@@ -41,6 +43,7 @@ type Data = {
 const DataContext = createContext<Data>({
   bills: [],
   expenses: [],
+  expensesIn: false,
   ready: false,
   problem: null,
   retry: () => {},
@@ -105,7 +108,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   // An empty phone copy isn’t an answer yet, so lists keep waiting rather than say "none".
   const ready = received && (!unconfirmed || slow);
 
+  const [expensesIn, setExpensesIn] = useState(false);
   useEffect(() => {
+    setExpensesIn(false);
     if (!user || !isMember) {
       setExpenses([]);
       return;
@@ -117,6 +122,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       since,
       (list) => {
         setExpenses(list);
+        setExpensesIn(true);
         note("expenses", false);
       },
       () => note("expenses", true),
@@ -222,6 +228,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       value={{
         bills,
         expenses,
+        expensesIn,
         ready,
         problem: failed.length ? "failed" : unconfirmed && slow ? "unreachable" : null,
         retry,

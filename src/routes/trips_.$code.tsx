@@ -1,12 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Check,
   CloudUpload,
+  Eye,
+  EyeOff,
   Keyboard,
+  LogOut,
+  MoreHorizontal,
+  Pencil,
   Plus,
   ScanLine,
   Share2,
+  Trash2,
   UserPlus,
   WifiOff,
 } from "lucide-react";
@@ -33,11 +39,14 @@ import { useOutbox } from "@/hooks/use-outbox";
 import { createTripExpense, deleteBill, updateTripExpense } from "@/lib/bills";
 import { saveDraft } from "@/lib/draft";
 import { PUBLIC_URL } from "@/lib/firebase";
+import { setTripHidden } from "@/lib/profile";
 import { inviteFriends } from "@/lib/invite";
 import {
   canEditExpense,
   friendBalances,
+  hideProblem,
   isTypedExpense,
+  leaveProblem,
   myShare,
   myTripBills,
   tripName,
@@ -49,13 +58,16 @@ import { breakdown, claimOf, inr, isUpi, payerOf, r2 } from "@/lib/split";
 import {
   addTripFriend,
   confirmTripReceived,
+  deleteTrip,
   joinTrip,
+  leaveTrip,
+  renameTrip,
   setTripSent,
   setTripUpi,
   undoTripReceived,
   type Received,
 } from "@/lib/trips";
-import type { Bill, TripView } from "@/lib/types";
+import type { Bill, Trip, TripView } from "@/lib/types";
 import { canScan } from "@/lib/scan";
 import { cn, textZoom } from "@/lib/utils";
 
@@ -112,7 +124,7 @@ function TripPage() {
   );
 }
 
-type Panel = "add" | "edit" | "settle" | "mine" | "invite" | null;
+type Panel = "add" | "edit" | "settle" | "mine" | "invite" | "more" | "rename" | "leave" | null;
 
 function Room({ view, uid }: { view: TripView; uid: string }) {
   const { trip, bills } = view;
@@ -151,6 +163,24 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
   }
   const people = trip.memberIds.length;
   const big = "!min-h-14 flex-1";
+  const host = trip.hostId === uid;
+  const cantLeave = leaveProblem(view, uid, unsent);
+  const { profile } = useAuth();
+  const navigate = useNavigate();
+  const hiddenNow = Boolean(profile?.hiddenTrips?.[trip.code]);
+  const cantHide = hideProblem(view, uid, unsent);
+  // Not awaited: with no signal it changes on the phone at once and is sent later.
+  const setHidden = (hide: boolean) =>
+    setTripHidden(uid, trip.code, hide).catch((e: unknown) => toast.error(authErrorMessage(e)));
+  const hide = async () => {
+    close();
+    await navigate({ to: "/trips", replace: true });
+    void setHidden(true);
+    toast.success(`${trip.name} hidden`, {
+      duration: 8000,
+      action: { label: "Undo", onClick: () => void setHidden(false) },
+    });
+  };
 
   return (
     <div className="space-y-4 pb-20">
@@ -297,6 +327,9 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
           </section>
         ))
       )}
+      <Button variant="ghost" block onClick={() => setPanel("more")}>
+        <MoreHorizontal className="h-4 w-4" /> More
+      </Button>
 
       <div className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <BottomFade />
@@ -333,6 +366,48 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
           />
         )}
       </Sheet>
+      <Sheet open={panel === "more"} onClose={close} title="More">
+        <div className="space-y-2">
+          {host && (
+            <Button variant="secondary" block onClick={() => setPanel("rename")}>
+              <Pencil className="h-4 w-4" /> Rename trip
+            </Button>
+          )}
+          {hiddenNow ? (
+            <Button
+              variant="secondary"
+              block
+              onClick={() => {
+                void setHidden(false);
+                close();
+                toast.success(`${trip.name} is back in your trips`);
+              }}
+            >
+              <Eye className="h-4 w-4" /> Show in my trips
+            </Button>
+          ) : cantHide ? (
+            <p className="px-1 py-2 text-sm text-muted-foreground">{cantHide}</p>
+          ) : (
+            <Button variant="secondary" block onClick={() => void hide()}>
+              <EyeOff className="h-4 w-4" /> Hide trip
+            </Button>
+          )}
+          {cantLeave ? (
+            <p className="px-1 py-2 text-sm text-muted-foreground">{cantLeave}</p>
+          ) : (
+            <Button variant="danger" block onClick={() => setPanel("leave")}>
+              {host ? <Trash2 className="h-4 w-4" /> : <LogOut className="h-4 w-4" />}
+              {host ? "Delete trip" : "Leave trip"}
+            </Button>
+          )}
+        </div>
+      </Sheet>
+      <Sheet open={panel === "rename"} onClose={close} title="Rename trip">
+        <RenameTrip key={trip.name} trip={trip} done={close} />
+      </Sheet>
+      <Sheet open={panel === "leave"} onClose={close} title={host ? "Delete trip?" : "Leave trip?"}>
+        <LeaveTrip trip={trip} uid={uid} onCancel={close} />
+      </Sheet>
       <Sheet open={panel === "settle"} onClose={close} title={`Settle ${trip.name}`}>
         <Settle view={view} uid={uid} />
       </Sheet>
@@ -364,6 +439,74 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
         </p>
       </Sheet>
     </div>
+  );
+}
+
+/** The trip's maker fixes its name. Not awaited: the title changes from the local cache at once. */
+function RenameTrip({ trip, done }: { trip: Trip; done: () => void }) {
+  const [name, setName] = useState(trip.name);
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    const value = name.trim().slice(0, 40);
+    if (!value) return void toast.error("Enter the trip’s name.");
+    renameTrip(trip.code, value).catch((err: unknown) => toast.error(authErrorMessage(err)));
+    done();
+  };
+  return (
+    <form onSubmit={save} className="space-y-3">
+      <label className="label" htmlFor="trip-name">
+        Trip name
+      </label>
+      <input
+        id="trip-name"
+        autoFocus
+        className="field"
+        maxLength={40}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <Button type="submit" block>
+        Save
+      </Button>
+    </form>
+  );
+}
+
+/**
+ * Leave the trip, or for its maker (alone on it) delete it. Goes to the trip list first: this
+ * page joins whoever opens it, so leaving while it's still open would join again at once.
+ */
+function LeaveTrip({ trip, uid, onCancel }: { trip: Trip; uid: string; onCancel: () => void }) {
+  const navigate = useNavigate();
+  const host = trip.hostId === uid;
+  const go = async () => {
+    await navigate({ to: "/trips", replace: true });
+    // Not awaited: with no signal it's done on the phone at once and sent later.
+    (host ? deleteTrip(trip.code) : leaveTrip(trip.code, uid)).catch((e: unknown) =>
+      toast.error(authErrorMessage(e)),
+    );
+    toast.success(host ? `${trip.name} deleted` : `You left ${trip.name}`);
+  };
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">
+        {host
+          ? `${trip.name} will be deleted. This can’t be undone.`
+          : `You’ll leave ${trip.name}. You can join again with the code ${trip.code}.`}
+      </p>
+      <div className="mt-5 grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={onCancel}>
+          {host ? "Keep it" : "Stay"}
+        </Button>
+        <button
+          type="button"
+          className={cn(buttonClass("primary"), "bg-destructive hover:bg-destructive/90")}
+          onClick={() => void go()}
+        >
+          {host ? "Delete trip" : "Leave trip"}
+        </button>
+      </div>
+    </>
   );
 }
 

@@ -1,3 +1,5 @@
+import type { CategoryId } from "./categories";
+
 export type Item = {
   id: string;
   name: string;
@@ -98,6 +100,8 @@ export type Profile = {
   handleCount?: number;
   /** My private labels for friends, keyed by FriendBalance.key. Only I see these. */
   nicknames?: Record<string, string>;
+  /** Trips I hid from my list, by code (see isHiddenTrip). */
+  hiddenTrips?: Record<string, true>;
   /** Friends I added myself, keyed like FriendBalance.key (account id, or `n_<name>`). */
   friends?: Record<string, { name: string; uid?: string }>;
   /** Small JPEG data URL (≈15 KB). Firebase Storage needs a paid plan, so it lives on the doc. */
@@ -109,4 +113,6 @@ export type Expense = {
   amount: number;
   note: string;
   createdAt: number;
+  /** Picked by hand on the Money screen; without it the category is guessed from the note. */
+  category?: CategoryId;
 };

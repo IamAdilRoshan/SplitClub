@@ -6,6 +6,7 @@
  */
 import type { SpendLine } from "./insights";
 
+// The ids are listed again in firestore.rules (validCategory): change both together.
 export type CategoryId =
   "food" | "groceries" | "transport" | "fuel" | "fun" | "shopping" | "bills" | "other";
 
@@ -165,9 +166,16 @@ const KEYWORDS: [CategoryId, string[]][] = [
   ],
 ];
 
-/** A spend line’s category: bill shares are always Food, expenses go by their note. */
-export const categoryOf = (l: SpendLine): CategoryId =>
-  l.kind === "bill" ? "food" : categorize(l.title);
+/**
+ * A spend line’s category: bill shares are always Food; an expense goes by the one picked by
+ * hand, else by its note.
+ */
+export function categoryOf(l: SpendLine): CategoryId {
+  if (l.kind === "bill") return "food";
+  // Read from the phone’s data, so only a real category id counts.
+  if (l.category && Object.prototype.hasOwnProperty.call(CATEGORIES, l.category)) return l.category;
+  return categorize(l.title);
+}
 
 export function categorize(name: string): CategoryId {
   // Statements print either apostrophe.

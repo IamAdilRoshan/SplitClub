@@ -1,7 +1,9 @@
 /** Trip rooms. Expenses live in `bills` (see createTripExpense); this is who’s in the room. */
 import {
+  arrayRemove,
   arrayUnion,
   collection,
+  deleteDoc,
   deleteField,
   doc,
   getDoc,
@@ -95,6 +97,24 @@ export async function addTripFriend(
     [`members.${friend.uid}`]: { ...entry(friend.name, ""), addedBy: uid },
     memberIds: arrayUnion(friend.uid),
   });
+}
+
+/** The trip's maker gives it a new name (the rules allow no one else). */
+export async function renameTrip(code: string, name: string): Promise<void> {
+  await updateDoc(tripRef(code), { name: name.trim().slice(0, 40) });
+}
+
+/** Take myself off a trip, entry and all. Only when I'm on none of its expenses (leaveProblem). */
+export async function leaveTrip(code: string, uid: string): Promise<void> {
+  await updateDoc(tripRef(code), {
+    [`members.${uid}`]: deleteField(),
+    memberIds: arrayRemove(uid),
+  });
+}
+
+/** The trip's maker, alone on it with no expenses, removes it. */
+export async function deleteTrip(code: string): Promise<void> {
+  await deleteDoc(tripRef(code));
 }
 
 export async function setTripUpi(code: string, uid: string, upi: string): Promise<void> {

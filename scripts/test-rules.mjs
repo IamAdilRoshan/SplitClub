@@ -15,6 +15,7 @@ import {
   updateDoc,
   deleteDoc,
   deleteField,
+  arrayRemove,
   arrayUnion,
   collection,
   query,
@@ -303,6 +304,56 @@ await expect("user can't add to someone else's expenses", false, () =>
     createdAt: 1,
   }),
 );
+const spent = doc(host.db, "users", host.uid, "expenses", `petrol${Date.now()}`);
+await setDoc(spent, { amount: 300, note: "Petrol", createdAt: 1 });
+await expect("user moves an expense to another category", true, () =>
+  updateDoc(spent, { category: "fun" }),
+);
+await expect("can't move it to a made-up category", false, () =>
+  updateDoc(spent, { category: "bribes" }),
+);
+await expect("can't change the date while moving it", false, () =>
+  updateDoc(spent, { category: "fuel", createdAt: 9 }),
+);
+await expect("can take the category off, back to the guess", true, () =>
+  updateDoc(spent, { category: deleteField() }),
+);
+await expect("user fixes an expense added wrong", true, () =>
+  updateDoc(spent, { amount: 250, note: "Petrol, half" }),
+);
+await expect("can't change when it was spent", false, () => updateDoc(spent, { createdAt: 5 }));
+await expect("can't fix it to nothing", false, () => updateDoc(spent, { amount: 0 }));
+await expect("can't fix the note past 80 letters", false, () =>
+  updateDoc(spent, { note: "x".repeat(81) }),
+);
+await expect("someone else can't fix my expense", false, () =>
+  updateDoc(doc(guest.db, "users", host.uid, "expenses", spent.id), { amount: 1 }),
+);
+await expect("user hides a trip from their list", true, () =>
+  setDoc(doc(host.db, "users", host.uid), { hiddenTrips: { ABC234: true } }, { merge: true }),
+);
+await expect("hidden trips must be a list of codes", false, () =>
+  setDoc(doc(host.db, "users", host.uid), { hiddenTrips: "all" }, { merge: true }),
+);
+await expect("someone else can't move my expense", false, () =>
+  updateDoc(doc(guest.db, "users", host.uid, "expenses", spent.id), { category: "food" }),
+);
+await expect("Undo puts back a moved expense with its category", true, () =>
+  setDoc(doc(host.db, "users", host.uid, "expenses", `back${Date.now()}`), {
+    amount: 300,
+    note: "Petrol",
+    createdAt: 1,
+    category: "fun",
+  }),
+);
+await expect("can't add one with a made-up category", false, () =>
+  addDoc(collection(host.db, "users", host.uid, "expenses"), {
+    amount: 20,
+    note: "x",
+    createdAt: 1,
+    category: "bribes",
+  }),
+);
 
 console.log("Usernames");
 const run = Date.now().toString(36); // fresh handles each run, so re-runs against a live emulator work
@@ -573,6 +624,34 @@ await expect("sender says they paid", true, () =>
 );
 await expect("member can't rename the trip", false, () => updateDoc(trip(tb), { name: "x" }));
 await expect("can't delete a trip others are on", false, () => deleteDoc(trip(ta)));
+const leave = (by, who_) =>
+  updateDoc(trip(by), { [`members.${who_.uid}`]: deleteField(), memberIds: arrayRemove(who_.uid) });
+await expect("the maker renames the trip", true, () => updateDoc(trip(ta), { name: "Munnar" }));
+await expect("the maker can't blank the name", false, () => updateDoc(trip(ta), { name: "" }));
+await expect("a rename can't change who made it", false, () =>
+  updateDoc(trip(ta), { name: "Wayanad", hostId: tb.uid }),
+);
+await expect("the maker can't leave while others are on it", false, () => leave(ta, ta));
+await expect("can't take someone else off the trip", false, () => leave(tb, td));
+await expect("can't leave but keep your entry", false, () =>
+  updateDoc(trip(td), { memberIds: arrayRemove(td.uid) }),
+);
+await expect("can't leave and change the name with it", false, () =>
+  updateDoc(trip(td), {
+    [`members.${td.uid}`]: deleteField(),
+    memberIds: arrayRemove(td.uid),
+    name: "x",
+  }),
+);
+await expect("a friend leaves the trip", true, () => leave(td, td));
+await expect("they're off it", true, async () => {
+  const t = (await getDoc(trip(ta))).data();
+  if (t.memberIds.includes(td.uid) || t.members[td.uid]) throw new Error("still on it");
+  if (t.memberIds.join() !== [ta.uid, tb.uid].join()) throw new Error("order changed");
+});
+await expect("someone who left can join again with the code", true, () =>
+  updateDoc(trip(td), { [`members.${td.uid}`]: who("D"), memberIds: arrayUnion(td.uid) }),
+);
 
 const bcode = `B${Date.now().toString(36).slice(-5)}`.toUpperCase();
 const tbill = (p) => ({

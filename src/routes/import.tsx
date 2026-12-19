@@ -31,7 +31,7 @@ const day = (t: number) =>
 function Import() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { bills, expenses } = useData();
+  const { bills, expenses, expensesIn } = useData();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [picked, setPicked] = useState(new Set<string>());
   const [skipped, setSkipped] = useState({ old: 0, had: 0 });
@@ -48,6 +48,9 @@ function Import() {
   const since = own.length ? new Date(Math.min(...own)).setHours(0, 0, 0, 0) : null;
 
   const read = async (file: File, pass?: string) => {
+    // What is already here must be known first: writing a row again would undo a fix made to it.
+    if (!expensesIn)
+      return void toast.error("Your spending is still loading. Try again in a moment.");
     setBusy(true);
     try {
       const found = withIds(await readStatement(file, pass));

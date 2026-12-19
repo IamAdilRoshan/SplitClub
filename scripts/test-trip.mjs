@@ -4,6 +4,9 @@ import { breakdown } from "../src/lib/split.ts";
 import {
   canEditExpense,
   friendBalances,
+  hideProblem,
+  isHiddenTrip,
+  leaveProblem,
   myTripBills,
   totals,
   tripNews,
@@ -185,5 +188,39 @@ v = view([expense("B", 100, ["A"])], { B: { got: { A: 150 } }, A: { got: { B: 50
 assert.deepEqual(plan(v), []);
 assert.deepEqual(tripSettle(v).odd, []);
 assert.deepEqual(tripSettle(view(chain, { C: { got: { A: 100 } } })).odd, []);
+
+// Leaving: only someone on none of the trip’s expenses; the maker only alone, by deleting it.
+const onB = view([expense("A", 300, ["A", "B"])]);
+assert.equal(leaveProblem(onB, "C"), null, "C is on no expense");
+assert.match(leaveProblem(onB, "B"), /^You’re on 1 expense here/);
+assert.match(leaveProblem(view([]), "A"), /^You made this trip/);
+assert.match(
+  leaveProblem(view([]), "C", new Set(["Q1", "Q2"])),
+  /^You’re on 2 expenses here/,
+  "unsent count",
+);
+const solo = (bills) => ({ ...view(bills), trip: { ...view(bills).trip, memberIds: ["A"] } });
+assert.equal(leaveProblem(solo([]), "A"), null, "maker alone may delete it");
+assert.match(leaveProblem(solo([expense("A", 50, ["A"])]), "A"), /^Delete its 1 expense first/);
+
+// Hiding: only once I’m settled up; a hidden trip comes back when money involving me returns.
+const owing = view([expense("A", 300, ["A", "B"])]); // B owes A 150
+const hid = { TRP234: true };
+assert.match(hideProblem(owing, "B"), /^Once you’re settled up/);
+assert.equal(hideProblem(owing, "C"), null, "C has no money in it");
+assert.match(hideProblem(owing, "C", new Set(["Q1"])), /^Once you’re settled up/, "unsent");
+assert.equal(isHiddenTrip(owing, "C", hid), true);
+assert.equal(isHiddenTrip(owing, "B", hid), false, "B still owes, so it shows");
+assert.equal(isHiddenTrip(owing, "C", undefined), false);
+assert.equal(isHiddenTrip(owing, "C", { OTHER1: true }), false);
+const sharedWithC = view([expense("A", 300, ["A", "C"])]);
+assert.equal(isHiddenTrip(sharedWithC, "C", hid), false, "a new expense I share brings it back");
+const saidPaid = { B: { sent: { A: 150 } } };
+assert.equal(
+  tripNews([view([expense("A", 300, ["A", "B"])], saidPaid)], "A", hid).length > 0,
+  true,
+  "news about money coming to me still shows",
+);
+assert.deepEqual(tripNews([view([expense("B", 90, ["B"])])], "C", hid), [], "hidden: quiet");
 
 console.log("trip tests passed");

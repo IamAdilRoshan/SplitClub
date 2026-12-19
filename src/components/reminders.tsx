@@ -14,7 +14,7 @@ import { Sheet } from "./kit";
 /** The bell: payment reminders, friend requests and what happened on my trips, in one list. */
 export function Notifications() {
   const { reminders, incoming, bills, ready, trips, seen, markSeen } = useData();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [open, setOpen] = useState(false);
   const close = useCallback(() => {
     setOpen(false);
@@ -27,7 +27,7 @@ export function Notifications() {
   );
   const live = ready ? reminders.filter((r) => (owed.get(r.from) ?? 0) > 0) : [];
   // Old news drops off after two weeks; anything still waiting on me stays.
-  const news = tripNews(trips, user.uid).filter(
+  const news = tripNews(trips, user.uid, profile?.hiddenTrips).filter(
     (n) => n.open || n.at > Date.now() - 14 * 86_400_000,
   );
   const count = live.length + incoming.length + news.filter((n) => n.open || n.at > seen).length;
