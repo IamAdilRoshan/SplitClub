@@ -15,7 +15,7 @@ export function ActionBar({
   children: ReactNode;
 }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div className="fixed inset-x-0 bottom-[var(--bar-shift,0px)] z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <BottomFade />
       <div
         className={cn(

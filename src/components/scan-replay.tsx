@@ -13,11 +13,14 @@ const REPLAY_MS = 1500;
 export function ScanReplay({
   photo,
   boxes,
+  setup = false,
   onDone,
 }: {
   photo: string;
   /** Null while the text is still being read. */
   boxes: Box[] | null;
+  /** The website is fetching its reader: once, and it can take a while. */
+  setup?: boolean | undefined;
   onDone: () => void;
 }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -129,8 +132,11 @@ export function ScanReplay({
       </div>
       <div className="text-center">
         <p role="status" className="font-medium">
-          {boxes ? "Found your bill" : "Reading the bill…"}
+          {boxes ? "Found your bill" : setup ? "Getting the bill reader…" : "Reading the bill…"}
         </p>
+        {setup && !boxes && (
+          <p className="text-sm text-muted-foreground">Only the first time, about 14 MB.</p>
+        )}
         {boxes && (
           <>
             <p className="num text-sm text-muted-foreground">

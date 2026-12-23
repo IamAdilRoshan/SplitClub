@@ -281,9 +281,7 @@ function ScanPay() {
           {apps === null ? (
             <p className="text-sm text-muted-foreground">Finding your UPI apps…</p>
           ) : apps.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No UPI apps found. Pay from any UPI app, then come back.
-            </p>
+            <p className="text-sm text-muted-foreground">Pay from any UPI app, then come back.</p>
           ) : (
             <div className="grid grid-cols-2 gap-2">
               {apps.map((a) => (

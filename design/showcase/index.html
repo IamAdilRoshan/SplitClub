@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SplitClub Showcase</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* layout: one column; each real-life moment is a block of words beside its proof picture */
+:root{
+  --bg:#e6e3f1; --card:#fff; --ink:#15131c; --soft:#4a4659;
+  --lav:#c6a6ff; --lime:#d4f564; --orange:#ffbd59; --blue:#8fa3ff; --pink:#ff7ac8;
+  --font:"Poppins",system-ui,sans-serif; color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0b0b0e; --card:#18171d; --ink:#f6f5fa; --soft:#b4b0c2; color-scheme:dark;
+}}
+:root[data-theme="dark"]{--bg:#0b0b0e; --card:#18171d; --ink:#f6f5fa; --soft:#b4b0c2; color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:1rem/1.6 var(--font)}
+main{max-width:56rem;margin:0 auto;padding:2rem 1rem 3rem;display:flex;flex-direction:column;gap:1rem}
+h1{font-size:clamp(2rem,7vw,3.25rem);line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:1.4rem;line-height:1.25;text-wrap:balance}
+p{max-width:60ch}
+img{display:block;max-width:100%;height:auto;border-radius:1.25rem}
+.pop{color:#101014;border-radius:1.5rem;padding:1.5rem}
+.hero{background:var(--lav)}
+.hero p{margin-top:.75rem;font-size:1.1rem}
+.row{background:var(--card);border-radius:1.5rem;padding:1.5rem;display:flex;flex-wrap:wrap;gap:1.5rem;align-items:center}
+.row>div{flex:1 1 17rem;min-width:0}
+.row p,.row ul{color:var(--soft);margin-top:.6rem}
+.row ul{padding-left:1.1rem}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;align-items:start}
+.pair figcaption{font-size:.8rem;color:var(--soft);text-align:center;margin-top:.4rem}
+.stack{display:flex;flex-direction:column;gap:.75rem}
+.stack img{background:#0b0b0e}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem}
+.grid p{margin-top:.6rem}
+.lime{background:var(--lime)}.orange{background:var(--orange)}.blue{background:var(--blue)}.pink{background:var(--pink)}.lavb{background:var(--lav)}
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.6rem;margin-top:1rem}
+.key .pop{padding:1rem;border-radius:1rem;font-size:.85rem;line-height:1.4}
+.key b{display:block;font-size:1rem}
+.status{border-top:2px solid color-mix(in srgb,var(--ink) 18%,transparent);padding-top:1.25rem;color:var(--soft);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+  <header class="pop hero">
+    <h1>SplitClub is built for the awkward moments</h1>
+    <p>Splitting bills with friends happens on a bad network, in a hurry, on every kind of phone. We planned for that.</p>
+  </header>
+
+  <section class="row">
+    <div>
+      <h2>Your text size, respected</h2>
+      <p>Turn up the font size in your Android settings and SplitClub follows it. Cards stack and titles wrap to make room.</p>
+    </div>
+    <div class="pair">
+      <figure><img src="home.jpg" alt="Home screen at normal text size"><figcaption>Normal text, light theme</figcaption></figure>
+      <figure><img src="big-text.jpg" alt="Home screen with larger text, money cards stacked"><figcaption>Larger text, dark theme</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="row">
+    <div>
+      <h2>No signal on the trip? Keep adding</h2>
+      <p>Add a trip expense without a connection. It shows as Queued and sends by itself when the network returns.</p>
+      <p>If it can't be accepted, the app tells you, charges nobody and lets you add it again.</p>
+    </div>
+    <div class="stack">
+      <img src="no-signal.jpg" alt="Banner: No signal, keep adding expenses, it sends by itself">
+      <img src="queued.jpg" alt="A queued expense with a dashed outline above a sent one">
+      <img src="failed.jpg" alt="An expense that did not send, with an Add again button">
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="pop blue"><h2>Interrupted halfway</h2><p>A call comes in while you type a bill. What you typed is kept, and an unfinished payment waits on Home.</p></section>
+    <section class="pop lime"><h2>Easy to hit</h2><p>Buttons on the main screens give your thumb a 48 pixel target, the size Android's accessibility guidance asks for.</p></section>
+    <section class="pop orange"><h2>Easy to read</h2><p>Small labels start at 12 pixels. Faint hint text was darkened after a contrast check of the main screens.</p></section>
+    <section class="pop pink"><h2>Calm when asked</h2><p>If your device asks for reduced motion, the app's animations stand down.</p></section>
+    <section class="pop lavb"><h2>Android and iPhone</h2><p>Android friends install the app. iPhone friends open the website and add it to the Home Screen.</p></section>
+    <section class="pop blue"><h2>Rules that get attacked</h2><p>139 automated checks cover who may read and change data, including attempts to overwrite someone else's bill.</p></section>
+  </div>
+
+  <section class="row">
+    <div>
+      <h2>Colour that means something</h2>
+      <div class="key">
+        <div class="pop lime"><b>Lime</b>Money coming to you</div>
+        <div class="pop orange"><b>Orange</b>Money you owe</div>
+        <div class="pop lavb"><b>Lavender</b>You and your picks</div>
+        <div class="pop blue"><b>Blue</b>The bill</div>
+        <div class="pop pink"><b>Pink</b>Warnings and removing</div>
+      </div>
+    </div>
+    <div style="flex:0 1 14rem;margin:0 auto"><img src="dark.jpg" alt="Home screen in the dark theme"></div>
+  </section>
+
+  <p class="status">About this page: it describes version 1.7, which is not released yet. Screens use made-up test data. Offline adding and layouts were tested in a browser preview, larger text was simulated, and none of it has been confirmed on a real phone. At the very largest text size (200%), bottom tab names are cut short.</p>
+</main>
+</body>
+</html>

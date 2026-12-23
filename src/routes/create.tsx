@@ -172,7 +172,12 @@ function CreateBill() {
   const typing = search.mode === "type" || !canScan() || Boolean(search.place || saved);
   const showForm = () => void navigate({ to: "/create", search: { mode: "type", trip } });
   // The scan under way: the camera is open, then its photo is read, then the result replays.
-  const [scan, setScan] = useState<{ photo?: string; result?: Scanned } | null>(null);
+  const [scan, setScan] = useState<{
+    photo?: string;
+    result?: Scanned;
+    /** The website is fetching its reader. */
+    setup?: boolean;
+  } | null>(null);
   const scanning = scan !== null;
   // The scanned bill’s photo, kept on the receipt to compare with.
   // shortcut: not saved in the draft, so it’s gone if the app restarts; store it if people miss it.
@@ -188,7 +193,7 @@ function CreateBill() {
   const readPhoto = async (photo: string, shared = false) => {
     setScan({ photo });
     try {
-      const result = await scanBill(photo);
+      const result = await scanBill(photo, (setup) => setScan({ photo, setup }));
       // A payment screenshot: it’s paid, so on to what it was (split, lent, just me). Checked
       // first, as its lone amount also reads as one nameless line.
       if (result.payment) {
@@ -565,6 +570,7 @@ function CreateBill() {
       <ScanReplay
         photo={scan.photo}
         boxes={scan.result?.boxes ?? null}
+        setup={scan.setup}
         onDone={() => scan.result && applyScan(scan.result.bill)}
       />
     ) : (

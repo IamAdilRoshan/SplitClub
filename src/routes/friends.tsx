@@ -3,11 +3,19 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Send, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { MemberShell } from "@/components/app-shell";
-import { Avatar, Button, EmptyState, PageHeader, SectionTitle, Sheet } from "@/components/kit";
-import { MoneyTiles } from "@/components/money-tiles";
+import {
+  Avatar,
+  Button,
+  buttonClass,
+  EmptyState,
+  PageHeader,
+  SectionTitle,
+  Sheet,
+} from "@/components/kit";
+import { MoneyLine } from "@/components/money-line";
 import { authErrorMessage, useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
-import { friendBalances, totals } from "@/lib/insights";
+import { friendBalances, totals, type FriendBalance } from "@/lib/insights";
 import { inviteFriends } from "@/lib/invite";
 import {
   acceptRequest,
@@ -18,7 +26,7 @@ import {
 } from "@/lib/friends";
 import { findUsername, HANDLE_RE } from "@/lib/profile";
 import { inr, r2 } from "@/lib/split";
-import { cn, textZoom } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/friends")({
   head: () => ({ meta: [{ title: "People — SplitClub" }] }),
@@ -38,6 +46,8 @@ function Friends() {
   const friends = friendBalances(bills, user.uid, profile?.nicknames, profile?.friends, trips);
   const { owedToMe, iOwe } = totals(friends);
   const outstanding = friends.filter((f) => r2(f.net) !== 0);
+  const [first, ...alsoOwe] = outstanding.filter((f) => f.net < 0).sort((x, y) => x.net - y.net);
+  const owesMe = outstanding.filter((f) => f.net > 0).sort((x, y) => y.net - x.net);
   const settled = friends.filter((f) => r2(f.net) === 0);
 
   return (
@@ -70,54 +80,30 @@ function Friends() {
         />
       ) : (
         <div className="space-y-6">
-          <MoneyTiles owedToMe={owedToMe} iOwe={iOwe} />
-          {outstanding.length > 0 && (
+          <MoneyLine owedToMe={owedToMe} iOwe={iOwe} />
+          {first && (
             <section>
-              <SectionTitle>Not settled</SectionTitle>
-              <ul
-                className="grid gap-2.5"
-                // Columns widen with the phone’s text size, down to one, so sums never collide.
-                style={{
-                  gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${7 * textZoom()}em), 1fr))`,
-                }}
+              <SectionTitle>Pay first</SectionTitle>
+              <Link
+                to="/friends/$key"
+                params={{ key: first.key }}
+                className="pop pop-orange press flex flex-wrap items-center gap-3 p-4"
               >
-                {outstanding.map((f) => {
-                  const owesMe = f.net > 0;
-                  const action =
-                    "press flex h-12 w-full items-center justify-center rounded-full bg-button text-sm font-semibold text-primary-foreground";
-                  return (
-                    <li
-                      key={f.key}
-                      className={cn(
-                        "pop flex flex-col gap-2 p-3",
-                        owesMe ? "pop-lime" : "pop-orange",
-                      )}
-                    >
-                      <Link
-                        to="/friends/$key"
-                        params={{ key: f.key }}
-                        className="press flex flex-col items-center text-center"
-                      >
-                        <span className="rounded-full bg-white ring-[3px] ring-ink">
-                          <Avatar name={f.name} uid={f.key} size={64} />
-                        </span>
-                        <span className="mt-2 line-clamp-2 w-full break-words font-semibold">
-                          {f.name}
-                        </span>
-                        <span className="text-xs">{owesMe ? "owes you" : "you owe"}</span>
-                        <span className="num text-2xl font-bold leading-tight">
-                          {inr(Math.abs(f.net))}
-                        </span>
-                      </Link>
-                      <Link to="/friends/$key" params={{ key: f.key }} className={action}>
-                        {owesMe ? "Remind" : "Pay"}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+                <span className="rounded-full bg-white ring-[3px] ring-ink">
+                  <Avatar name={first.name} uid={first.key} size={56} />
+                </span>
+                <span className="min-w-[7rem] flex-1">
+                  <span className="block break-words text-sm">You owe {first.name}</span>
+                  <span className="num block text-display font-bold leading-tight">
+                    {inr(-first.net)}
+                  </span>
+                </span>
+                <span className={cn(buttonClass("primary"), "ml-auto")}>Pay</span>
+              </Link>
             </section>
           )}
+          <Rows title="You also owe" friends={alsoOwe} />
+          <Rows title="They owe you" friends={owesMe} />
           {settled.length > 0 && (
             <section>
               <SectionTitle>All clear · {settled.length}</SectionTitle>
@@ -154,6 +140,38 @@ function Friends() {
         />
       </Sheet>
     </div>
+  );
+}
+
+/** One quiet row each; only the amount has colour. */
+function Rows({ title, friends }: { title: string; friends: FriendBalance[] }) {
+  if (friends.length === 0) return null;
+  return (
+    <section>
+      <SectionTitle>{title}</SectionTitle>
+      <ul className="space-y-2">
+        {friends.map((f) => (
+          <li key={f.key}>
+            <Link
+              to="/friends/$key"
+              params={{ key: f.key }}
+              className="press flex flex-wrap items-center gap-3 rounded-[22px] bg-card p-3"
+            >
+              <Avatar name={f.name} uid={f.key} size={48} />
+              <span className="min-w-[6rem] flex-1 break-words font-semibold">{f.name}</span>
+              <span
+                className={cn(
+                  "num ml-auto shrink-0 rounded-full px-4 py-2 text-sm font-semibold text-ink",
+                  f.net < 0 ? "bg-[var(--c-orange)]" : "bg-[var(--c-lime)]",
+                )}
+              >
+                {f.net < 0 ? `Pay ${inr(-f.net)}` : `+${inr(f.net)}`}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -45,6 +45,8 @@ import {
 import type { Bill, Item } from "@/lib/types";
 import { cn, textZoom } from "@/lib/utils";
 import { Avatar, Button, buttonClass, SectionTitle, Sheet } from "./kit";
+import { paidFlow } from "./paid-flow";
+import { Remind } from "./remind";
 import { SettleUp, WhoPaid } from "./settle-up";
 import { Ticket } from "./ticket";
 
@@ -315,6 +317,7 @@ function HostPanel({ bill, b, inTrip }: { bill: Bill; b: Breakdown; inTrip: bool
                   style={{ width: `${pct}%` }}
                 />
               </div>
+              {!b.settle && <StillOwes bill={bill} b={b} />}
             </div>
           ) : (
             <p className="text-sm">
@@ -363,6 +366,92 @@ function HostPanel({ bill, b, inTrip }: { bill: Bill; b: Breakdown; inTrip: bool
         )}
       </div>
     </Ticket>
+  );
+}
+
+/** The host ticks someone off. The last one finishes the bill, so that one is celebrated. */
+async function markPaid(bill: Bill, b: Breakdown, p: PersonShare, paid: boolean, from: DOMRect) {
+  try {
+    await setPaid(bill.code, p.uid, paid, p.total);
+  } catch (e) {
+    return void toast.error(authErrorMessage(e));
+  }
+  const left = b.people.some((x) => x.uid !== p.uid && !x.isPayer && !x.paid && r2(x.total) > 0);
+  if (paid && !left) paidFlow(from, "All paid back", `${inr(b.toCollect)} for ${bill.restaurant}`);
+}
+
+/** Who hasn’t paid me back yet, where I look first. The full list is further down. */
+function StillOwes({ bill, b }: { bill: Bill; b: Breakdown }) {
+  const [asking, setAsking] = useState<PersonShare | null>(null);
+  const waiting = b.people.filter((p) => !p.isPayer && !p.paid && r2(p.total) > 0);
+  const shown = waiting.slice(0, 3);
+  const more = waiting.length - shown.length;
+  return (
+    <>
+      <ul className="mt-3 space-y-2 empty:hidden">
+        {shown.map((p) => {
+          const said = Boolean(bill.members[p.uid]?.saidPaid);
+          return (
+            <li key={p.uid} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Who bill={bill} id={p.uid} name={p.name} size={36} />
+              <p className="min-w-[6rem] flex-1 text-sm">
+                <span className="block break-words font-semibold">{p.name}</span>
+                <span className="num block">
+                  {said ? `Says they paid ${inr(p.total)}` : `Owes ${inr(p.total)}`}
+                </span>
+              </p>
+              {said ? (
+                <Button
+                  size="sm"
+                  onClick={(e) =>
+                    void markPaid(bill, b, p, true, e.currentTarget.getBoundingClientRect())
+                  }
+                >
+                  Mark paid
+                </Button>
+              ) : (
+                <Button size="sm" onClick={() => setAsking(p)}>
+                  Remind
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {more > 0 && (
+        <button
+          type="button"
+          className="mt-1 min-h-12 text-sm font-semibold underline"
+          onClick={() => document.getElementById("shares")?.scrollIntoView({ block: "start" })}
+        >
+          {more} more to pay
+        </button>
+      )}
+      <Sheet
+        open={asking !== null}
+        onClose={() => setAsking(null)}
+        title={asking ? `Remind ${asking.name}` : ""}
+      >
+        {asking && (
+          <Remind
+            friend={{
+              key: asking.uid,
+              name: asking.name,
+              realName: asking.name,
+              net: asking.total,
+              bills: [
+                {
+                  code: bill.code,
+                  restaurant: bill.restaurant,
+                  amount: asking.total,
+                  createdAt: bill.createdAt,
+                },
+              ],
+            }}
+          />
+        )}
+      </Sheet>
+    </>
   );
 }
 
@@ -628,16 +717,8 @@ function People({
   uid: string;
   inTrip: boolean;
 }) {
-  const toggle = async (memberId: string, paid: boolean, amount: number) => {
-    try {
-      await setPaid(bill.code, memberId, paid, amount);
-    } catch (e) {
-      toast.error(authErrorMessage(e));
-    }
-  };
-
   return (
-    <section>
+    <section id="shares" className="scroll-mt-4">
       <SectionTitle
         action={
           isHost && !inTrip && b.people.length > 1 ? (
@@ -683,7 +764,9 @@ function People({
                 ) : isHost ? (
                   <button
                     type="button"
-                    onClick={() => toggle(p.uid, !p.paid, p.total)}
+                    onClick={(e) =>
+                      void markPaid(bill, b, p, !p.paid, e.currentTarget.getBoundingClientRect())
+                    }
                     aria-pressed={p.paid}
                     className={cn(
                       "press flex min-h-12 shrink-0 items-center gap-1 rounded-full border px-3.5 text-sm font-medium transition-colors",
@@ -898,9 +981,10 @@ function PayBar({
   paid: boolean;
 }) {
   const said = Boolean(bill.members[uid]?.saidPaid);
-  const tellHost = async () => {
+  const tellHost = async (from: DOMRect) => {
     try {
       await setSaidPaid(bill.code, uid, said ? null : amount);
+      if (!said) paidFlow(from, `${inr(amount)} paid`, `${host} will check it.`);
     } catch (e) {
       toast.error(authErrorMessage(e));
     }
@@ -910,7 +994,7 @@ function PayBar({
   const upi = bill.upi;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] animate-in slide-in-from-bottom-4 fade-in duration-300">
+    <div className="fixed inset-x-0 bottom-[var(--bar-shift,0px)] z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-none animate-in slide-in-from-bottom-4 fade-in duration-300">
       <BottomFade />
       <div
         className={cn(
@@ -948,7 +1032,7 @@ function PayBar({
             {said ? `${host} will check. ` : "Paid another way? "}
             <button
               type="button"
-              onClick={tellHost}
+              onClick={(e) => void tellHost(e.currentTarget.getBoundingClientRect())}
               className="press ml-1 min-h-12 rounded-full border border-input px-4 font-semibold text-primary"
             >
               {said ? "Undo" : "I’ve paid"}

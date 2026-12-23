@@ -158,7 +158,7 @@ export function BillCamera({
       <div className="relative min-h-0 flex-1">
         {failed ? (
           <p className="flex h-full items-center justify-center px-10 text-center text-sm">
-            Allow the camera for SplitClub in your phone’s settings, or choose a photo of the bill.
+            Allow the camera for SplitClub, or choose a photo of the bill.
           </p>
         ) : (
           // The whole frame shows, so what you see is what gets read.

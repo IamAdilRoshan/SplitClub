@@ -5,6 +5,7 @@ import {
   deleteUser,
   GoogleAuthProvider,
   reauthenticateWithCredential,
+  browserPopupRedirectResolver,
   reauthenticateWithPopup,
   type User,
 } from "firebase/auth";
@@ -38,7 +39,7 @@ async function confirmIdentity(user: User) {
   if (!user.providerData.some((p) => p.providerId === "google.com"))
     throw new Error("For safety, sign out, sign in again, then delete your account.");
   if (!Capacitor.isNativePlatform()) {
-    await reauthenticateWithPopup(user, new GoogleAuthProvider());
+    await reauthenticateWithPopup(user, new GoogleAuthProvider(), browserPopupRedirectResolver);
     return;
   }
   const { credential } = await FirebaseAuthentication.signInWithGoogle();

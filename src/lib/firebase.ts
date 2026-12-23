@@ -1,5 +1,14 @@
 import { getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
+import { Capacitor } from "@capacitor/core";
+import {
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  browserSessionPersistence,
+  connectAuthEmulator,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  type Auth,
+} from "firebase/auth";
 import {
   connectFirestoreEmulator,
   initializeFirestore,
@@ -42,6 +51,24 @@ const config = useEmulators
 
 export const isFirebaseConfigured = Boolean(config.apiKey && config.projectId);
 
+const MEMBER = "splitclub-member";
+/** Remember whether an account is signed in here, for the next opening. */
+export function rememberMember(on: boolean) {
+  try {
+    if (on) localStorage.setItem(MEMBER, "1");
+    else localStorage.removeItem(MEMBER);
+  } catch {
+    // Storage blocked: the next opening is only slower.
+  }
+}
+function wasMember() {
+  try {
+    return localStorage.getItem(MEMBER) === "1";
+  } catch {
+    return false;
+  }
+}
+
 type Services = { app: FirebaseApp; auth: Auth; db: Firestore };
 let services: Services | null = null;
 
@@ -52,7 +79,14 @@ export function firebase(): Services {
   if (!isFirebaseConfigured) throw new Error("Firebase is not configured.");
 
   const app = getApps()[0] ?? initializeApp(config);
-  const auth = getAuth(app);
+  // On phones Firebase fetches Google’s popup scripts before it says who is signed in, which
+  // holds up every opening on a weak signal. Only someone about to sign in needs them; the
+  // Android app never does.
+  const popups = !Capacitor.isNativePlatform() && !wasMember();
+  const auth = initializeAuth(app, {
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+    ...(popups ? { popupRedirectResolver: browserPopupRedirectResolver } : {}),
+  });
   const db = initializeFirestore(app, {
     ignoreUndefinedProperties: true,
     // Saved on the phone, so bills still show on reopening with weak or no signal.

@@ -48,7 +48,7 @@ const TABS = [
 let lastSlot = 0;
 
 // Same curve for the sliding pill and the tab colours, so they move as one.
-const FLOW = "duration-[450ms] ease-[cubic-bezier(0.65,0,0.35,1)]";
+const FLOW = "duration-[240ms] ease-[cubic-bezier(0.3,0.7,0.2,1)]";
 
 function TabLink({
   to,
@@ -78,10 +78,7 @@ function TabLink({
               className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-[var(--c-pink)]"
             />
           )}
-          <Icon
-            className={cn("h-5 w-5", active && "tab-wiggle")}
-            strokeWidth={active ? 2.25 : 1.75}
-          />
+          <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 1.75} />
         </span>
         <span
           // Tab names grow a little with the phone’s text size, then stop: five have to fit.
@@ -141,7 +138,8 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
   }, [target]);
 
   if (!configured) return <SetupNotice />;
-  if (loading) return <Spinner />;
+  // The intro needn’t wait to hear who is signed in: nobody is, on a first opening.
+  if (loading) return hasSeenWelcome() ? <Spinner /> : <FirstRun />;
   if (!isMember) return <FirstRun />;
   if (profile && !profile.username) return <AccountSetup />;
 
@@ -176,7 +174,7 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
               style={
                 {
                   "--notch-i": slot < 0 ? 0 : slot,
-                  transition: "--notch-i 450ms cubic-bezier(0.65,0,0.35,1)",
+                  transition: "--notch-i 240ms cubic-bezier(0.3,0.7,0.2,1)",
                 } as React.CSSProperties
               }
             >
@@ -301,10 +299,16 @@ function AddMenu({ close, addExpense }: { close: () => void; addExpense: () => v
   );
 }
 
-/** Signed out: the seal walkthrough the first time on this device, then sign-in. */
+/** Signed out: the seal’s intro the first time on this device, then sign-in. */
 function FirstRun() {
   const [welcomed, setWelcomed] = useState(hasSeenWelcome);
-  return welcomed ? <SignIn /> : <Welcome onDone={() => setWelcomed(true)} />;
+  const [covered, setCovered] = useState(false);
+  return (
+    <>
+      {(welcomed || covered) && <SignIn />}
+      {!welcomed && <Welcome onCovered={() => setCovered(true)} onDone={() => setWelcomed(true)} />}
+    </>
+  );
 }
 
 export function Brand() {

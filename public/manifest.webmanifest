@@ -1,6 +1,10 @@
 {
   "name": "SplitClub",
   "short_name": "SplitClub",
+  "id": "/",
+  "description": "Split restaurant bills by what each person had, and settle over UPI.",
+  "lang": "en-IN",
+  "orientation": "portrait",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -8,6 +12,7 @@
   "theme_color": "#0b0b0d",
   "icons": [
     { "src": "/favicon.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

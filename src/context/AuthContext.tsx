@@ -14,6 +14,7 @@ import {
   GoogleAuthProvider,
   isSignInWithEmailLink,
   linkWithCredential,
+  browserPopupRedirectResolver,
   linkWithPopup,
   onAuthStateChanged,
   sendSignInLinkToEmail,
@@ -28,7 +29,7 @@ import {
 import { FirebaseError } from "firebase/app";
 import { Capacitor } from "@capacitor/core";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
-import { firebase, isFirebaseConfigured, useEmulators } from "@/lib/firebase";
+import { firebase, isFirebaseConfigured, useEmulators, rememberMember } from "@/lib/firebase";
 import { deletingAccount } from "@/lib/account";
 import { clearDrafts, saveDraft } from "@/lib/draft";
 import { clearIndexedDbPersistence, terminate, waitForPendingWrites } from "firebase/firestore";
@@ -93,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return onAuthStateChanged(auth, (u) => {
       setUser(u);
+      rememberMember(Boolean(u && !u.isAnonymous));
       if (u && !u.isAnonymous) {
         window.localStorage.removeItem(EMAIL_KEY);
         saveDraft("signin", null);
@@ -156,7 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (current?.isAnonymous) {
       // Keep the guest’s bills by upgrading the anonymous account.
       try {
-        await linkWithPopup(current, provider);
+        await linkWithPopup(current, provider, browserPopupRedirectResolver);
         return;
       } catch (e) {
         const cred = e instanceof FirebaseError ? GoogleAuthProvider.credentialFromError(e) : null;
@@ -167,7 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw e;
       }
     }
-    await signInWithPopup(auth, provider);
+    await signInWithPopup(auth, provider, browserPopupRedirectResolver);
   }, []);
 
   const sendEmailLink = useCallback(async (email: string) => {

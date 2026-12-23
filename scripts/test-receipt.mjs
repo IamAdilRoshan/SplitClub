@@ -244,7 +244,19 @@ console.log("receipt reader: real bills OK");
 
 // The same two bills exactly as the phone's text reader returned them (2026-12-12): lost
 // dots, a total read as 530, "Total Amount" as "Telal Ataunt", "1" stuck to a name.
-const realMuf = parseReceipt(["MUFE DA", "FAMILY RESTAURAT", "Dae: 0312/26 13:02:16", "ITEM NAiME QTY UPRICE T", "J HYDERSADI CHICKEN", "2.00 110.00 220.00", "2. HYLERBADI KUTTTAN", "3 00 120.00 360.00", "Net ty :5 Telal Ataunt :580", "GST @375 :27.62", "Grand Total : 530.00"]);
+const realMuf = parseReceipt([
+  "MUFE DA",
+  "FAMILY RESTAURAT",
+  "Dae: 0312/26 13:02:16",
+  "ITEM NAiME QTY UPRICE T",
+  "J HYDERSADI CHICKEN",
+  "2.00 110.00 220.00",
+  "2. HYLERBADI KUTTTAN",
+  "3 00 120.00 360.00",
+  "Net ty :5 Telal Ataunt :580",
+  "GST @375 :27.62",
+  "Grand Total : 530.00",
+]);
 assert.deepEqual(
   realMuf.items.map((i) => [i.name, i.price]),
   [
@@ -257,7 +269,31 @@ assert.equal(realMuf.total, 580);
 assert.equal(realMuf.tax, 0);
 assert.equal(realMuf.verified, true);
 
-const realCoffee = parseReceipt(["Coffee Cream", "Item Qty. Price Amount", "Signatue 1 320.00 320.00", "Loaded Fries", "Cream Of 1 320.(0 320.00", "Seafood Soup", "Beef Steak With1 420.00 420.00", "Mashe", "Potatoes", "Sizzling Browni 1 320.00 320.00", "Affogal,1 160.00 160.00", "Walnut 3rownie 1 220.00 220.00", "Shake", "Belgium 1 210.G0 210.00", "Chocolate", "Shake", "Sub 1970.00", "Total Qty: 7", "Tutal", "SGST 2.5% 49.25", "CGST 2.5% 49.25", "Round of +0.50", "Grand Total 2069.00"]);
+const realCoffee = parseReceipt([
+  "Coffee Cream",
+  "Item Qty. Price Amount",
+  "Signatue 1 320.00 320.00",
+  "Loaded Fries",
+  "Cream Of 1 320.(0 320.00",
+  "Seafood Soup",
+  "Beef Steak With1 420.00 420.00",
+  "Mashe",
+  "Potatoes",
+  "Sizzling Browni 1 320.00 320.00",
+  "Affogal,1 160.00 160.00",
+  "Walnut 3rownie 1 220.00 220.00",
+  "Shake",
+  "Belgium 1 210.G0 210.00",
+  "Chocolate",
+  "Shake",
+  "Sub 1970.00",
+  "Total Qty: 7",
+  "Tutal",
+  "SGST 2.5% 49.25",
+  "CGST 2.5% 49.25",
+  "Round of +0.50",
+  "Grand Total 2069.00",
+]);
 assert.deepEqual(
   realCoffee.items.map((i) => i.name),
   [
@@ -274,6 +310,40 @@ assert.equal(realCoffee.total, 2069);
 assert.equal(realCoffee.verified, true);
 
 console.log("receipt reader: phone readings OK");
+
+// The website's own reader, on photos of the same two bills (2026-12-23). It drops the dot of
+// "2." and can add a stray mark after a price.
+const onWebsite = (chicken, kuttan) =>
+  parseReceipt([
+    "MUFEEDA",
+    "FAMILY RESTAURANT",
+    "GSTIN 32BLWPM0197A1Z4",
+    "Date:09/12/26 13:02:16",
+    "ITEM NAME QTY UPRICE",
+    ...chicken,
+    ...kuttan,
+    "Net Qty:5 Total Ab ount :580",
+    "G5T@5% :27.62",
+    "Grand Total: 530.00",
+  ]);
+for (const m of [
+  onWebsite(
+    ["1 HYDERBADICHICKEN", "2.00 110.00 220.00"],
+    ["2 HYDERBADI KUTTAN", "3 00 120.00 360.00"],
+  ),
+  onWebsite(["1.HYDERBADICHICKEN 2.00 ' 110.00b 220.00"], ["HYDERBADI KUTTAN 3.00 120.00 ' 360.00"]),
+]) {
+  assert.deepEqual(
+    m.items.map((i) => [i.name, i.price]),
+    [
+      ["HYDERBADICHICKEN", 220],
+      ["HYDERBADI KUTTAN", 360],
+    ],
+  );
+  assert.equal(m.total, 580);
+  assert.equal(m.verified, true);
+}
+console.log("receipt reader: website readings OK");
 
 // MADE UP, not a real reading: a handwritten bill whose dish names (Malayalam) the reader
 // can't read. Only the figures and the date come through; the bottom figure is the total.
@@ -364,13 +434,23 @@ assert.equal(paymentFrom(["Payment Successful", "Paid to Ravi"]), null); // no a
 // A payment screen is not read as a one-line bill; a bill that says "paid" stays a bill. MADE UP.
 const shot = (rows) => paymentShot(rows, parseReceipt(rows));
 assert.deepEqual(
-  shot(["₹450", "Paid to", "Hotel Sagar", "hotelsagar@okaxis", "UPI transaction ID", "123456789012"]),
+  shot([
+    "₹450",
+    "Paid to",
+    "Hotel Sagar",
+    "hotelsagar@okaxis",
+    "UPI transaction ID",
+    "123456789012",
+  ]),
   { to: "Hotel Sagar", amount: 450 },
 );
-assert.deepEqual(shot(["Payment Successful", "₹ 1,250.00", "Paid to Arya Bhavan (aryabhavan@ybl)"]), {
-  to: "Arya Bhavan",
-  amount: 1250,
-});
+assert.deepEqual(
+  shot(["Payment Successful", "₹ 1,250.00", "Paid to Arya Bhavan (aryabhavan@ybl)"]),
+  {
+    to: "Arya Bhavan",
+    amount: 1250,
+  },
+);
 assert.deepEqual(shot(["Paid Successfully to", "MANDI HOUSE", "Rs. 780"]), {
   to: "MANDI HOUSE",
   amount: 780,

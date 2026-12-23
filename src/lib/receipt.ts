@@ -126,7 +126,11 @@ type Line = {
 };
 
 function classify(label: string): Kind {
-  const l = label.toLowerCase();
+  // "G5T" and "5GST" are GST and SGST with the S misread.
+  const l = label
+    .toLowerCase()
+    .replace(/\bg5t\b/, "gst")
+    .replace(/\b5gst\b/, "sgst");
   if (/round/.test(l)) return "skip";
   if (/sub\s*-?\s*total|item\s*total|food\s*total|gross/.test(l)) return "subtotal";
   if (/total\s*tax|tax\s*total|total\s*gst/.test(l)) return "taxTotal";
@@ -159,18 +163,18 @@ function readLine(raw: string): Line | null {
   const amount = toNum(m[1]!);
   if (!(amount > 0)) return null;
   const label = row.slice(0, m.index).trim();
-  const nums =
-    label
-      .match(/[\d.,]+/g)
-      ?.map(toNum)
-      .filter((n) => n > 0) ?? [];
-  const [a, b] = nums.slice(-2);
+  const nums = [...label.matchAll(/[\d.,]+/g)]
+    .map((m) => ({ n: toNum(m[0]), at: m.index }))
+    .filter((x) => x.n > 0)
+    .slice(-2);
+  const [a, b] = nums.map((x) => x.n);
   const rateQty = a !== undefined && b !== undefined && Math.abs(a * b - amount) < 0.6;
   // Of rate and qty, the quantity is the small whole number.
   const qty = rateQty ? Math.min(...[a, b].filter((n) => Number.isInteger(n)), Infinity) : 1;
   return {
     kind: classify(label),
-    name: cleanName(label),
+    // Known columns are cut off whole, with any stray marks between them.
+    name: cleanName(rateQty && nums[0]!.at > 2 ? label.slice(0, nums[0]!.at) : label),
     amount,
     decimals: /\.\d{2}$/.test(m[1]!),
     rateQty,
@@ -232,8 +236,12 @@ export function parseReceipt(rows: string[]): ReadBill {
   for (const row of rows) {
     const unnumbered = numbered ? row.replace(/^\s*[JIl|]\s+(?=[A-Za-z]{3})/, "") : row;
     const raw = unnumbered.replace(SERIAL, "").replace(COUNT, "").trim();
-    const prev = joined.at(-1);
     const amountOnly = !/[a-z]{3}/i.test(raw.replace(/\b(rs|inr)\b/gi, ""));
+    // Over a row of quantity, rate and amount, "2 Hyderabadi Kuttan" is dish number 2.
+    const columns = amountOnly && (raw.match(/\d[\d.,]*/g)?.length ?? 0) >= 3;
+    const prev = columns
+      ? joined.at(-1)?.replace(/^\s*\d{1,2}\s+(?=[a-z]{3})/i, "")
+      : joined.at(-1);
     const brokenOff = /(\bwith|\band|\bof|\bin|[&,/(+-])\s*$/i.test(prev ?? "");
     if (
       prev !== undefined &&

@@ -29,6 +29,7 @@ import {
   Sheet,
   Spinner,
 } from "@/components/kit";
+import { paidFlow } from "@/components/paid-flow";
 import { Notifications } from "@/components/reminders";
 import { UpiPay } from "@/components/upi-pay";
 import { Waiting } from "@/components/waiting";
@@ -331,7 +332,7 @@ function Room({ view, uid }: { view: TripView; uid: string }) {
         <MoreHorizontal className="h-4 w-4" /> More
       </Button>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="fixed inset-x-0 bottom-[var(--bar-shift,0px)] z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <BottomFade />
         <div className="relative mx-auto flex max-w-md flex-wrap gap-2">
           <Button className={big} onClick={() => setPanel("add")}>
@@ -925,10 +926,11 @@ function Settle({ view, uid }: { view: TripView; uid: string }) {
   const { transfers, unpicked, broken, odd } = tripSettle(view);
   const friends = friendBalances(bills, uid, profile?.nicknames, profile?.friends, trips);
   const name = (id: string) => (id === uid ? "You" : tripName(view, id));
-  const run = async (job: Promise<void>) => {
+  const run = async (job: Promise<void>, then?: () => void) => {
     setBusy(true);
     try {
       await job;
+      then?.();
     } catch (e) {
       toast.error(authErrorMessage(e));
     } finally {
@@ -1039,7 +1041,12 @@ function Settle({ view, uid }: { view: TripView; uid: string }) {
                   <Button
                     variant="secondary"
                     disabled={busy}
-                    onClick={() => void run(setTripSent(trip.code, uid, t.to, got + t.amount))}
+                    onClick={(e) => {
+                      const from = e.currentTarget.getBoundingClientRect();
+                      void run(setTripSent(trip.code, uid, t.to, got + t.amount), () =>
+                        paidFlow(from, `${inr(t.amount)} paid`, `${name(t.to)} will check it.`),
+                      );
+                    }}
                   >
                     I’ve paid
                   </Button>
@@ -1056,12 +1063,14 @@ function Settle({ view, uid }: { view: TripView; uid: string }) {
                   <Button
                     className="min-w-0 flex-1"
                     disabled={busy}
-                    onClick={() => {
+                    onClick={(e) => {
+                      const from = e.currentTarget.getBoundingClientRect();
                       const amount = t.said || t.amount;
                       void run(
                         confirmTripReceived(trip.code, t.from, uid, amount, got).then(() => {
                           lastGot.set(trip.code, { from: t.from, to: uid, before: got, amount });
                         }),
+                        () => paidFlow(from, `${inr(amount)} received`, `From ${name(t.from)}`),
                       );
                     }}
                   >

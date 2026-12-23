@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { MemberShell } from "@/components/app-shell";
 import { BillList } from "@/components/bill-row";
 import { Avatar, buttonClass, EmptyState, PageHeader, SectionTitle } from "@/components/kit";
-import { MoneyTiles } from "@/components/money-tiles";
+import { MoneyLine } from "@/components/money-line";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { inFolder, type Folder } from "@/lib/folders";
@@ -64,7 +64,7 @@ function Bills() {
         />
       ) : (
         <div className="space-y-5">
-          <MoneyTiles owedToMe={owedToMe} iOwe={iOwe} />
+          <MoneyLine owedToMe={owedToMe} iOwe={iOwe} />
           <div className="grid grid-cols-2 gap-3">
             <FolderCard folder="open" label="Open" count={open.length} accent>
               {pending.length > 0 ? (

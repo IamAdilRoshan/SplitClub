@@ -1,0 +1,114 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SplitClub: the seal acts</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Outfit:wght@700&display=swap">
+<style>html,body{margin:0;height:100%;background:#2a2a31;display:grid;place-items:center}svg{height:100vh;max-width:100vw;cursor:pointer}text{font-family:Poppins}</style>
+<svg id="s" viewBox="0 0 375 812"></svg><script src="avatars.js"></script>
+<script>
+// ---------- small tools ----------
+const S = 0.47, W = 560, END = 10.7, INK = "#0c0c0e", LIME = "#c6e55f";
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const E = { io: p => p < .5 ? 4*p**3 : 1-(-2*p+2)**3/2, o: p => 1-(1-p)**3, i: p => p*p, l: p => p,
+  back: p => 1 + 2.4*(p-1)**3 + 1.4*(p-1)**2 };
+/** Value of a keyframe track at t: [[time, value, ease into it]...] */
+const K = (t, k) => { if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (t < k[i][0]) { const [a, v] = k[i-1], [b, w, e] = k[i]; return v + (w-v)*E[e||"io"]((t-a)/(b-a)); } return k.at(-1)[1]; };
+/** A wobble that starts at t0 and dies away. */
+const wob = (t, t0, f = 3, d = 4) => t < t0 ? 0 : Math.exp(-d*(t-t0))*Math.sin(2*Math.PI*f*(t-t0));
+const win = (t, a, b, r = .25) => clamp((t-a)/r)*clamp((b-t)/r);
+
+// ---------- the seal, in the units of the original drawing (640 x 485) ----------
+const BODY = "M312 9C222 9 168 60 142 130C119 194 126 250 108 305C98 335 86 350 74 365C62 405 100 452 200 463C250 467 380 468 415 462C470 450 498 412 510 372C520 340 519 312 514 285C510 240 500 200 484 160C455 75 402 9 312 9Z";
+const TAIL = "M108 325C90 290 68 246 38 246C6 246 6 322 22 370C40 422 90 452 170 460L190 380Z";
+const FOOT = "M470 380C500 366 545 380 566 408C584 436 566 456 520 457C490 458 460 455 436 450Z";
+const ARM = "M484 160C505 130 520 60 555 48C592 36 612 90 602 145C592 208 556 254 514 290L430 280L440 190Z";
+const FLIP = "M243 331C275 380 322 418 319 452C316 482 262 477 230 463C204 450 180 428 174 403";
+const seal = (p) => {
+  const armR = `rotate(${p.armR} 478 238)`, armL = `translate(624 0) scale(-1 1) rotate(${p.armL} 478 238)`;
+  const tail = `rotate(${p.tail} 90 380)`, foot = `rotate(${p.foot} 470 420)`;
+  const parts = [[TAIL, tail], [FOOT, foot], [ARM, armL], [ARM, armR], [BODY, ""]];
+  const line = `fill="none" stroke="${INK}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"`;
+  const fx = p.fx, fy = p.fy, near = 1.18, up = fy < 0 ? 1.62 : 1.18; // the nose is closest, so it travels furthest
+  const eye = (x, y, r) => p.happy > .5
+    ? `<path d="M${x-17} ${y+7}Q${x} ${y-17} ${x+17} ${y+7}" transform="rotate(${r} ${x} ${y})" ${line}/>`
+    : `<g transform="translate(${x} ${y}) rotate(${r}) scale(1 ${Math.max(.08, p.eye)})"><ellipse rx="13.5" ry="16.5" fill="${INK}"/><circle cx="${-4+p.lookX*4}" cy="${-6+p.lookY*3}" r="4.6" fill="#fff"/><circle cx="${4+p.lookX*3}" cy="6" r="2.2" fill="#fff" opacity=".8"/></g>`;
+  const whisk = `stroke="#40100c" stroke-width="5.5" stroke-linecap="round" fill="none"`;
+  const m = p.mouth;
+  return `<g transform="translate(${p.x} ${p.y}) rotate(${p.lean}) skewX(${p.bend}) scale(${S}) translate(-312 -466)">
+  ${parts.map(([d, tr]) => `<path d="${d}" transform="${tr}" fill="${INK}" stroke="${INK}" stroke-width="18" stroke-linejoin="round"/>`).join("")}
+  ${parts.map(([d, tr], i) => `<path d="${d}" transform="${tr}" fill="url(#${i === 4 ? "gb" : i < 2 ? "gt" : "ga"})"/>`).join("")}
+  <g clip-path="url(#cb)"><ellipse cx="${330+fx*.3}" cy="${365+fy*.15}" rx="128" ry="112" fill="url(#gl)"/><path d="M500 150C540 300 500 440 380 480L560 480L560 150Z" fill="#3f9a55" opacity=".28"/>
+  <path d="M312 22C232 22 180 68 154 134C136 186 138 232 130 270" fill="none" stroke="#f4ffd6" stroke-width="9" stroke-linecap="round" opacity=".75"/>
+  <ellipse cx="205" cy="82" rx="26" ry="15" transform="rotate(-42 205 82)" fill="#fbffe8" opacity=".85"/><circle cx="172" cy="126" r="7" fill="#fbffe8" opacity=".8"/></g>
+  <path d="M97 322C92 338 86 348 77 358" ${line}/>
+  <path d="${FLIP}Z" fill="url(#gf)"/><path d="${FLIP}" ${line}/>
+  <g clip-path="url(#cb)"><g transform="translate(${fx} ${fy})"><ellipse cx="205" cy="198" rx="29" ry="22" fill="#ff9d94" opacity=".6"/><ellipse cx="441" cy="150" rx="27" ry="21" fill="#ff9d94" opacity=".6"/></g></g>
+  <g transform="translate(${fx} ${fy})">
+    <path d="M200 188Q212 181 225 183M212 208Q220 206 227 199M421 139Q431 132 442 133M428 153Q437 153 445 156" ${whisk}/>
+    ${eye(252, 146, -4)}${eye(381, 116, -10)}
+    <g transform="translate(${fx*(near-1)} ${fy*(up-1)})">
+      <g transform="translate(338 172) scale(1 ${m}) translate(-338 -172)"><path d="M311 186C312 214 326 229 342 229C360 228 366 206 361 172C345 176 330 172 311 186Z" fill="#6a1216" stroke="${INK}" stroke-width="9" stroke-linejoin="round"/><path d="M322 208C330 196 346 194 356 208C352 220 346 224 340 224C331 224 325 216 322 208Z" fill="#f0716c"/></g>
+      <path d="M292 179C299 189 318 187 334 171C349 177 371 178 374 163" ${line}/>
+      <ellipse cx="331" cy="152" rx="31" ry="20.5" transform="rotate(-8 331 152)" fill="${INK}"/><path d="M315 148Q319 144 323 144" stroke="#fff" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+    </g></g></g>`;
+};
+/** Where a point of the seal's drawing lands on the screen. */
+const at = (p, x, y) => { let X = (x-312)*S, Y = (y-466)*S; X += Math.tan(p.bend*Math.PI/180)*Y; const a = p.lean*Math.PI/180; return [p.x + X*Math.cos(a) - Y*Math.sin(a), p.y + X*Math.sin(a) + Y*Math.cos(a)]; };
+
+const coin = (x, y, r, spin, tilt = 0) => { // spin turns it edge-on and back
+  const c = Math.cos(spin), w = Math.max(.1, Math.abs(c)), side = 9*Math.sin(spin)*Math.sign(c || 1);
+  return `<g transform="translate(${x} ${y}) rotate(${tilt}) scale(${r/50})"><g transform="translate(${side} 0) scale(${w} 1)"><circle r="50" fill="#a9701a" stroke="${INK}" stroke-width="8"/></g><g transform="scale(${w} 1)"><circle r="50" fill="url(#gc)" stroke="${INK}" stroke-width="7"/><circle r="38" fill="none" stroke="#9c6413" stroke-width="3.5"/><path d="M-19 -21H20M-19 -7H20M-9 -21C15 -21 15 7 -9 7H-17L10 27" fill="none" stroke="#7a4a08" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-30 -20A36 36 0 0 1 -12 -34" stroke="#fff6c9" stroke-width="6" stroke-linecap="round" fill="none"/></g></g>`; };
+
+// ---------- water ----------
+const HITS = [[.85, 187, 1], [3.36, 187, 1.7], [9.72, 187, 1.8]]; // time, x, size
+const surface = (x, t, lead = 0) => { let y = 5*Math.sin(x/46+t*2.1+lead)+3*Math.sin(x/23-t*2.9+lead);
+  for (const [t0, hx, k] of HITS) { const d = t-t0; if (d > 0 && d < 2.5) y -= k*17*Math.exp(-2.2*d)*Math.cos(Math.abs(x-hx)/17 - d*13)*Math.exp(-Math.abs(x-hx)/(40+d*170)); } return y; };
+const pool = (t, level, lead, up, fill, op = 1) => { let d = `M0 830`; for (let x = 0; x <= 380; x += 5) d += `L${x} ${(level+up+surface(x, t, lead)).toFixed(1)}`; return `<path d="${d}L380 830Z" fill="${fill}" opacity="${op}"/>${fill === LIME ? `<path d="${d.replace("M0 830L","M")}" fill="none" stroke="#e8fba6" stroke-width="4"/>` : ""}`; };
+const rnd = (i, k) => { const v = Math.sin(i*127.1+k*311.7)*43758.5453; return v-Math.floor(v); };
+const drops = (t) => HITS.map(([t0, x, k], h) => { const d = t-t0; if (d < 0 || d > 1.3) return ""; return Array.from({length: Math.round(11*k)}, (_, i) => {
+  const vx = (rnd(i, h)-.5)*300*k**.5, vy = -(240+rnd(i, h+9)*330)*k**.4, X = x+(rnd(i, h+4)-.5)*70*k+vx*d, Y = W+vy*d+620*d*d; if (Y > W+14) return "";
+  const r = 3+rnd(i, h+7)*6, a = Math.atan2(vy+1240*d, vx)*180/Math.PI; return `<ellipse cx="${X}" cy="${Y}" rx="${r*1.35}" ry="${r}" transform="rotate(${a} ${X} ${Y})" fill="${i%3 ? "#d9f27c" : "#f3ffc4"}"/>`; }).join(""); }).join("");
+const star = (x, y, r, a, c = "#fff") => r <= 0 ? "" : `<path transform="translate(${x} ${y}) rotate(${a}) scale(${r})" d="M0 -10Q1.8 -1.8 10 0Q1.8 1.8 0 10Q-1.8 1.8 -10 0Q-1.8 -1.8 0 -10Z" fill="${c}"/>`;
+
+// ---------- the story ----------
+const FR = [[68, 222], [187, 168], [307, 222]], CATCH = [6.72, 6.62, 6.78];
+function frame(t) {
+  const bal = win(t, 4.3, 5.75, .3); // balancing the coin
+  const wave = win(t, 7.05, 9.3, .3);
+  const blink = [2.95, 4.05, 8.1, 8.9].reduce((m, b) => Math.min(m, clamp(Math.abs(t-b)/.09)), 1);
+  const p = {
+    x: 187, y: W + K(t, [[1.45, 330], [1.95, 148, "back"], [3.05, 148], [3.28, 212, "io"], [3.62, 14, "o"], [3.95, 44], [5.6, 44], [5.78, 66], [5.96, 32, "o"], [6.3, 44], [9.42, 44], [9.58, 22, "o"], [9.95, 380, "i"]]) + (t > 3.9 && t < 9.4 ? 3*Math.sin(t*2.4) : 0),
+    lean: bal*9*Math.sin((t-4.3)*6.2) + 5*wob(t, 3.4, 1.8, 3.2) + wave*3.5*Math.sin(t*5.5) + K(t, [[9.42, 0], [9.9, 14]]),
+    bend: -bal*7*Math.sin((t-4.3)*6.2-.55),
+    fx: K(t, [[2.05, 0], [2.22, -40], [2.5, -40], [2.7, 38], [2.95, 38], [3.1, 0], [6.62, 0], [6.8, -22], [7, 0]]) + bal*8*Math.sin((t-4.3)*6.2),
+    fy: K(t, [[3.3, 0], [3.5, -72, "o"], [6.5, -72], [6.95, 0], [9.42, 0], [9.6, 26]]),
+    lookX: K(t, [[2.05, 0], [2.22, -1.4], [2.5, -1.4], [2.7, 1.4], [2.95, 1.4], [3.1, 0]]), lookY: K(t, [[3.4, 0], [3.5, -1], [6.7, -1], [6.9, 0]]),
+    eye: blink, happy: win(t, 6.85, 7.9, .01) || win(t, 9.35, 11, .01) ? 1 : 0,
+    mouth: K(t, [[3.3, .35], [3.5, 1.05, "o"], [4.2, 1], [4.4, .28], [5.75, .28], [5.95, 1.1, "o"], [6.6, .7], [6.9, 1]]) + (wave ? .08*Math.sin(t*9) : 0),
+    armR: K(t, [[3.3, 100], [3.6, -4, "back"], [4.2, 38], [5.7, 38], [5.9, 0, "o"], [6.6, 62], [7.05, 4, "back"], [9.4, 4], [9.55, -14]]) + bal*20*Math.sin((t-4.3)*6.2+2.6) + wave*17*Math.sin(t*11),
+    armL: K(t, [[3.3, 100], [3.6, -4, "back"], [4.2, 38], [5.7, 38], [5.9, 0, "o"], [6.6, 60], [9.4, 60], [9.55, -14]]) + bal*20*Math.sin((t-4.3)*6.2-.4) + (t > 6.6 && t < 9.4 ? 5*Math.sin(t*2.7) : 0),
+    tail: 9*Math.sin(t*4) , foot: 5*Math.sin(t*4+1),
+  };
+  // The coin: falls in, comes back up on the nose, is flicked, then splits.
+  let c = ""; const nose = at(p, 331+p.fx*1.18, 135+p.fy*1.62), R = 33, hold = [nose[0], nose[1]-R+1];
+  if (t < 1.02) { const q = clamp((t-.2)/.65); c = coin(187, -50+q*q*(W+50)+(t > .85 ? (t-.85)*420 : 0), R, q*9.4, 0); }
+  else if (t > 3.34 && t < 4.3) { const q = (t-3.34)/.96, y0 = W-40; c = coin(187, y0+(hold[1]-y0)*q-4*300*q*(1-q)*.92, R, q*Math.PI*6, 0); }
+  else if (t >= 4.3 && t < 5.92) c = coin(hold[0], hold[1]+3*wob(t, 4.3, 4, 6), R, 0, p.lean*1.5+10*wob(t, 4.3, 3, 4));
+  else if (t >= 5.92 && t < 6.3) { const q = E.o((t-5.92)/.38); c = coin(187, hold[1]+(262-hold[1])*q, R+q*5, q*Math.PI*4); }
+  const out = FR.map(([x, y], i) => { // three equal shares
+    const q = clamp((t-6.3)/(CATCH[i]-6.3)); if (t < 6.3) return ""; const e = E.io(q), pop = 1+.35*Math.max(0, wob(t, CATCH[i], 2.2, 6));
+    const ex = x+27, ey = y+30, X = 187+(ex-187)*e, Y = 262+(ey-262)*e-60*Math.sin(Math.PI*q);
+    return coin(X, Y, (24-9*e)*pop, q*Math.PI*4); });
+  const friends = FR.map(([x, y], i) => { const q = E.back(clamp((t-6.05-i*.07)/.32)); if (t < 6.05+i*.07) return ""; const hop = -9*Math.max(0, wob(t, CATCH[i], 1.7, 4)), l = clamp((t-CATCH[i]-.08)/.25);
+    return `<g transform="translate(${x} ${y+hop+2.5*Math.sin(t*2+i)}) scale(${q})"><circle r="39" fill="${["#ffd9ee", "#d2f7f1", "#fff3bf"][i]}" stroke="${INK}" stroke-width="5"/><clipPath id="f${i}"><circle r="36.5"/></clipPath><image href="${AVATARS[i]}" x="-37" y="-34" width="74" height="74" clip-path="url(#f${i})"/></g><g opacity="${l}" transform="translate(${x} ${y+62+(1-l)*10})"><rect x="-29" y="-14" width="58" height="26" rx="13" fill="${INK}"/><text y="4.5" text-anchor="middle" font-size="14" font-weight="700" fill="#fff" style="font-family:Outfit">₹168</text></g>`; }).join("");
+  const burst = t > 6.28 && t < 6.75 ? Array.from({length: 10}, (_, i) => { const q = E.o((t-6.28)/.47), a = i*36*Math.PI/180; return `<line x1="${187+Math.cos(a)*(30+q*34)}" y1="${262+Math.sin(a)*(30+q*34)}" x2="${187+Math.cos(a)*(40+q*46)}" y2="${262+Math.sin(a)*(40+q*46)}" stroke="#fff" stroke-width="${5*(1-q)}" stroke-linecap="round"/>`; }).join("") : "";
+  const stars = [[48, 372, 1.3], [330, 352, 1.6], [40, 470, .9], [338, 474, 1]].map(([x, y, r], i) => star(x, y, r*clamp((t-3.7-i*.1)/.3)*(1+.25*Math.sin(t*5+i*2))*(t > 9.5 ? clamp((9.9-t)/.3) : 1), t*30+i*20)).join("");
+  const T = (d, y, s) => { const q = E.o(clamp((t-d)/.5)); return `<g opacity="${q}" transform="translate(187.5 ${y+(1-q)*22})">${s}</g>`; };
+  const press = 1-.06*win(t, 9.3, 9.5, .08);
+  const title = T(7.05, 74, `<text text-anchor="middle" font-size="42" font-weight="700" letter-spacing="-1.6" fill="${INK}">SplitClub</text>`);
+  const foot = T(7.25, 664, `<text text-anchor="middle" font-size="19" font-weight="600" fill="${INK}">Split the bill, not the friendship.</text>`) + T(7.4, 730, `<g transform="scale(${press})"><rect x="-150" y="-29" width="300" height="58" rx="29" fill="${INK}"/><text y="6" text-anchor="middle" font-size="17" font-weight="600" fill="#fff">Get started</text></g>`);
+  const rise = -K(t, [[9.72, 0], [10.55, 640]]);
+  return `<defs><linearGradient id="gb" gradientUnits="userSpaceOnUse" x1="250" y1="9" x2="330" y2="466"><stop stop-color="#c5ee92"/><stop offset=".5" stop-color="#a9de7f"/><stop offset="1" stop-color="#5db165"/></linearGradient><linearGradient id="ga" gradientUnits="userSpaceOnUse" x1="560" y1="48" x2="500" y2="290"><stop stop-color="#cdf09f"/><stop offset="1" stop-color="#9bd577"/></linearGradient><linearGradient id="gt" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a9de7f"/><stop offset="1" stop-color="#55aa60"/></linearGradient><linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c9f090"/><stop offset="1" stop-color="#7cc36f"/></linearGradient><radialGradient id="gl"><stop stop-color="#effccf"/><stop offset=".65" stop-color="#e2f8bb" stop-opacity=".85"/><stop offset="1" stop-color="#d2f2a2" stop-opacity="0"/></radialGradient><radialGradient id="gc" cx=".35" cy=".3" r=".9"><stop stop-color="#ffe07a"/><stop offset=".6" stop-color="#f3b72f"/><stop offset="1" stop-color="#d98f1b"/></radialGradient><clipPath id="cb"><path d="${BODY}"/></clipPath></defs>
+  <rect width="375" height="812" fill="#c6a6ff"/><circle cx="187" cy="452" r="${165*E.o(clamp((t-3.4)/.6))}" fill="#fff" opacity=".32"/>${title}${stars}
+  ${pool(t, W-9, 1.8, rise*1.06, "#a7cb43")}${t < 1.02 || t > 3.34 && t < 3.5 ? c : ""}${t > 1.4 && t < 10 ? seal(p) : ""}${friends}${burst}${t >= 3.5 ? c : ""}${out.join("")}${pool(t, W+6, 0, 0, LIME)}${drops(t)}${foot}${rise < 0 ? pool(t, W+6, 0, rise, LIME) : ""}`;
+}
+const el = document.getElementById("s"); window.draw = (t) => (el.innerHTML = frame(t));
+if (!location.hash) { let t0 = performance.now(); el.onclick = () => (t0 = performance.now()); (function go(n) { draw(Math.min(END, Math.max(0, (n-t0)/1000))); requestAnimationFrame(go); })(t0); }
+</script></html>

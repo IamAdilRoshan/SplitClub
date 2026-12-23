@@ -77,7 +77,7 @@ function ProfilePage() {
       {/* The two things that change what the app does with money, as colour blocks. */}
       <div className="flex flex-wrap gap-2.5">
         <Block
-          tone="pop-lime"
+          tone="pop-blue"
           icon={Wallet}
           label="Your UPI ID"
           value={profile?.upi || "Add it"}
@@ -110,7 +110,7 @@ function ProfilePage() {
             onClick={() => setRenaming(true)}
           />
         )}
-        {user.email && <Row icon={Mail} tone="var(--c-lime)" label="Email" value={user.email} />}
+        {user.email && <Row icon={Mail} tone="#5fe0cf" label="Email" value={user.email} />}
       </Group>
 
       <Group title="Settings">

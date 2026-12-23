@@ -6,6 +6,21 @@
 @import "@fontsource/poppins/500.css";
 @import "@fontsource/poppins/600.css";
 @import "@fontsource/poppins/700.css";
+/* Poppins has no equal-width digits, so amounts never lined up. Outfit draws the digits and ₹. */
+@font-face {
+  font-family: "Figures";
+  src: url("@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap; /* on a slow connection, plain digits beat blank amounts */
+  unicode-range: U+30-39;
+}
+@font-face {
+  font-family: "Figures";
+  src: url("@fontsource-variable/outfit/files/outfit-latin-ext-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap; /* on a slow connection, plain digits beat blank amounts */
+  unicode-range: U+20B9;
+}
 
 @custom-variant dark (&:is(.dark *));
 
@@ -15,7 +30,8 @@
  *   lime = money coming to you    orange = money you owe
  *   lavender = you, your spending and picks    blue = a bill or neutral info
  *   pink = warnings, errors and removing
- * Main buttons are white or black. Chart categories and profile icons are decoration.
+ * Main buttons are white or black. Chart categories and profile icons are decoration, in none
+ * of the money or warning colours.
  * Where both money cards show, "You'll get back" is on the left.
  * Motion is short, and switches off under prefers-reduced-motion.
  */
@@ -60,7 +76,8 @@
   --color-button: var(--button);
   --color-owe: var(--owe);
 
-  --font-sans: "Poppins", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans:
+    "Figures", "Poppins", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -448,7 +465,7 @@ body::before {
     background-color 150ms ease,
     border-color 150ms ease;
   &:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
 }
 
@@ -567,18 +584,53 @@ body::before {
   }
 }
 
-/* The icon that lands in the tab bubble gives one little swing. */
-@keyframes tab-wiggle {
-  30% {
-    transform: rotate(-18deg) scale(1.15);
-  }
-  65% {
-    transform: rotate(10deg);
+/* Paid: the tick lands on the lime, sends out rings and drops. */
+@keyframes flow-disc {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
   }
 }
-
-@utility tab-wiggle {
-  animation: tab-wiggle 520ms ease-out 360ms;
+@utility flow-disc {
+  animation: flow-disc 420ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@utility flow-tick {
+  stroke-dasharray: 100 100;
+  animation: draw-line 340ms cubic-bezier(0.3, 0.7, 0.2, 1) 220ms both;
+}
+@keyframes flow-ring {
+  from {
+    opacity: 0.5;
+    transform: scale(0.9);
+  }
+}
+@utility flow-ring {
+  position: absolute;
+  inset: 0;
+  border: 4px solid var(--color-ink);
+  border-radius: 999px;
+  opacity: 0;
+  transform: scale(2.4);
+  animation: flow-ring 800ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+@keyframes flow-drop {
+  from {
+    opacity: 1;
+    transform: translateY(-40px);
+  }
+}
+@utility flow-drop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  & > b {
+    border-radius: 999px;
+    background: var(--color-ink);
+    opacity: 0;
+    transform: translateY(-128px) scale(0.2);
+    animation: flow-drop 720ms cubic-bezier(0.2, 0.7, 0.2, 1) 160ms backwards;
+  }
 }
 
 /* A bill card grows into its page. Where the browser can't, the page simply changes. */
@@ -605,45 +657,6 @@ body::before {
 @utility draw-line {
   stroke-dasharray: 100 100;
   animation: draw-line 1100ms cubic-bezier(0.55, 0, 0.2, 1) both;
-}
-
-@keyframes seal-float {
-  50% {
-    transform: translateY(-7px) rotate(-1deg);
-  }
-}
-
-@utility seal-float {
-  animation: seal-float 3.6s ease-in-out 0.6s infinite;
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
-
-@keyframes shadow-float {
-  50% {
-    transform: scaleX(0.9);
-    opacity: 0.7;
-  }
-}
-
-@utility shadow-float {
-  animation: shadow-float 3.6s ease-in-out 0.6s infinite;
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
-
-@keyframes twinkle {
-  50% {
-    transform: scale(0.35) rotate(135deg);
-    opacity: 0.5;
-  }
-}
-
-@utility twinkle {
-  transform: rotate(45deg);
-  animation: twinkle 2s ease-in-out infinite;
 }
 
 @utility rise-in {

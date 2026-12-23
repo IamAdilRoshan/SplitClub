@@ -10,12 +10,15 @@ import {
   setSent,
   undoReceived,
 } from "@/lib/bills";
+import { paidFlow } from "./paid-flow";
 import { UpiPay } from "./upi-pay";
 import { fillAmounts, inr, isUpi, payerOf, splitEvenly, upiOf, type Breakdown } from "@/lib/split";
 import type { Bill } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { Button, SectionTitle, Sheet } from "./kit";
 
-const run = (p: Promise<unknown>) => p.catch((e) => toast.error(authErrorMessage(e)));
+const run = (p: Promise<unknown>, then?: () => void) =>
+  p.then(then).catch((e) => toast.error(authErrorMessage(e)));
 
 const nameIn = (bill: Bill, uid: string) => (id: string) =>
   id === uid ? "You" : (bill.members[id]?.name ?? "Guest");
@@ -185,7 +188,7 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
               key={`${t.from}-${t.to}`}
               className={
                 iSend || t.to === uid
-                  ? "pop pop-orange !rounded-[22px] px-4 py-3"
+                  ? cn("pop !rounded-[22px] px-4 py-3", iSend ? "pop-orange" : "pop-lime")
                   : "rounded-[22px] bg-card px-4 py-3"
               }
             >
@@ -209,7 +212,13 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
                   {iSend && !canConfirm && (
                     <Button
                       variant="secondary"
-                      onClick={() => run(setSent(bill.code, uid, t.to, said ? null : t.amount))}
+                      onClick={(e) => {
+                        const from = e.currentTarget.getBoundingClientRect();
+                        void run(setSent(bill.code, uid, t.to, said ? null : t.amount), () => {
+                          if (!said)
+                            paidFlow(from, `${inr(t.amount)} paid`, `${name(t.to)} will check it.`);
+                        });
+                      }}
                     >
                       {said ? "Undo" : "I’ve paid"}
                     </Button>
@@ -217,7 +226,14 @@ export function SettleUp({ bill, b, uid }: { bill: Bill; b: Breakdown; uid: stri
                   {canConfirm && (
                     <Button
                       variant={t.to === uid ? "primary" : "secondary"}
-                      onClick={() => run(confirmReceived(bill.code, t))}
+                      onClick={(e) => {
+                        const from = e.currentTarget.getBoundingClientRect();
+                        void run(confirmReceived(bill.code, t), () => {
+                          if (iSend) paidFlow(from, `${inr(t.amount)} paid`, `To ${name(t.to)}`);
+                          else if (t.to === uid)
+                            paidFlow(from, `${inr(t.amount)} received`, `From ${name(t.from)}`);
+                        });
+                      }}
                     >
                       <Check className="h-4 w-4" /> {iSend ? "Mark paid" : "Mark received"}
                     </Button>

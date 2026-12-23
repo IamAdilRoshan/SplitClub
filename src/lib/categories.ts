@@ -12,12 +12,13 @@ export type CategoryId =
 
 export type Category = { id: CategoryId; label: string; color: string };
 
-// Light block colours: near-black text sits on every one of them.
+// Light block colours: near-black text sits on every one of them. None is a money colour
+// (lime, orange) or the warning pink, so a category never looks like a debt.
 export const CATEGORIES: Record<CategoryId, Category> = {
   food: { id: "food", label: "Food", color: "#c6a6ff" },
-  groceries: { id: "groceries", label: "Groceries", color: "#d3f564" },
-  transport: { id: "transport", label: "Transport", color: "#ffbd59" },
-  fuel: { id: "fuel", label: "Fuel", color: "#ff7ac8" },
+  groceries: { id: "groceries", label: "Groceries", color: "#8fe6a4" },
+  transport: { id: "transport", label: "Transport", color: "#93dcff" },
+  fuel: { id: "fuel", label: "Fuel", color: "#dcb99c" },
   fun: { id: "fun", label: "Fun", color: "#8fa3ff" },
   shopping: { id: "shopping", label: "Shopping", color: "#5fe0cf" },
   bills: { id: "bills", label: "Bills & recharge", color: "#ffe066" },

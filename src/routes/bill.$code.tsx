@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEdgeSwipeBack } from "@/hooks/use-edge-swipe";
 import { ChevronLeft, SearchX } from "lucide-react";
 import { toast } from "sonner";
 import receiptArt from "@/assets/3d/receipt.webp";
@@ -82,6 +83,9 @@ function BillPage() {
     );
   }, [joinable, onTrip, user, profile]);
 
+  // Guests have nowhere to go back to.
+  const swipe = useEdgeSwipeBack(isMember ? "/bills" : undefined);
+
   let body: React.ReactNode;
   if (!configured)
     body = (
@@ -103,31 +107,36 @@ function BillPage() {
   else body = <BillRoom bill={bill} uid={user.uid} />;
 
   return (
-    <main className="mx-auto w-full max-w-md px-4 pb-10 pt-[max(0.5rem,env(safe-area-inset-top))]">
-      <nav className="flex h-12 items-center">
-        {isMember ? (
+    <div className="min-h-dvh overflow-x-clip" {...swipe.handlers}>
+      <main
+        style={swipe.style}
+        className="mx-auto w-full max-w-md px-4 pb-10 pt-[max(0.5rem,env(safe-area-inset-top))]"
+      >
+        <nav className="flex h-12 items-center">
+          {isMember ? (
+            <Link
+              to="/bills"
+              className="-ml-2 flex min-h-12 items-center gap-1 rounded-full px-2 text-sm text-muted-foreground hover:bg-secondary"
+            >
+              <ChevronLeft className="h-4 w-4" /> Bills
+            </Link>
+          ) : (
+            <Brand />
+          )}
+        </nav>
+        {onTrip && (
           <Link
-            to="/bills"
-            className="-ml-2 flex min-h-12 items-center gap-1 rounded-full px-2 text-sm text-muted-foreground hover:bg-secondary"
+            to="/trips/$code"
+            params={{ code: onTrip.code }}
+            className="pop pop-blue press mb-3 block p-3 text-sm font-semibold"
           >
-            <ChevronLeft className="h-4 w-4" /> Bills
+            Part of {onTrip.name}
+            <span className="block font-normal">Settle once, in the trip.</span>
           </Link>
-        ) : (
-          <Brand />
         )}
-      </nav>
-      {onTrip && (
-        <Link
-          to="/trips/$code"
-          params={{ code: onTrip.code }}
-          className="pop pop-blue press mb-3 block p-3 text-sm font-semibold"
-        >
-          Part of {onTrip.name}
-          <span className="block font-normal">Settle once, in the trip.</span>
-        </Link>
-      )}
-      {body}
-    </main>
+        {body}
+      </main>
+    </div>
   );
 }
 

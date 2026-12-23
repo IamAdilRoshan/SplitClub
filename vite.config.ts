@@ -16,6 +16,22 @@ export default defineConfig({
     viteReact(),
   ],
   css: { transformer: "lightningcss" },
+  worker: {
+    format: "es",
+    plugins: () => [
+      {
+        // reader.worker.ts fetches the engine when it is first needed; don't ship 15 MB of it.
+        name: "engine-stays-out",
+        transform: (code, id) =>
+          id.includes("ort.wasm.bundle")
+            ? code.replaceAll(
+                'new URL("ort-wasm-simd-threaded.wasm",import.meta.url)',
+                'new URL("https://engine.invalid")',
+              )
+            : undefined,
+      },
+    ],
+  },
   // firebase.json and scripts/build-app.mjs read .output/public.
   environments: {
     client: { build: { outDir: ".output/public" } },
@@ -23,7 +39,13 @@ export default defineConfig({
   },
   resolve: {
     tsconfigPaths: true,
-    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // The bill reader’s engine without its graphics-card parts, which are twice the size.
+      "onnxruntime-web": fileURLToPath(
+        new URL("./node_modules/onnxruntime-web/dist/ort.wasm.bundle.min.mjs", import.meta.url),
+      ),
+    },
     dedupe: ["react", "react-dom"],
   },
   optimizeDeps: {

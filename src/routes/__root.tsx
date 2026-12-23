@@ -130,6 +130,11 @@ import { useAppLinks } from "@/hooks/use-app-links";
 import { useSharedImage } from "@/hooks/use-shared-image";
 import { useUpdateNotice } from "@/hooks/use-update-notice";
 import { AppLock } from "@/components/app-lock";
+import { PaidFlow } from "@/components/paid-flow";
+import { QrCamera } from "@/components/qr-camera";
+import { startWebApp } from "@/lib/install";
+
+if (typeof window !== "undefined") startWebApp();
 
 function RootComponent() {
   const { theme } = useTheme();
@@ -172,6 +177,8 @@ function RootComponent() {
         theme={theme}
         mobileOffset={{ top: "calc(env(safe-area-inset-top, 0px) + 16px)" }}
       />
+      <PaidFlow />
+      <QrCamera />
       <AppLock />
     </AuthProvider>
   );

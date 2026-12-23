@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useRouter } from "@tanstack/react-router";
-import { Share, ChevronLeft, Loader2, X } from "lucide-react";
+import { Download, Share, ChevronLeft, Loader2, X } from "lucide-react";
 import { useModalFocus } from "@/hooks/use-modal-focus";
+import { useSheetDrag } from "@/hooks/use-sheet-drag";
 import { avatarSrc } from "@/lib/avatar";
 import { useSharedFace } from "@/lib/faces";
 import { initialsLook } from "@/lib/initials";
+import { useInstall } from "@/lib/install";
 import { inr, r2 } from "@/lib/split";
 import { cn, textZoom } from "@/lib/utils";
 import { openSheets } from "@/hooks/use-android-back";
@@ -59,12 +61,19 @@ export function Button({
   );
 }
 
-/** iPhone has no install button, so a friend in Safari has to be told. Nothing elsewhere. */
+/** Install the website as an app. iPhone has no button for it, so Safari gets the steps. */
 export function InstallHint() {
+  const install = useInstall();
   // Only iPhone and iPad browsers have `standalone`; false means not opened from the Home Screen.
   const inSafari =
     typeof navigator !== "undefined" &&
     (navigator as Navigator & { standalone?: boolean }).standalone === false;
+  if (install)
+    return (
+      <Button variant="secondary" block onClick={install}>
+        <Download className="h-4 w-4" /> Install SplitClub
+      </Button>
+    );
   if (!inSafari) return null;
   return (
     <p className="card flex items-center gap-3 p-4 text-sm">
@@ -191,6 +200,7 @@ export function Sheet({
 
   const panel = useRef<HTMLDivElement>(null);
   useModalFocus(open, panel, onClose);
+  useSheetDrag(open, panel, onClose);
 
   // Stays up for the slide out, showing what it last held: callers often clear that on close.
   const [mounted, setMounted] = useState(open);
@@ -233,10 +243,15 @@ export function Sheet({
         className={cn(
           "hero relative outline-none max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-b-[24px]",
           open
-            ? "animate-in fade-in slide-in-from-bottom-10 duration-300 ease-out"
+            ? "animate-in slide-in-from-bottom duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
             : "animate-out slide-out-to-bottom duration-200 ease-[cubic-bezier(0.2,0.7,0.2,1)] fill-mode-forwards",
         )}
       >
+        {/* Shows it can be pulled down; phones only. */}
+        <span
+          aria-hidden
+          className="absolute left-1/2 top-2 h-1 w-9 -translate-x-1/2 rounded-full bg-foreground/25 sm:hidden"
+        />
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{last.current.title}</h2>
           <button
