@@ -1,7 +1,14 @@
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { Link, useRouter } from "@tanstack/react-router";
-import { Download, Share, ChevronLeft, Loader2, X } from "lucide-react";
+import { Share, ChevronLeft, Loader2, X } from "lucide-react";
 import { useModalFocus } from "@/hooks/use-modal-focus";
 import { useSheetDrag } from "@/hooks/use-sheet-drag";
 import { avatarSrc } from "@/lib/avatar";
@@ -61,28 +68,104 @@ export function Button({
   );
 }
 
-/** Install the website as an app. iPhone has no button for it, so Safari gets the steps. */
-export function InstallHint() {
+const HINT_KEY = "splitclub-install-hidden";
+
+/**
+ * Tells website visitors they can keep SplitClub as an app. `hideable`: can be put away for good.
+ * Not for guests on a bill: the installed iPhone app starts signed out, so they'd join it twice.
+ */
+export function InstallHint({ hideable = false }: { hideable?: boolean }) {
   const install = useInstall();
-  // Only iPhone and iPad browsers have `standalone`; false means not opened from the Home Screen.
-  const inSafari =
-    typeof navigator !== "undefined" &&
-    (navigator as Navigator & { standalone?: boolean }).standalone === false;
-  if (install)
-    return (
-      <Button variant="secondary" block onClick={install}>
-        <Download className="h-4 w-4" /> Install SplitClub
-      </Button>
-    );
-  if (!inSafari) return null;
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return hideable && localStorage.getItem(HINT_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  if (!install || hidden) return null;
+  const hide = () => {
+    setHidden(true);
+    try {
+      localStorage.setItem(HINT_KEY, "1");
+    } catch {
+      // Storage blocked: it shows again next time.
+    }
+  };
   return (
-    <p className="card flex items-center gap-3 p-4 text-sm">
-      <Share className="h-5 w-5 shrink-0 text-primary" />
-      <span>
-        Use it like an app: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>,
-        and sign in there.
-      </span>
-    </p>
+    <section aria-label="Install SplitClub" className="card flex items-center gap-3 p-3 text-left">
+      <img src="/favicon.png" alt="" className="h-11 w-11 shrink-0 rounded-xl" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold">Get the app</p>
+        <p className="text-xs text-muted-foreground">No app store needed.</p>
+      </div>
+      <Button
+        size="sm"
+        className="shrink-0"
+        onClick={typeof install === "function" ? install : () => setOpen(true)}
+      >
+        {typeof install === "function" ? "Install" : "Show how"}
+      </Button>
+      {hideable && (
+        <button
+          type="button"
+          aria-label="Hide this"
+          onClick={hide}
+          className="-mx-2 flex h-12 w-9 shrink-0 items-center justify-center text-muted-foreground"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
+      <Sheet open={open} onClose={close} title="Add SplitClub to your phone">
+        <InstallSteps iphone={install === "iphone"} />
+      </Sheet>
+    </section>
+  );
+}
+
+function InstallSteps({ iphone }: { iphone: boolean }) {
+  const steps = iphone
+    ? [
+        <>
+          Tap <Share aria-hidden className="inline h-4 w-4 align-[-2px]" /> <strong>Share</strong>.
+          If you don’t see it, tap <strong>•••</strong> first.
+        </>,
+        <>
+          Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.
+        </>,
+        <>Open SplitClub from your Home Screen and sign in there.</>,
+      ]
+    : [
+        <>
+          Open your browser’s menu, usually <strong>⋮</strong> or <strong>☰</strong>.
+        </>,
+        <>
+          Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.
+        </>,
+        <>Open SplitClub from your Home screen.</>,
+      ];
+  return (
+    <>
+      <ol className="space-y-4">
+        {steps.map((step, i) => (
+          <li key={i} className="flex gap-3">
+            <span
+              aria-hidden
+              className="num flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--c-lime)] font-bold text-ink"
+            >
+              {i + 1}
+            </span>
+            <span className="min-w-0 pt-1">{step}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-5 text-sm text-muted-foreground">
+        Can’t find it? You may be inside another app, such as Instagram. Open{" "}
+        <strong>splitclub.web.app</strong> in {iphone ? "Safari" : "Chrome"} instead.
+      </p>
+    </>
   );
 }
 

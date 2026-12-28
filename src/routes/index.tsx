@@ -12,7 +12,7 @@ import { MemberShell } from "@/components/app-shell";
 import { ExpenseSheet } from "@/components/expense-sheet";
 import { BillList } from "@/components/bill-row";
 import { TripRow } from "@/components/trip-row";
-import { Avatar, EmptyState, SectionTitle } from "@/components/kit";
+import { Avatar, EmptyState, InstallHint, SectionTitle } from "@/components/kit";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { useToday } from "@/hooks/use-draft";
@@ -313,6 +313,8 @@ function Home() {
           </span>
         </Link>
       </section>
+
+      <InstallHint hideable />
 
       {trip && <TripRow view={trip} uid={user.uid} />}
 
