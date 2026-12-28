@@ -33,4 +33,21 @@ assert.equal(264 + 180 + 60, 504);
 assert.ok(said(STOPS[3]).includes("₹504"));
 assert.ok(said(STOPS[4]).includes("₹4,200"));
 
+// The opening: clean at any length of wait, on any screen, with no jump when its loop restarts.
+const { opening, openingView } = await import("../src/lib/seal-opening.ts");
+for (const [w, h] of [
+  [375, 812],
+  [320, 568],
+  [1280, 720],
+])
+  for (let t = 0; t < 20; t += 1 / 30) {
+    const layers = opening(t, openingView(w, h));
+    assert.equal(layers.length, 4);
+    assert.ok(!/NaN|undefined|null|Infinity/.test(layers.join("")), `bad opening at ${t}`);
+  }
+const turn = (t) =>
+  opening(t, openingView(375, 812))[1].match(/translate\(([\d.-]+) ([\d.-]+)\) rotate/);
+for (const i of [1, 2])
+  assert.ok(Math.abs(turn(8)[i] - turn(8.0001)[i]) < 0.1, "opening loop jumps");
+
 console.log("seal ok");

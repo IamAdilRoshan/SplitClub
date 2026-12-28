@@ -8,6 +8,8 @@ import {
   Mic,
   Pizza,
   Plus,
+  RotateCcw,
+  ScanLine,
   Trash2,
   TriangleAlert,
   Users,
@@ -27,6 +29,8 @@ import { createBill } from "@/lib/bills";
 import { useDraft, useSavedDraft } from "@/hooks/use-draft";
 import { takeShared } from "@/hooks/use-shared-image";
 import { saveDraft } from "@/lib/draft";
+import { haptic } from "@/lib/haptics";
+import { mergeScan } from "@/lib/merge-scan";
 import { payKey } from "@/lib/upi";
 import { inr, isUpi, newId, r2, MAX_RUPEES } from "@/lib/split";
 import type { Item } from "@/lib/types";
@@ -138,6 +142,8 @@ type BillDraft = {
   date?: string;
   name: string;
   price: string;
+  /** Which lines came from a photo: scanning again replaces those, never the typed ones. */
+  scanned?: string[];
 };
 
 /** One Undo at a time on this screen. */
@@ -207,7 +213,10 @@ function CreateBill() {
         setPhoto(photo);
         showForm();
         toast("Couldn’t read items in that picture. Type or say them below.");
-      } else toast.error("Couldn’t find any items on that photo. Try again, or type it out.");
+      } else {
+        toast.error("Couldn’t find any items on that photo. Try again, or close to type it.");
+        return setScan({}); // straight back to the camera for another go
+      }
     } catch (e) {
       toast.error(authErrorMessage(e));
     }
@@ -215,22 +224,38 @@ function CreateBill() {
   };
   /** Fill the form from the photo, once the replay is over. */
   const applyScan = (r: ReadBill) => {
-    toast.dismiss(UNDO);
-    // A new photo of a different bill replaces the old place along with the old items.
-    setRestaurant((v) => (items.length ? r.place || v : v || r.place));
-    setItems(
-      // Quantities are ignored: every line is shared by whoever taps it.
-      r.items.map((i) => ({ id: newId(), name: i.name, price: i.price, portions: 1 })),
-    );
-    setGst(r.tax > 0 ? String(r.tax) : "");
-    setService(r.service > 0 ? String(r.service) : "");
-    setFees(r.fees > 0 ? String(r.fees) : "");
-    setDiscount(r.discount > 0 ? String(r.discount) : "");
+    const again = scanned.length > 0;
+    // Quantities are ignored: every line is shared by whoever taps it.
+    const lines = r.items.map((i) => ({ id: newId(), name: i.name, price: i.price, portions: 1 }));
+    // A new photo replaces what the last one filled in. What was typed by hand stays.
+    const typed = items.filter((i) => !scanned.includes(i.id));
+    setItems(mergeScan(typed, lines));
+    setScanned(lines.map((i) => i.id));
+    // It may be an older bill they had begun, so say it and offer to leave it out.
+    // Not dismissed first: the same id swaps the message, a dismissal would take this one too.
+    if (again) offerUndo("Scanned again");
+    else if (typed.length)
+      toast(`Added to the ${typed.length === 1 ? "item" : `${typed.length} items`} you typed`, {
+        id: UNDO,
+        duration: 10_000,
+        closeButton: true,
+        action: { label: "Photo only", onClick: () => setItems(lines) },
+      });
+    else toast.dismiss(UNDO);
+    setRestaurant((v) => (again ? r.place || v : v || r.place));
+    const fill = (set: (f: (v: string) => string) => void, n: number) =>
+      set((v) => (n > 0 ? String(n) : again ? "" : v));
+    fill(setGst, r.tax);
+    fill(setService, r.service);
+    fill(setFees, r.fees);
+    fill(setDiscount, r.discount);
     if (r.date) setDate(dayOf(r.date));
     setRead(r);
     setPhoto(scan?.photo ?? null);
     setScan(null);
-    showForm();
+    haptic("success");
+    // Already on the form: leave the address alone, it may hold what was paid.
+    if (!typing) showForm();
   };
   const autoScanned = useRef(false);
   useEffect(() => {
@@ -257,6 +282,7 @@ function CreateBill() {
   const [tip, setTip] = useState(saved?.tip ?? "");
   const [fees, setFees] = useState(saved?.fees ?? "");
   const [discount, setDiscount] = useState(saved?.discount ?? "");
+  const [scanned, setScanned] = useState<string[]>(saved?.scanned ?? []);
   const [saving, setSaving] = useState(false);
   // The day you ate. It files the bill, and its money, under that day.
   const [date, setDate] = useState(saved?.date ?? dayOf(Date.now()));
@@ -297,13 +323,15 @@ function CreateBill() {
           date,
           name,
           price,
+          scanned,
         }
       : null,
   );
-  const startOver = () => {
+  /** Say what happened to the whole bill, with a way back to how it is now. */
+  const offerUndo = (message: string) => {
     const was = { restaurant, items, name, price, gst, service, tip, fees, discount };
-    const also = { perItemGst, date, read, photo };
-    toast("Bill cleared", {
+    const also = { perItemGst, date, read, photo, scanned };
+    toast(message, {
       id: UNDO,
       duration: Infinity,
       closeButton: true,
@@ -323,9 +351,13 @@ function CreateBill() {
           setDate(also.date);
           setRead(also.read);
           setPhoto(also.photo);
+          setScanned(also.scanned);
         },
       },
     });
+  };
+  const startOver = () => {
+    offerUndo("Bill cleared");
     setRestaurant(search.place ?? "");
     setItems([]);
     for (const clear of [setName, setPrice, setGst, setService, setTip, setFees, setDiscount])
@@ -334,6 +366,7 @@ function CreateBill() {
     setDate(dayOf(Date.now()));
     setRead(null);
     setPhoto(null);
+    setScanned([]);
   };
   /** Flip an added line between Shared and Everyone. A line by pieces goes back to Shared. */
   const flip = (id: string) =>
@@ -463,6 +496,7 @@ function CreateBill() {
       return item;
     });
     setItems((prev) => [...prev, ...added]);
+    haptic("tick");
     if (added.length > 1) {
       const ids = new Set(added.map((i) => i.id));
       toast(`Added ${added.length} items`, {
@@ -554,6 +588,7 @@ function CreateBill() {
       saveDraft(draftKey, null);
       if (from) saveDraft(payKey(user.uid), null); // the payment is accounted for
       // The bill is saved: rip off the stub, then show it.
+      haptic("success");
       await tear(stub.current);
       setTorn(true);
       void navigate({ to: "/bill/$code", params: { code } });
@@ -639,15 +674,39 @@ function CreateBill() {
         title="New bill"
         back="/"
         action={
-          started && (
-            <Button size="sm" variant="ghost" className="h-12" onClick={startOver}>
-              Start over
-            </Button>
-          )
+          <div className="flex items-center gap-1">
+            {started && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-12 w-12 !px-0"
+                aria-label="Start over"
+                onClick={startOver}
+              >
+                <RotateCcw className="h-5 w-5" />
+              </Button>
+            )}
+            {canScan() && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="h-12"
+                data-haptic="tap"
+                disabled={scanning}
+                onClick={scanPhoto}
+              >
+                <ScanLine className="h-5 w-5" /> {scanned.length ? "Rescan" : "Scan"}
+              </Button>
+            )}
+          </div>
         }
       />
       {/* Always there, so screen readers hear the result when it lands. */}
-      <div role="status">{read && <ReadStamp read={read} total={total} />}</div>
+      <div role="status">
+        {read && (
+          <ReadStamp read={read} total={total} onRescan={canScan() ? scanPhoto : undefined} />
+        )}
+      </div>
       {paid > 0 && (
         <Stamp good={Math.abs(total - paid) < 1}>
           You paid {inr(paid, { decimals: paid % 1 !== 0 })}.{" "}
@@ -968,7 +1027,15 @@ function CreateBill() {
 }
 
 /** A note rubber-stamped above the receipt: blue when the numbers agree, pink when not. */
-function ReadStamp({ read, total }: { read: ReadBill; total: number }) {
+function ReadStamp({
+  read,
+  total,
+  onRescan,
+}: {
+  read: ReadBill;
+  total: number;
+  onRescan?: (() => void) | undefined;
+}) {
   const off = Boolean(read.total) && Math.abs(total - read.total!) >= 1;
   let verdict: string;
   if (off) {
@@ -982,13 +1049,25 @@ function ReadStamp({ read, total }: { read: ReadBill; total: number }) {
   }
   // Handwritten bills: the price was clear, the name wasn’t.
   const unnamed = read.items.filter((i) => !i.name).length;
+  const good = read.total ? !off : read.verified;
   return (
-    <Stamp good={read.total ? !off : read.verified}>
+    <Stamp good={good}>
       Read {read.items.length} {read.items.length === 1 ? "item" : "items"} from your photo.{" "}
       {verdict}
       {read.taxIncluded && " The prices already include GST."}
       {unnamed > 0 &&
         ` ${unnamed === 1 ? "One name" : `${unnamed} names`} couldn’t be read: tap ${unnamed === 1 ? "that line" : "those lines"} to type ${unnamed === 1 ? "it" : "them"}.`}
+      {/* Enough wrong with it: a second photo is often quicker than fixing lines. */}
+      {(!good || unnamed > 0) && onRescan && (
+        <button
+          type="button"
+          data-haptic="tap"
+          onClick={onRescan}
+          className="press mt-2 flex min-h-12 items-center gap-2 rounded-full bg-ink px-5 font-semibold text-white"
+        >
+          <Camera className="h-4 w-4" /> Take another photo
+        </button>
+      )}
     </Stamp>
   );
 }
@@ -996,10 +1075,10 @@ function ReadStamp({ read, total }: { read: ReadBill; total: number }) {
 function Stamp({ good, children }: { good: boolean; children: ReactNode }) {
   const Icon = good ? Check : TriangleAlert;
   return (
-    <p className={cn("pop mt-3 flex gap-3 p-3 text-sm", good ? "pop-blue" : "pop-pink")}>
+    <div className={cn("pop mt-3 flex gap-3 p-3 text-sm", good ? "pop-blue" : "pop-pink")}>
       <Icon className="mt-0.5 h-5 w-5 shrink-0" />
-      <span>{children}</span>
-    </p>
+      <div className="min-w-0">{children}</div>
+    </div>
   );
 }
 

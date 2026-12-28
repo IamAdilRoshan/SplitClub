@@ -208,11 +208,13 @@ export function BillCamera({
         <button
           type="button"
           aria-label="Take photo"
+          data-haptic="tap"
           disabled={!ready || failed || busy}
           onClick={() => void shoot()}
-          className="press h-20 w-20 justify-self-center rounded-full border-4 border-white p-1 disabled:opacity-40"
+          className="group h-20 w-20 justify-self-center rounded-full border-4 border-white p-1 disabled:opacity-40"
         >
-          <span className="block h-full w-full rounded-full bg-white" />
+          {/* Like a real shutter: the ring stays, the button inside gives. */}
+          <span className="block h-full w-full rounded-full bg-white transition-transform duration-[420ms] ease-[var(--spring)] group-active:scale-[0.86] group-active:duration-100" />
         </button>
       </div>
     </div>,

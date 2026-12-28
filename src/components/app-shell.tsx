@@ -47,8 +47,8 @@ const TABS = [
 
 let lastSlot = 0;
 
-// Same curve for the sliding pill and the tab colours, so they move as one.
-const FLOW = "duration-[240ms] ease-[cubic-bezier(0.3,0.7,0.2,1)]";
+// Same spring for the sliding bubble and the icons, so they move as one.
+const FLOW = "duration-[520ms] ease-[var(--spring)]";
 
 function TabLink({
   to,
@@ -78,7 +78,10 @@ function TabLink({
               className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-[var(--c-pink)]"
             />
           )}
-          <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 1.75} />
+          <Icon
+            className={cn("h-5 w-5", active && "tab-wiggle")}
+            strokeWidth={active ? 2.25 : 1.75}
+          />
         </span>
         <span
           // Tab names grow a little with the phone’s text size, then stop: five have to fit.
@@ -169,23 +172,23 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
             className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
           >
             <BottomFade />
-            <div
-              className="notch-pos relative w-full max-w-md rounded-full bg-[var(--nav)] shadow-[0_16px_32px_-12px_var(--shadow)] [container-type:inline-size]"
-              style={
-                {
-                  "--notch-i": slot < 0 ? 0 : slot,
-                  transition: "--notch-i 240ms cubic-bezier(0.3,0.7,0.2,1)",
-                } as React.CSSProperties
-              }
-            >
-              {/* A bubble in a notch: the ring in the page colour is the bite out of the bar. */}
-              <span
-                aria-hidden
-                className={cn(
-                  "absolute -top-[22px] left-[calc(var(--notch-x)-29px)] h-[58px] w-[58px] rounded-full border-[6px] border-background bg-[var(--nav)] transition-opacity",
-                  slot < 0 && "opacity-0",
-                )}
-              />
+            <div className="relative w-full max-w-md rounded-full bg-[var(--nav)] shadow-[0_16px_32px_-12px_var(--shadow)]">
+              {/* A bubble in a notch: the ring in the page colour is the bite out of the bar. Its
+                  track is one tab wide and only ever moves by transform, which stays smooth while
+                  the next screen is being built. */}
+              <span aria-hidden className="pointer-events-none absolute inset-x-2 -top-[22px]">
+                <span
+                  className={cn("flex w-1/5 justify-center transition-transform", FLOW)}
+                  style={{ transform: `translateX(${Math.max(0, slot) * 100}%)` }}
+                >
+                  <span
+                    className={cn(
+                      "h-[58px] w-[58px] rounded-full border-[6px] border-background bg-[var(--nav)] transition-opacity",
+                      slot < 0 && "opacity-0",
+                    )}
+                  />
+                </span>
+              </span>
               <ul className="relative grid grid-cols-5 items-center px-2">
                 {TABS.slice(0, 2).map((t, i) => (
                   <TabLink key={t.to} {...t} active={slot === i} />
@@ -194,11 +197,19 @@ export function MemberShell({ children, back }: { children: ReactNode; back?: st
                   <button
                     type="button"
                     aria-label="Scan or add"
+                    data-haptic="tap"
                     onClick={() => setPlusOpen(true)}
                     className="press flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--nav-ink)] text-[var(--nav)]"
                   >
                     {/* It opens a menu of several things, so a plus, not a scanner. */}
-                    <Plus className="h-6 w-6" strokeWidth={2.5} />
+                    <Plus
+                      className={cn(
+                        "h-6 w-6 transition-transform",
+                        FLOW,
+                        plusOpen && "rotate-[135deg]",
+                      )}
+                      strokeWidth={2.5}
+                    />
                   </button>
                 </li>
                 {TABS.slice(2).map((t, i) => (

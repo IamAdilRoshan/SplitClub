@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { haptic } from "@/lib/haptics";
 import { finishes, tracker } from "@/lib/swipe";
 
 /** Can a pull that starts here move the sheet? Not from scrolled content or its own gesture. */
@@ -64,6 +65,7 @@ export function useSheetDrag(
       start = null;
       pulled = -1;
       if (!done) return settle();
+      haptic("tick");
       close.current();
       // Still open: the sheet refused to close. When it does close, this is cleared below.
       timer = window.setTimeout(settle, 80);

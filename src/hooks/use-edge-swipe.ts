@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type TouchEvent } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
+import { haptic } from "@/lib/haptics";
 import { finishes, tracker } from "@/lib/swipe";
 
 const EDGE = 28; // px from the left edge where a back swipe may start
@@ -35,6 +36,7 @@ export function useEdgeSwipeBack(fallback: string | undefined) {
     if (phase !== "drag") return;
     setPhase("release");
     if (e.type === "touchend" && finishes(dx, track.current.velocity(e.timeStamp), COMMIT)) {
+      haptic("tick");
       setDx(window.innerWidth);
       timer.current = window.setTimeout(goBack, 180);
     } else {

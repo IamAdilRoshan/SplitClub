@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -15,7 +16,9 @@ import { avatarSrc } from "@/lib/avatar";
 import { useSharedFace } from "@/lib/faces";
 import { initialsLook } from "@/lib/initials";
 import { useInstall } from "@/lib/install";
+import { coin, SEAL_DEFS } from "@/lib/seal-parts";
 import { inr, r2 } from "@/lib/split";
+import { showLayers } from "@/lib/svg-layers";
 import { cn, textZoom } from "@/lib/utils";
 import { openSheets } from "@/hooks/use-android-back";
 
@@ -390,11 +393,36 @@ export function Segmented<T extends string>({
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
 }) {
+  // The pill slides from the old choice to the new one.
+  const box = useRef<HTMLDivElement>(null);
+  const pill = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const on = box.current?.querySelector<HTMLElement>("[aria-pressed=true]");
+      const p = pill.current!;
+      p.hidden = !on;
+      if (!on) return;
+      p.style.width = `${on.offsetWidth}px`;
+      p.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+    };
+    place();
+    // The buttons change size with the font arriving, the phone turning or larger text.
+    const watch = new ResizeObserver(place);
+    watch.observe(box.current!);
+    return () => watch.disconnect();
+  }, [value]);
   return (
     <div
-      className="inline-flex max-w-full flex-wrap justify-center rounded-[24px] bg-secondary p-1"
+      ref={box}
+      className="relative inline-flex max-w-full flex-wrap justify-center rounded-[24px] bg-secondary p-1"
       role="group"
     >
+      <span
+        ref={pill}
+        aria-hidden
+        hidden
+        className="absolute left-0 top-0 h-10 rounded-full bg-card shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] transition-[transform,width] duration-[420ms] ease-[var(--spring)]"
+      />
       {options.map((o) => (
         <button
           key={o.value}
@@ -403,9 +431,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={cn(
             "tap relative h-10 min-w-12 rounded-full px-3.5 text-sm transition-colors duration-200 max-[359px]:px-2.5",
-            o.value === value
-              ? "bg-card font-medium text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]"
-              : "text-muted-foreground",
+            o.value === value ? "font-medium text-foreground" : "text-muted-foreground",
           )}
         >
           {o.label}
@@ -415,10 +441,41 @@ export function Segmented<T extends string>({
   );
 }
 
+/** Waiting for a page: the coin flips, rests a moment, and flips again. */
 export function Spinner() {
+  const group = useRef<SVGGElement>(null);
+  // Layout: it has to stop the moment the coin leaves the page, not a frame later.
+  useLayoutEffect(() => {
+    let was: string[] = [];
+    const draw = (t: number) => {
+      const p = Math.min(1, (t % 1.1) / 0.75);
+      const up = 4 * p * (1 - p);
+      const layers = [
+        `<defs>${SEAL_DEFS}</defs>`,
+        `<ellipse cx="0" cy="38" rx="${20 - up * 8}" ry="3.5" fill="#808080" opacity="${0.4 - up * 0.2}"/>`,
+        coin(0, -34 * up, 28, p * Math.PI * 4),
+      ];
+      showLayers(group.current!, was, layers);
+      was = layers;
+    };
+    draw(0);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const began = performance.now();
+    let raf = requestAnimationFrame(function step(now) {
+      draw(Math.max(0, now - began) / 1000);
+      raf = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
   return (
-    <div className="flex min-h-[50vh] items-center justify-center text-muted-foreground">
-      <Loader2 className="h-5 w-5 animate-spin" />
+    <div
+      role="status"
+      aria-label="Loading"
+      className="flex min-h-[50vh] items-center justify-center"
+    >
+      <svg aria-hidden viewBox="-40 -72 80 116" className="h-28 w-20">
+        <g ref={group} />
+      </svg>
     </div>
   );
 }

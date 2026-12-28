@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { haptic } from "@/lib/haptics";
 import { openSheets } from "@/hooks/use-android-back";
 
 type Flow = { x: number; y: number; title: string; note: string };
@@ -89,7 +90,7 @@ export function PaidFlow() {
     const timers = [
       setTimeout(() => {
         setDone(true);
-        navigator.vibrate?.(35); // Android only; iPhone has no web vibration
+        haptic("success"); // with the tick, on the same frame
       }, TICK),
       setTimeout(close, HOLD),
     ];

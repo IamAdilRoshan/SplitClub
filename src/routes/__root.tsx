@@ -109,7 +109,7 @@ function RootShell({ children }: { children: ReactNode }) {
     // The boot script sets data-theme before React hydrates.
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT + OPENING_BOOT }} />
         <HeadContent />
       </head>
       <body>
@@ -130,11 +130,18 @@ import { useAppLinks } from "@/hooks/use-app-links";
 import { useSharedImage } from "@/hooks/use-shared-image";
 import { useUpdateNotice } from "@/hooks/use-update-notice";
 import { AppLock } from "@/components/app-lock";
+import { Opening } from "@/components/opening";
 import { PaidFlow } from "@/components/paid-flow";
 import { QrCamera } from "@/components/qr-camera";
+import { FeelToasts } from "@/components/feel-toasts";
+import { startHaptics } from "@/lib/haptics";
 import { startWebApp } from "@/lib/install";
+import { OPENING_BOOT } from "@/lib/seal-opening";
 
-if (typeof window !== "undefined") startWebApp();
+if (typeof window !== "undefined") {
+  startWebApp();
+  startHaptics();
+}
 
 function RootComponent() {
   const { theme } = useTheme();
@@ -171,12 +178,14 @@ function RootComponent() {
     <AuthProvider>
       <DataProvider>
         <Outlet />
+        <Opening />
       </DataProvider>
       <Toaster
         position="top-center"
         theme={theme}
         mobileOffset={{ top: "calc(env(safe-area-inset-top, 0px) + 16px)" }}
       />
+      <FeelToasts />
       <PaidFlow />
       <QrCamera />
       <AppLock />

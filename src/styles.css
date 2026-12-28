@@ -83,6 +83,34 @@
 
 :root {
   color-scheme: dark;
+  /* A spring that runs a few percent past and settles, for things that slide or are let go. */
+  --spring: linear(
+    0,
+    0.054,
+    0.181,
+    0.338,
+    0.498,
+    0.643,
+    0.765,
+    0.861,
+    0.933,
+    0.982,
+    1.013,
+    1.03,
+    1.037,
+    1.038,
+    1.035,
+    1.029,
+    1.023,
+    1.017,
+    1.012,
+    1.007,
+    1.004,
+    1.002,
+    1,
+    0.999,
+    1
+  );
   /* Blocks are a step deeper in the dark, so big areas don't glare at night. */
   --c-lav: #b79bef;
   --c-orange: #ecae54;
@@ -226,6 +254,12 @@
   }
 }
 
+/* The app is opening: purple from the first moment, until the seal’s wave clears it. */
+html[data-opening],
+html[data-opening] body {
+  background-color: #b594fc;
+}
+
 /*
  * The phone's clock and battery get their own solid strip, so a scrolled page never runs under
  * them. Zero height wherever there is no inset. Sheets and the tour (z 50+) still cover it.
@@ -238,6 +272,9 @@ body::before {
   height: env(safe-area-inset-top, 0px);
   background: var(--background);
   pointer-events: none;
+}
+html[data-opening] body::before {
+  background: none;
 }
 
 /* Three small hops, then still. `translate` leaves the picture's own rotation alone. */
@@ -357,19 +394,18 @@ body::before {
   }
 }
 
-/*
- * Tab bar: a pill that slides to slot --notch-i (0-4). The number is registered so it can
- * transition.
- */
-@property --notch-i {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
+/* The icon that lands in the tab bubble gives one little swing as it arrives. */
+@keyframes tab-wiggle {
+  30% {
+    transform: rotate(-16deg) scale(1.14);
+  }
+  65% {
+    transform: rotate(8deg);
+  }
 }
 
-/* Centre of slot --notch-i; the tab row has 8px side padding. */
-@utility notch-pos {
-  --notch-x: calc(8px + (var(--notch-i) + 0.5) * (100cqw - 16px) / 5);
+@utility tab-wiggle {
+  animation: tab-wiggle 460ms ease-out 160ms;
 }
 
 /* Budget ring fills once. The circle uses pathLength="100" and draws 75 of it. */
@@ -460,12 +496,15 @@ body::before {
 
 /* Tap feedback for cards and buttons. */
 @utility press {
+  /* Gives at once under the finger, then springs back. */
   transition:
-    transform 120ms ease,
+    transform 420ms var(--spring),
     background-color 150ms ease,
     border-color 150ms ease;
   &:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: scale(0.96);
+    transition-duration: 90ms, 150ms, 150ms;
+    transition-timing-function: ease-out, ease, ease;
   }
 }
 
